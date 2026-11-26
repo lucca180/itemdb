@@ -24,9 +24,10 @@ import {
   CloseButton,
   Portal,
   Box,
+  Switch,
 } from '@chakra-ui/react';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   EditItemFeedbackJSON,
   ItemData,
@@ -56,6 +57,7 @@ import MainLink from '@components/Utils/MainLink';
 import { usePathname } from '@i18n/navigation';
 import { useTranslations } from 'next-intl';
 import SpeciesSelect from '../Input/SpeciesSelect';
+import { petpetNameRecordToEntries, suggestPetpetFromItemName } from '@utils/petpet-catalog-match';
 import { deseaseList_en } from '../../utils/utils';
 import NeoColorSelect from '../Input/NeoColorSelect';
 import { UTCDate } from '@date-fns/utc';
@@ -292,6 +294,9 @@ const EditItemModal = (props: EditItemModalProps) => {
                           onRetryItemOpenable={onRetryItemOpenable}
                           item={item}
                           savedCanOpen={itemProps.useTypes.canOpen}
+                          onItemFlagsChange={(itemFlags) =>
+                            setItem((prev) => ({ ...prev, itemFlags }))
+                          }
                         />
                       </Tabs.Content>
                     )}
@@ -817,7 +822,17 @@ type OpenableTabProps = {
   item: ItemData;
   /** canOpen as persisted — drops are neither loaded nor shown while it is 'false'. */
   savedCanOpen: ItemData['useTypes']['canOpen'];
+  /** Keeps the Item Info flags field in sync after the no-unknown toggle saves. */
+  onItemFlagsChange?: (itemFlags: string | null) => void;
 };
+
+const NO_UNKNOWN_FLAG = 'no-unknown';
+
+const hasNoUnknownFlag = (flags?: string | null) =>
+  !!flags
+    ?.split(',')
+    .map((flag) => flag.trim())
+    .includes(NO_UNKNOWN_FLAG);
 
 const defaultItemOpenable: ItemOpenable = {
   openings: 0,
@@ -838,7 +853,8 @@ type DropAction =
   | { action: 'set-le'; poolName: string; drop_id: number; isLE: boolean }
   | { action: 'rename-pool'; poolName: string; newPoolName: string }
   | { action: 'delete-pool'; poolName: string }
-  | { action: 'move-pool'; poolName: string; newPoolName: string };
+  | { action: 'move-pool'; poolName: string; newPoolName: string }
+  | { action: 'set-no-unknown'; enabled: boolean };
 
 export const OpenableTab = (props: OpenableTabProps) => {
   const {
@@ -848,6 +864,7 @@ export const OpenableTab = (props: OpenableTabProps) => {
     onRetryItemOpenable,
     item,
     savedCanOpen,
+    onItemFlagsChange,
   } = props;
   const [itemOpenable, setItemOpenable] = useState<ItemOpenable | null>(
     itemOpenableProps ?? defaultItemOpenable
@@ -926,6 +943,7 @@ export const OpenableTab = (props: OpenableTabProps) => {
       setSources(res.data.sources ?? null);
       // new object so init() always runs and clears the loading state
       setItemOpenable(res.data.dropUpdate ?? { ...defaultItemOpenable });
+      if (body.action === 'set-no-unknown') onItemFlagsChange?.(res.data.itemFlags ?? null);
     } catch (err) {
       console.error(err);
       setActionError('Something went wrong. Try again.');
@@ -1011,6 +1029,25 @@ export const OpenableTab = (props: OpenableTabProps) => {
           {syncMessage}
         </Text>
       )}
+      <Flex flexFlow={'column'} bg="blackAlpha.300" p={2} gap={1}>
+        <Switch.Root
+          size="sm"
+          colorPalette="green"
+          checked={hasNoUnknownFlag(item.itemFlags)}
+          disabled={isLoading}
+          onCheckedChange={(details) =>
+            runAction({ action: 'set-no-unknown', enabled: details.checked })
+          }
+        >
+          <Switch.HiddenInput />
+          <Switch.Control />
+          <Switch.Label fontSize="sm">No unknown pool</Switch.Label>
+        </Switch.Root>
+        <Text fontSize="xs" color="gray.400">
+          Sets the &quot;no-unknown&quot; item flag: drops that would land in the unknown pool are
+          hidden. Saves immediately.
+        </Text>
+      </Flex>
       <Flex flexFlow={'column'} bg="blackAlpha.300" p={2} gap={3}>
         <CreatePrizePoolForm onSubmit={createPool} />
       </Flex>
@@ -1781,6 +1818,44 @@ export const PetpetTab = (props: PetpetTabProps) => {
   const [unsavedChanges, setUnsavedChanges] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [isLoading, setLoading] = useState<boolean>(false);
+  const [catalog, setCatalog] = useState<{
+    species: Record<string, string>;
+    colors: Record<string, string>;
+  } | null>(null);
+
+  // One catalog fetch feeds both selects and the name-based suggestions below them.
+  useEffect(() => {
+    let cancelled = false;
+    axios
+      .get<{ species?: Record<string, string>; colors?: Record<string, string> }>(
+        '/api/petpet-catalog'
+      )
+      .then((res) => {
+        if (cancelled) return;
+        setCatalog({ species: res.data.species ?? {}, colors: res.data.colors ?? {} });
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) setCatalog({ species: {}, colors: {} });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const speciesNames = useMemo(() => Object.values(catalog?.species ?? {}), [catalog]);
+  const colorNames = useMemo(() => Object.values(catalog?.colors ?? {}), [catalog]);
+
+  // "Red Pepito" → Pepito / Red, shown as a one-click suggestion under each select.
+  const suggestion = useMemo(() => {
+    if (!catalog) return { species: null, color: null };
+    return suggestPetpetFromItemName(
+      item.name,
+      petpetNameRecordToEntries(catalog.species),
+      petpetNameRecordToEntries(catalog.colors)
+    );
+  }, [catalog, item.name]);
 
   useEffect(() => {
     if (!petpetData) return;
@@ -1868,19 +1943,43 @@ export const PetpetTab = (props: PetpetTabProps) => {
         </Text>
       )}
       <VStack bg="blackAlpha.300" p={2} borderRadius={'sm'}>
-        <HStack>
-          <NeoColorSelect
-            isPetpet
-            onChange={(v) => handleSelectChange(v, 'color')}
-            value={petpetInfo.color}
-            placeHolder="Color"
-          />
-          <SpeciesSelect
-            isPetpet
-            onChange={(v) => handleSelectChange(v as string, 'species')}
-            value={petpetInfo.species}
-            placeHolder="Species"
-          />
+        <HStack alignItems="flex-start">
+          <VStack gap={1}>
+            <NeoColorSelect
+              isPetpet
+              colors={colorNames}
+              onChange={(v) => handleSelectChange(v, 'color')}
+              value={petpetInfo.color}
+              placeHolder="Color"
+            />
+            {suggestion.color && suggestion.color !== petpetInfo.color && (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => handleSelectChange(suggestion.color!, 'color')}
+              >
+                Use {suggestion.color}
+              </Button>
+            )}
+          </VStack>
+          <VStack gap={1}>
+            <SpeciesSelect
+              isPetpet
+              species={speciesNames}
+              onChange={(v) => handleSelectChange(v as string, 'species')}
+              value={petpetInfo.species}
+              placeHolder="Species"
+            />
+            {suggestion.species && suggestion.species !== petpetInfo.species && (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => handleSelectChange(suggestion.species!, 'species')}
+              >
+                Use {suggestion.species}
+              </Button>
+            )}
+          </VStack>
         </HStack>
         <NativeSelect.Root variant="subtle">
           <NativeSelect.Field

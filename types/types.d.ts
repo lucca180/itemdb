@@ -308,6 +308,29 @@ export type UserList = {
 
   highlight: string | null;
   highlightText: string | null;
+
+  /** List page opens grouped by context (visitors can still switch) */
+  groupByContext: boolean;
+};
+
+/** Shared note attached to some items of a list (`ListContext` + `ListContextItem`). */
+export type ListContext = {
+  internal_id: number;
+  list_id: number;
+  badgeText: string;
+  /** Markdown */
+  title: string | null;
+  /** Markdown */
+  description: string | null;
+  color: string;
+  /** Position in the list (ties: internal_id); contexts come sorted by it */
+  order: number;
+  /** `both`, `grouping` (no item card corner) or `badge` (no group) */
+  mode: 'both' | 'grouping' | 'badge';
+  createdAt: string;
+  updatedAt: string;
+  /** `Items.internal_id` of the list items in this context. */
+  itemIids: number[];
 };
 
 export type UserListLite = Pick<
