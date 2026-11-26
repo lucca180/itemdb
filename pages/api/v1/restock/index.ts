@@ -6,7 +6,12 @@ import prisma from '../../../../utils/prisma';
 import { differenceInMilliseconds } from 'date-fns';
 import { getRestockPrice, getRestockProfitOnDate, removeOutliers } from '../../../../utils/utils';
 import { getManyItems } from '../items/many';
-import { compareShopRankingEntries } from '@utils/restock';
+import {
+  compareShopRankingEntries,
+  getMergedDuration,
+  getSessionActiveIntervals,
+  TimeInterval,
+} from '@utils/restock';
 import { UTCDate } from '@date-fns/utc';
 import { countBy, maxBy } from 'lodash';
 import { parseBody } from 'next/dist/server/api-utils/node/parse-body';
@@ -198,6 +203,8 @@ export const calculateStats = async (
   const sessions: RestockSession[] = [];
   const sessionShopIds = new WeakMap<RestockSession, number>();
   const allShops: { [id: string]: number } = {};
+  const allIntervals: TimeInterval[] = [];
+  const shopIntervals: { [id: string]: TimeInterval[] } = {};
   const shopRankingMap: Record<number, RestockStats['shopRanking'][0]> = {};
   const allBought: RestockStats['hottestBought'] = [];
   const allLost: RestockStats['hottestBought'] = [];
@@ -231,16 +238,17 @@ export const calculateStats = async (
     stats.startDate = Math.min(stats.startDate, new Date(rawSession.startedAt).getTime());
     stats.endDate = Math.max(stats.endDate, new Date(rawSession.endedAt).getTime());
 
-    const duration = differenceInMilliseconds(
-      new Date(rawSession.endedAt),
-      new Date(rawSession.startedAt)
+    // only the stretches with refreshes count, gaps over 5 min are idle time
+    const intervals = getSessionActiveIntervals(
+      new Date(rawSession.startedAt).getTime(),
+      new Date(rawSession.endedAt).getTime(),
+      session.refreshes
     );
-    stats.durationCount += duration;
-    allShops[rawSession.shop_id] = allShops[rawSession.shop_id]
-      ? allShops[rawSession.shop_id] + duration
-      : duration;
+    allIntervals.push(...intervals);
+    shopIntervals[rawSession.shop_id] ??= [];
+    shopIntervals[rawSession.shop_id].push(...intervals);
+
     const shopRankingEntry = getShopRankingEntry(shopRankingMap, rawSession.shop_id);
-    shopRankingEntry.durationCount += duration;
     shopRankingEntry.totalSessions++;
     shopRankingEntry.totalClicks += session.clicks.length;
     stats.totalRefreshes += session.refreshes.length;
@@ -287,6 +295,15 @@ export const calculateStats = async (
       : session.refreshes.length;
 
     stats.totalClicks += session.clicks.length;
+  });
+
+  // merge overlapping sessions (simultaneous tabs) so the same time isn't counted twice
+  stats.durationCount = getMergedDuration(allIntervals);
+
+  Object.keys(shopIntervals).map((shopId) => {
+    const duration = getMergedDuration(shopIntervals[shopId]);
+    allShops[shopId] = duration;
+    getShopRankingEntry(shopRankingMap, Number(shopId)).durationCount = duration;
   });
 
   stats.shopDuration = {};

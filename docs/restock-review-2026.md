@@ -140,7 +140,7 @@ O código atual tem seis problemas que precisam ser resolvidos antes de reaprove
 
 | # | Problema | Onde | Efeito |
 | --- | --- | --- | --- |
-| 1 | Sessões em abas simultâneas são somadas na duração | `calculateStats` (`pages/api/v1/restock/index.ts`) | Média de 920 h por pessoa em 2025; máximo de 24.230 h, mais que as 8.760 h do ano |
+| 1 | ~~Sessões em abas simultâneas são somadas na duração~~ **Corrigido em 25/11** (`getMergedDuration` em `utils/restock.ts`) | `calculateStats` (`pages/api/v1/restock/index.ts`) | Média de 920 h por pessoa em 2025; máximo de 24.230 h, mais que as 8.760 h do ano. Em 2026, com a correção: média de 253 h → 92 h, máximo de 6.802 h → 1.590 h. Intervalos de mais de 5 min sem refresh também saem da conta (`getSessionActiveIntervals`): numa amostra de 150 pessoas, a média caiu de 102 h para 58 h e o máximo de 1.590 h para 775 h |
 | 2 | O `create` da fila não passa `year` e grava o padrão 2024 | `getWrapped`, `pages/api/v1/restock/wrapped.ts` | 128 registros "2024 / não pronto" que o PATCH põe de novo na fila todo mês |
 | 3 | Elegibilidade usa `lt: new Date(year, 11, 1)` e filtra por `addedAt` | `getWrapped` | Quem só tem sessões em dezembro fica de fora |
 | 4 | Sem compras no ano, `favoriteItem` lança erro | `getWrapped` | A página mostra "An error occurred" |
