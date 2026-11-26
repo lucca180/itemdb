@@ -1,8 +1,9 @@
 'use client';
 
+import { Button, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { ComponentType } from 'react';
-import { RestockReviewData } from './mockData';
+import { ComponentType, useState } from 'react';
+import { RESTOCKER_TYPES, RestockReviewData, RestockerType } from './mockData';
 import {
   CommunitySlide,
   FastestSlide,
@@ -34,6 +35,8 @@ export const RESTOCK_SLIDES: { theme: SlideTheme; Slide: ComponentType<SlideProp
   { theme: 'dark', Slide: ShareSlide },
 ];
 
+const TYPE_INDEX = RESTOCK_SLIDES.findIndex(({ Slide }) => Slide === TypeSlide);
+
 type ReviewStoriesProps = {
   data: RestockReviewData;
   onExit?: () => void;
@@ -41,16 +44,45 @@ type ReviewStoriesProps = {
 
 export const ReviewStories = ({ data, onExit }: ReviewStoriesProps) => {
   const t = useTranslations('RestockReview');
+  // demo only: remounts the player on the type slide with another restocker type
+  const [debugType, setDebugType] = useState<{ key: number; type: RestockerType } | null>(null);
+  const shown = debugType ? { ...data, type: debugType.type } : data;
+
+  const jumpToType = (type: RestockerType) =>
+    setDebugType((prev) => ({ key: (prev?.key ?? 0) + 1, type }));
+
+  const debugButtons = (
+    <>
+      <Text fontSize="11px" fontWeight={700} color="whiteAlpha.700">
+        Debug
+      </Text>
+      {RESTOCKER_TYPES.map((type) => (
+        <Button key={type} size="2xs" variant="subtle" onClick={() => jumpToType(type)}>
+          {t(`type-${type}`)}
+        </Button>
+      ))}
+    </>
+  );
 
   return (
     <StoriesPlayer
-      brand={t('brand', { year: data.year })}
-      handle={`@${data.username}`}
+      key={debugType?.key ?? 0}
+      initialIndex={debugType ? TYPE_INDEX : undefined}
+      brand={t('brand', { year: shown.year })}
+      handle={`@${shown.username}`}
       onExit={onExit}
       stories={RESTOCK_SLIDES.map(({ theme, Slide }) => ({
         theme,
-        render: (colors) => <Slide data={data} theme={colors} />,
+        render: (colors) => <Slide data={shown} theme={colors} />,
+        // the last slide has its own story image
+        shareable: Slide !== ShareSlide,
       }))}
+      share={{
+        fileName: `itemdb-restock-review-${shown.year}`,
+        title: t('seo-title', { year: shown.year }),
+        text: t('share-text', { year: shown.year }),
+      }}
+      toolbar={debugButtons}
     />
   );
 };

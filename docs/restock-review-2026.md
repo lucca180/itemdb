@@ -9,7 +9,7 @@ O Restock Review 2026 troca a página longa de rolagem por stories em tela cheia
 As metas desta edição:
 
 - Gerar o Review para todo mundo que tem sessões em 2026 (998 pessoas até outubro), sem fila de espera.
-- Fazer o compartilhamento ser o produto: imagem de story e selo para petpage.
+- Fazer o compartilhamento ser o produto: imagem de story de cada slide.
 - Medir tudo no Umami desde o primeiro dia, o que não aconteceu em 2024 nem em 2025.
 - Lançar por volta de 15/12, antes das festas, com os dados que chegaram de 01/01 a 06/12 (corte final). O que chegar a partir de 07/12 fica de fora e não há atualização depois.
 
@@ -51,7 +51,7 @@ Atualizado em 18/11/2026.
 
 - Fechar o conteúdo e o tom dos slides do Geral com a demo.
 - Recalcular os números do Geral no lote, a partir de 07/12, com dados até 06/12. Os livros ainda estão se ajustando depois da atualização de 02/11.
-- Decidir se o Geral também ganha selo para petpage.
+- ~~Decidir se o Geral também ganha selo para petpage.~~ O selo saiu do Review em 25/11.
 
 ## Status: etapa 1 (planejamento e demo)
 
@@ -77,16 +77,16 @@ Atualizado em 02/11/2026. A etapa 1 entrega o plano e uma demo navegável com da
 **Falta nesta etapa**
 
 - Conferir Baixar e Enviar e a imagem gerada num navegador comum. No navegador usado nos testes, a cópia foi bloqueada por permissão de área de transferência.
-- Escrever o texto dos outros cinco tipos de restocker. Hoje só "Fiel à loja" tem descrição própria.
+- ~~Escrever o texto dos outros cinco tipos de restocker.~~ Feito em 25/11 como rascunho (seção Tipo de restocker).
 - Definir a rota final do Review. `/demo` é provisória.
 
 **Próximas etapas** (detalhes em Plano técnico)
 
 1. Corrigir os bugs listados, a começar pela duração com abas simultâneas.
 2. Mudança no schema para guardar o agregado anual (depende da sua confirmação) e o script em lote.
-3. Trocar a geração da imagem no navegador por rotas `next/og` para o story e o selo.
+3. ~~Trocar a geração da imagem no navegador por rotas `next/og` para o story.~~ Fora de 2026 (decidido em 25/11): cada slide gera a própria imagem no navegador.
 4. Ligar a página aos dados reais, com estado vazio para quem não comprou nada.
-5. Resumo da comunidade e eventos no Umami (`review-slide`, `review-share`, `review-badge-copy`).
+5. Resumo da comunidade e eventos no Umami (`review-slide`, `review-share`).
 
 ## Retrospectiva 2024/2025
 
@@ -173,14 +173,31 @@ Uma categoria calculada a partir das sessões, pensada para ser a peça que a pe
 
 | Tipo | Critério |
 | --- | --- |
-| Coruja | A maior parte das compras de madrugada, no horário NST |
+| Big Hits | Proporção alta de compras com lucro de 100 mil NP ou mais |
+| Lucros Honestos (EN: Honest Work) | Proporção alta de compras com lucro abaixo de 10 mil NP |
 | Sniper | Tempo de reação entre os mais rápidos da comunidade |
 | Maratonista | Sessões mais longas que a média |
 | Fiel à loja | Uma loja concentra a maior parte do tempo |
 | Explorador | Muitas lojas diferentes no ano |
-| Pechincheiro | Proporção alta de compras com pechincha |
 
-Os limites de cada tipo saem da distribuição real de 2026, calculada no processamento em lote.
+Em 25/11 saíram a Coruja (a madrugada NST não é a madrugada de quem mora em outro fuso) e o Pechincheiro (89% das compras têm `haggle_timestamp`, então quase todo mundo seria pechincheiro). Entraram Big Hits e Lucros Honestos. Também em 25/11: limites de 10 mil e 100 mil NP aceitos; só entra nesses dois tipos quem tem pelo menos 20 compras com preço; em EN, Lucros Honestos é "Honest Work", com a piada "It ain't much, but it's honest work" no texto.
+
+**Na demo (25/11):** o slide do tipo tem texto, imagem e chips próprios para cada um dos 6 tipos (rascunho, em EN e PT), e o capítulo Restock ganhou atalhos de debug que pulam para o slide do tipo com cada resultado, como no capítulo Geral. O mock ganhou `avgSessionMinutes`, `bigHitShare` e `smallProfitShare`, que o lote vai ter que gerar.
+
+**Player (25/11):** todo story, menos os de compartilhar, tem um botão de compartilhar que gera a imagem do próprio slide em 1080×1920 (Baixar, Copiar, Enviar), sem barra de progresso nem botões. O conteúdo que não cabe encolhe para os botões não saírem do slide (com os dados de exemplo, os slides 5 e 8 do Restock). Títulos de resultado com uma palavra só (tipos dos dois capítulos e dos stories compartilháveis) diminuem a fonte em vez de quebrar a linha.
+
+Amostra de 25/11 (62 pessoas com pelo menos 20 compras com preço, lucro aproximado pelo preço atual menos o pago):
+
+| Métrica por pessoa | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| Compras no ano | 59 | 343 | 2.197 |
+| Lucro mediano por compra | 1,3 mil | 4 mil | 21,7 mil |
+| Compras com lucro de 100 mil+ | 0% | 3% | 16% |
+| Compras com lucro abaixo de 10 mil | 37% | 69% | 89% |
+
+As proporções quase não dependem de quantas compras a pessoa fez (correlação de 0,14). Já a "parte do lucro que veio das 5 maiores compras" foi descartada, porque mede mais o volume de compras (correlação de −0,69) do que o estilo.
+
+**Proposta de cálculo (em aberto):** para cada critério, o percentil da pessoa na comunidade de 2026; o tipo é o do critério com maior percentil, com ordem fixa para desempate. Todo mundo recebe um tipo, sem limites fixos. No lote, o lucro usa o preço da época da compra, como o `processMonth` já faz.
 
 ## Compartilhamento
 
@@ -189,11 +206,8 @@ As imagens passam a ser geradas no servidor com `next/og`, reaproveitando a base
 | Formato | Tamanho | Para quê |
 | --- | --- | --- |
 | Story | 1080×1920 | Instagram, TikTok e Discord |
-| Selo para petpage | Pequeno, como os goal counters | Colar em lookups e petpages do Neopets |
 
-**Selo para petpage**
-
-Nenhum outro site faz isso, e o hábito já existe: o pessoal cola goal counters em petpages. O selo mostra o tipo de restocker e um ou dois números, com o ícone do itemdb.
+O selo para petpage saiu do Review em 25/11 e não vai ser usado.
 
 **Resumo da comunidade**
 
@@ -216,7 +230,7 @@ Guardar o agregado anual provavelmente pede mudança no schema (`RestockWrapped`
 **Páginas e imagens**
 
 - Uma página de stories com o ano como parâmetro, no lugar de copiar o arquivo do ano anterior.
-- Rotas `next/og` para story e selo, terminando em `.png` para o `proxy.ts` pular o i18n.
+- As imagens continuam sendo geradas no navegador (`html-to-image`), sem rotas `next/og` em 2026.
 - Todos os textos em `translation/en.json` e `translation/pt.json`, testados nos dois idiomas.
 - Estado vazio para quem não comprou nada, em vez de erro.
 
@@ -226,9 +240,7 @@ Guardar o agregado anual provavelmente pede mudança no schema (`RestockWrapped`
 | --- | --- | --- |
 | `review-slide` | Cada slide visto | número do slide |
 | `review-share` | Baixar, copiar ou compartilhar nativo | formato e ação |
-| `review-badge-copy` | Cópia do selo para petpage | variante |
 
-Os acessos ao selo não aparecem no Umami e precisam dos logs do Cloudflare, como nos goal counters.
 
 ## Calendário
 
@@ -248,9 +260,17 @@ O lançamento fica em 15/12, duas semanas antes das edições anteriores (28/12 
 
 - [x] **Barreira de contribuição:** liberado para todos, sem fila nem contribuição.
 - [x] **Link público:** não entra em 2026.
-- [x] **Selo e resumo da comunidade:** entram em 2026.
+- [x] **Resumo da comunidade:** entra em 2026. O **selo para petpage** saiu em 25/11.
 - [x] **Data de lançamento:** 15/12.
 - [x] **Corte final (decidido em 18/11):** entram só os dados que chegaram até 06/12/2026. O script em lote pode rodar a partir de 07/12 e gera os dados finais dos dois capítulos.
+- [x] **Onde guardar (decidido em 25/11):** uma linha por pessoa em `RestockWrapped` com `dateType = '2026'` e o JSON do Review em `sessionText`, sem migração. Os dados da comunidade (percentis, limites dos tipos, resumo, capítulo Geral) ficam num JSON versionado no repo.
+- [x] **Slide da comunidade (decidido em 25/11):** o número grande e o texto usam a métrica em que a pessoa foi melhor (reação, horas ou lojas; empate nessa ordem), e a imagem do story usa a mesma. Se a melhor ficar abaixo de 50%, o slide mostra um texto neutro sem número grande e o story não mostra a linha (`getBestPercentile` em `mockData.ts`).
+- [x] **Definições do capítulo Restock (decididas em 26/11):**
+    - **Mapa de calor:** nível 0 = dia sem sessão; níveis 1 a 4 = quartis do lucro estimado do dia entre os dias com sessão da própria pessoa (dia com sessão e lucro zero ou negativo fica no 1). A maior sequência conta dias com sessão.
+    - **Melhor dia:** o dia com maior lucro estimado em NP.
+    - **O que escapou:** conta como perdido o item que a pessoa clicou e achou esgotado (`soldOut_timestamp`), e o item mais caro perdido usa o preço da época.
+    - Lucro estimado = preço do itemdb na época da compra menos o valor pago; compras sem preço não contam.
+- [x] **Textos em EN:** revisados em 26/11.
 - [x] **Números abreviados:** k, m, bi e tri em PT (984k, 1,1m, 28 bi) e k, m, b e t em EN, no lugar de "mil", "mi" e "bi" do formato compacto padrão.
 
 Os protótipos e a demo já foram feitos (seção Status).

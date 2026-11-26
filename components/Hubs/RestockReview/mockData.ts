@@ -1,12 +1,12 @@
-export type RestockerType = 'loyal' | 'owl' | 'sniper' | 'marathoner' | 'explorer' | 'haggler';
+export type RestockerType = 'bighits' | 'honest' | 'sniper' | 'marathoner' | 'loyal' | 'explorer';
 
 export const RESTOCKER_TYPES: RestockerType[] = [
-  'loyal',
-  'owl',
+  'bighits',
+  'honest',
   'sniper',
   'marathoner',
+  'loyal',
   'explorer',
-  'haggler',
 ];
 
 export type ReviewItem = {
@@ -38,8 +38,15 @@ export type RestockReviewData = {
   biggestLoss: ReviewItem;
   lostCount: number;
   lostValue: number;
-  /** Activity level per day (0 = no restock, 4 = busiest), from periodStart to periodEnd. */
+  /** Average active time per session, idle gaps left out. */
+  avgSessionMinutes: number;
+  /** Share of priced buys with 100k NP+ profit (0-1). */
+  bigHitShare: number;
+  /** Share of priced buys with less than 10k NP profit (0-1). */
+  smallProfitShare: number;
+  /** Profit level per day (0 = no restock, 1-4 = quartiles of the day profit), periodStart to periodEnd. */
   daily: number[];
+  /** Day with the highest estimated profit (NP). */
   bestDay: { date: string; value: number };
   /** Share of the community this user beats (0-100). */
   percentiles: { reaction: number; hours: number; shops: number };
@@ -119,11 +126,33 @@ export const MOCK_REVIEW: RestockReviewData = {
   biggestLoss: ITEMS.snowager,
   lostCount: 47,
   lostValue: 92400000,
+  avgSessionMinutes: 38,
+  bigHitShare: 0.06,
+  smallProfitShare: 0.71,
   daily: buildDaily(),
   bestDay: { date: BEST_DAY, value: 23100000 },
   percentiles: { reaction: 87, hours: 72, shops: 64 },
   communitySize: 998,
   type: 'loyal',
+};
+
+export type CommunityMetric = keyof RestockReviewData['percentiles'];
+
+/** Below this percentile the community slide doesn't highlight a number. */
+export const HIGHLIGHT_MIN_PERCENTILE = 50;
+
+/**
+ * The community metric where the user did best, so the slide and the story lead with it.
+ * Ties go to reaction, then hours, then shops. `null` when even the best is below the median.
+ */
+export const getBestPercentile = (percentiles: RestockReviewData['percentiles']) => {
+  const metrics: CommunityMetric[] = ['reaction', 'hours', 'shops'];
+  const metric = metrics.reduce((best, next) =>
+    percentiles[next] > percentiles[best] ? next : best
+  );
+  const pct = percentiles[metric];
+
+  return pct >= HIGHLIGHT_MIN_PERCENTILE ? { metric, pct } : null;
 };
 
 /** Longest run of consecutive active days, as indexes into `daily`. */

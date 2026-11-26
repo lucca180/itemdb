@@ -1,8 +1,18 @@
 'use client';
 
-import { Box, Button, Flex, Image, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, IconButton, Image, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { Fragment, MouseEvent, ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  MouseEvent,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { FaCopy, FaDownload, FaShareAlt, FaTimes } from 'react-icons/fa';
+import { useShareImage } from './ReviewShare';
 import {
   SLIDE_HEIGHT,
   SLIDE_THEMES,
@@ -16,6 +26,15 @@ import {
 export type Story = {
   theme: SlideTheme;
   render: (theme: SlideThemeColors) => ReactNode;
+  /** Hides the share button, e.g. on slides that already have their own share options. */
+  shareable?: boolean;
+};
+
+type StoryShareOptions = {
+  /** File name without the extension; the slide number is added to it. */
+  fileName: string;
+  title: string;
+  text: string;
 };
 
 type StoriesPlayerProps = {
@@ -32,6 +51,64 @@ type StoriesPlayerProps = {
   initialIndex?: number;
   /** Demo controls shown outside the slide, e.g. debug shortcuts. */
   toolbar?: ReactNode;
+  /** Adds a button to download, copy or share the current slide as an image. */
+  share?: StoryShareOptions;
+};
+
+const SHARE_ACTIONS = [
+  { action: 'download', Icon: FaDownload },
+  { action: 'copy', Icon: FaCopy },
+  { action: 'share', Icon: FaShareAlt },
+] as const;
+
+// elements with this attribute (progress bar, buttons) are left out of the shared image
+const SHARE_EXCLUDE = 'data-share-exclude';
+const shareExclude = { [SHARE_EXCLUDE]: '' };
+
+const shareImageOptions = {
+  width: SLIDE_WIDTH,
+  height: SLIDE_HEIGHT,
+  // the slide is scaled to fit the screen; the image is always drawn at the base size
+  style: { transform: 'none' },
+  filter: (node: HTMLElement) => !(node instanceof HTMLElement && node.hasAttribute(SHARE_EXCLUDE)),
+};
+
+/** Shrinks the slide content when it's taller than the room left, so the buttons never overflow. */
+const FitContent = ({ children }: { children: ReactNode }) => {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [ratio, setRatio] = useState(1);
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    // offsetHeight ignores the transform, so it's the natural height of the content. The width
+    // never changes with the ratio: widening the content to make up for the scale reflows the text,
+    // which changes the height and the ratio again, in a loop
+    const update = () => setRatio(Math.min(1, outer.clientHeight / inner.offsetHeight));
+    // measure before the first paint; the observer only covers later changes (fonts, images)
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(outer);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <Box ref={outerRef} flex="1" minH={0}>
+      <Flex
+        ref={innerRef}
+        direction="column"
+        gap="16px"
+        transform={ratio < 1 ? `scale(${ratio})` : undefined}
+        transformOrigin="top center"
+      >
+        {children}
+      </Flex>
+    </Box>
+  );
 };
 
 // below this width the slide fills the screen edge to edge, like a phone story
@@ -48,9 +125,23 @@ export const StoriesPlayer = ({
   notice,
   initialIndex = 0,
   toolbar,
+  share,
 }: StoriesPlayerProps) => {
   const t = useTranslations('RestockReview');
   const [index, setIndex] = useState(initialIndex);
+  // the share buttons belong to one slide and close when the slide changes
+  const [shareIndex, setShareIndex] = useState<number | null>(null);
+  const {
+    cardRef: shareRef,
+    run: runShare,
+    isLoading: isShareLoading,
+    pending: pendingShare,
+  } = useShareImage({
+    fileName: `${share?.fileName ?? 'itemdb-review'}-${index + 1}.png`,
+    title: share?.title ?? '',
+    text: share?.text ?? '',
+    imageOptions: shareImageOptions,
+  });
   const [scale, setScale] = useState(1);
   const [isNarrow, setIsNarrow] = useState(false);
 
@@ -58,6 +149,8 @@ export const StoriesPlayer = ({
   const theme = SLIDE_THEMES[story.theme];
   const isFirst = index === 0;
   const isLast = index === stories.length - 1;
+  const canShare = !!share && story.shareable !== false;
+  const isSharing = canShare && shareIndex === index;
 
   // full screen: the slide takes all the height on desktop and all the width on phones
   useEffect(() => {
@@ -158,6 +251,7 @@ export const StoriesPlayer = ({
           boxShadow="0 24px 80px rgba(0, 0, 0, 0.5)"
         >
           <Flex
+            ref={shareRef}
             role="region"
             aria-roledescription="carousel"
             aria-label={t('slide-label', { current: index + 1, total: stories.length })}
@@ -178,7 +272,7 @@ export const StoriesPlayer = ({
             userSelect="none"
             outline="none"
           >
-            <Flex gap="4px" aria-hidden>
+            <Flex gap="4px" aria-hidden {...shareExclude}>
               {stories.map((_, i) => (
                 <Box
                   key={i}
@@ -202,29 +296,80 @@ export const StoriesPlayer = ({
                   {brand}
                 </Text>
               </Flex>
-              {onExit ? (
-                <Button
-                  size="xs"
-                  variant="plain"
-                  color={theme.muted}
-                  fontWeight={500}
-                  px={0}
-                  onClick={onExit}
-                >
-                  {t('chapters')}
-                </Button>
-              ) : (
-                handle && (
-                  <Text fontSize="12px" fontWeight={500} color={theme.muted}>
-                    {handle}
-                  </Text>
-                )
-              )}
+              <Flex align="center" gap="12px">
+                {canShare && (
+                  <IconButton
+                    size="xs"
+                    variant="plain"
+                    color={theme.muted}
+                    minW="auto"
+                    aria-label={t('share-slide')}
+                    onClick={() => setShareIndex(isSharing ? null : index)}
+                    {...shareExclude}
+                  >
+                    <FaShareAlt />
+                  </IconButton>
+                )}
+                {onExit ? (
+                  <Button
+                    size="xs"
+                    variant="plain"
+                    color={theme.muted}
+                    fontWeight={500}
+                    px={0}
+                    onClick={onExit}
+                    {...shareExclude}
+                  >
+                    {t('chapters')}
+                  </Button>
+                ) : (
+                  handle && (
+                    <Text fontSize="12px" fontWeight={500} color={theme.muted}>
+                      {handle}
+                    </Text>
+                  )
+                )}
+              </Flex>
             </Flex>
             {/* keyed so slides with local state (quiz, badge) reset when revisited */}
-            <Fragment key={index}>{story.render(theme)}</Fragment>
-            <Box flex="1" />
-            <Flex justify="space-between" align="center">
+            <FitContent key={index}>{story.render(theme)}</FitContent>
+            {isSharing && (
+              <Flex gap="8px" align="center" {...shareExclude}>
+                {SHARE_ACTIONS.map(({ action, Icon }) => (
+                  <Button
+                    key={action}
+                    flex="1"
+                    minH="48px"
+                    px="8px"
+                    borderRadius="999px"
+                    bg={theme.buttonBg}
+                    color={theme.buttonFg}
+                    fontWeight={700}
+                    loading={isShareLoading && pendingShare === action}
+                    onClick={() => runShare(action)}
+                  >
+                    <Icon /> {t(action)}
+                  </Button>
+                ))}
+                <IconButton
+                  minH="48px"
+                  borderRadius="999px"
+                  variant="outline"
+                  borderColor={theme.track}
+                  color={theme.fg}
+                  aria-label={t('share-close')}
+                  onClick={() => setShareIndex(null)}
+                >
+                  <FaTimes />
+                </IconButton>
+              </Flex>
+            )}
+            <Flex
+              justify="space-between"
+              align="center"
+              display={isSharing ? 'none' : 'flex'}
+              {...shareExclude}
+            >
               {isFirst ? (
                 <Box />
               ) : (

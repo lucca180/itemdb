@@ -802,7 +802,7 @@ export const GeneralResultSlide = ({
       <Eyebrow color={theme.accent}>{t('result-eyebrow', { year: data.year })}</Eyebrow>
       <Flex align="center" gap="18px" mt="4px">
         <StampImage item={data.neopianTypes[type].item} size={72} rotate={-6} />
-        <Display size="36px" lineHeight="0.95">
+        <Display size="36px" lineHeight="0.95" fit>
           {t(`type-${type}`)}
         </Display>
       </Flex>
@@ -872,15 +872,9 @@ export const GeneralShareCard = ({
           <StampImage item={data.neopianTypes[type].item} size={96} rotate={-6} />
         </Box>
       )}
-      <Text
-        className={displayFont.className}
-        fontWeight={800}
-        fontSize="52px"
-        lineHeight="0.95"
-        letterSpacing="-0.02em"
-      >
+      <Display size="52px" lineHeight="0.95" fit>
         {type ? t(`type-${type}`) : t('result-generic', { year: data.year })}
-      </Text>
+      </Display>
       <Text fontSize="16px" lineHeight="1.4" fontWeight={700}>
         {type ? t(`type-${type}-joke`) : t('result-generic-text', { year: data.year })}
       </Text>
@@ -1052,6 +1046,8 @@ export const GeneralStories = ({
 
   const stories: Story[] = STEPS.map((step) => ({
     theme: step.theme,
+    // the share step has its own story image
+    shareable: step.kind !== 'share',
     render: (colors: SlideThemeColors) => {
       if (step.kind === 'question')
         return (
@@ -1105,6 +1101,11 @@ export const GeneralStories = ({
       onExit={onExit}
       stories={stories}
       toolbar={debugButtons}
+      share={{
+        fileName: `itemdb-review-${data.year}`,
+        title: t('seo-title', { year: data.year }),
+        text: t('slide-share-text', { year: data.year }),
+      }}
     />
   );
 };

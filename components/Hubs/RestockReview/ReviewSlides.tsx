@@ -2,13 +2,14 @@
 
 import { Box, Flex, Grid, Image, Text } from '@chakra-ui/react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ReactNode } from 'react';
+import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { restockShopInfo } from '@utils/utils';
 import {
   RESTOCKER_TYPES,
   RestockReviewData,
   ReviewItem,
   addDaysIso,
+  getBestPercentile,
   getLongestStreak,
 } from './mockData';
 import {
@@ -67,27 +68,59 @@ export const Display = ({
   size,
   color,
   lineHeight = '1.05',
+  letterSpacing = '-0.02em',
   textAlign,
+  fit,
 }: {
   children: ReactNode;
   size: string;
   color?: string;
   lineHeight?: string;
+  letterSpacing?: string;
   textAlign?: 'center';
-}) => (
-  <Text
-    className={displayFont.className}
-    fontWeight={800}
-    fontSize={size}
-    lineHeight={lineHeight}
-    letterSpacing="-0.02em"
-    color={color}
-    textAlign={textAlign}
-    m={0}
-  >
-    {children}
-  </Text>
-);
+  /** A single word never breaks: the font shrinks until it fits the width. */
+  fit?: boolean;
+}) => {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [fitSize, setFitSize] = useState<string | null>(null);
+  const isSingleWord = fit && typeof children === 'string' && !/\s/.test(children.trim());
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!isSingleWord || !el) return;
+
+    // text width grows linearly with the font size, so one measurement is enough
+    const update = () => {
+      const base = parseFloat(size);
+      const current = parseFloat(getComputedStyle(el).fontSize);
+      const naturalWidth = (el.scrollWidth * base) / current;
+      const ratio = el.clientWidth / naturalWidth;
+      setFitSize(ratio < 1 ? `${Math.floor(base * ratio)}px` : null);
+    };
+
+    update();
+    // the display font may still be loading on the first render
+    document.fonts?.ready.then(update);
+  }, [isSingleWord, size, children]);
+
+  return (
+    <Text
+      ref={ref}
+      className={displayFont.className}
+      fontWeight={800}
+      fontSize={(isSingleWord && fitSize) || size}
+      lineHeight={lineHeight}
+      letterSpacing={letterSpacing}
+      color={color}
+      textAlign={textAlign}
+      whiteSpace={isSingleWord ? 'nowrap' : undefined}
+      minW={isSingleWord ? 0 : undefined}
+      m={0}
+    >
+      {children}
+    </Text>
+  );
+};
 
 export const StampImage = ({
   item,
@@ -585,16 +618,25 @@ export const CommunitySlide = ({ data, theme }: SlideProps) => {
   const t = useTranslations('RestockReview');
   const f = useReviewFormat();
   const { reaction, hours, shops } = data.percentiles;
+  // leads with the metric where the user did best; below the median, no big number
+  const best = getBestPercentile(data.percentiles);
 
   return (
     <>
       <Eyebrow color={theme.accent}>{t('community-eyebrow')}</Eyebrow>
       <Flex direction="column" gap="6px">
-        <Display size="120px" lineHeight="0.9" color={theme.accent}>
-          {f.percent(reaction)}
-        </Display>
+        {best && (
+          <Display size="120px" lineHeight="0.9" color={theme.accent}>
+            {f.percent(best.pct)}
+          </Display>
+        )}
         <Text fontSize="17px" lineHeight="1.4">
-          {t('community-text', { pct: f.percent(reaction), year: data.year })}
+          {best
+            ? t(`community-text-${best.metric}`, { pct: f.percent(best.pct), year: data.year })
+            : t('community-text-neutral', {
+                count: f.number(data.communitySize),
+                year: data.year,
+              })}
         </Text>
       </Flex>
       <Flex direction="column" gap="16px" mt="12px">
@@ -620,18 +662,96 @@ export const CommunitySlide = ({ data, theme }: SlideProps) => {
       <Text fontSize="13px" color={theme.muted}>
         {t('community-note', {
           count: f.number(data.communitySize),
-          start: f.day(data.periodStart),
-          end: f.day(data.periodEnd),
+          start: f.longDay(data.periodStart),
+          end: f.longDay(data.periodEnd),
         })}
       </Text>
     </>
   );
 };
 
-export const TypeSlide = ({ data, theme }: SlideProps) => {
+type TypeContent = {
+  text: string;
+  /** Item shown in the picture; without it the slide shows the shopkeeper of the top shop. */
+  item?: ReviewItem;
+  chips: string[];
+};
+
+const useTypeContent = (data: RestockReviewData): TypeContent => {
   const t = useTranslations('RestockReview');
   const f = useReviewFormat();
   const shop = shopName(data.topShops[0].id);
+  const hoursChip = t('chip-hours', { hours: f.number(data.topShops[0].hours), shop });
+  const favoriteChip = t('chip-favorite', {
+    count: data.favorite.count,
+    item: data.favorite.item.name,
+  });
+
+  switch (data.type) {
+    case 'bighits':
+      return {
+        text: t('type-bighits-text', { share: f.percent(data.bigHitShare * 100) }),
+        item: data.topBought[0],
+        chips: [
+          t('chip-top-bought', {
+            item: data.topBought[0].name,
+            price: f.number(data.topBought[0].price),
+          }),
+          t('chip-total-bought', { value: f.number(data.totalBoughtValue) }),
+        ],
+      };
+    case 'honest':
+      return {
+        text: t('type-honest-text', { share: f.percent(data.smallProfitShare * 100) }),
+        item: data.favorite.item,
+        chips: [favoriteChip, t('chip-sessions', { count: data.sessions })],
+      };
+    case 'sniper':
+      return {
+        text: t('type-sniper-text', {
+          seconds: f.number(data.avgReactionSeconds),
+          pct: f.percent(data.percentiles.reaction),
+        }),
+        item: data.fastest.item,
+        chips: [
+          t('chip-fastest', {
+            seconds: f.number(data.fastest.seconds),
+            item: data.fastest.item.name,
+          }),
+          favoriteChip,
+        ],
+      };
+    case 'marathoner':
+      return {
+        text: t('type-marathoner-text', {
+          minutes: f.number(data.avgSessionMinutes),
+          sessions: f.number(data.sessions),
+        }),
+        chips: [
+          t('chip-total-hours', { hours: f.number(data.hours) }),
+          t('chip-refreshes', { count: data.refreshes }),
+        ],
+      };
+    case 'explorer':
+      return {
+        text: t('type-explorer-text', {
+          shops: data.shops,
+          pct: f.percent(data.percentiles.shops),
+        }),
+        chips: [t('chip-shops', { count: data.shops }), hoursChip],
+      };
+    case 'loyal':
+      return {
+        text: t('type-loyal-text', { share: f.percent(data.topShopShare * 100), shop }),
+        chips: [hoursChip, favoriteChip],
+      };
+  }
+};
+
+export const TypeSlide = ({ data, theme }: SlideProps) => {
+  const t = useTranslations('RestockReview');
+  const shop = shopName(data.topShops[0].id);
+  const content = useTypeContent(data);
   const otherTypes = RESTOCKER_TYPES.filter((type) => type !== data.type)
     .map((type) => t(`type-${type}`))
     .join(' · ');
@@ -639,7 +759,7 @@ export const TypeSlide = ({ data, theme }: SlideProps) => {
   return (
     <>
       <Eyebrow color={theme.accent}>{t('type-eyebrow')}</Eyebrow>
-      <Display size="72px" lineHeight="0.92">
+      <Display size="72px" lineHeight="0.92" fit>
         {t(`type-${data.type}`)}
       </Display>
       <Box
@@ -649,27 +769,33 @@ export const TypeSlide = ({ data, theme }: SlideProps) => {
         borderRadius="6px"
         transform="rotate(-2deg)"
       >
-        <Image
-          src={shopkeeperImage(data.topShops[0].id)}
-          alt={t('shopkeeper-alt', { shop })}
-          display="block"
-          w="100%"
-          h="112px"
-          objectFit="cover"
-        />
+        {content.item ? (
+          <Image
+            src={content.item.image}
+            alt={content.item.name}
+            display="block"
+            w="100%"
+            h="112px"
+            objectFit="contain"
+          />
+        ) : (
+          <Image
+            src={shopkeeperImage(data.topShops[0].id)}
+            alt={t('shopkeeper-alt', { shop })}
+            display="block"
+            w="100%"
+            h="112px"
+            objectFit="cover"
+          />
+        )}
       </Box>
       <Text fontSize="16px" lineHeight="1.45">
-        {t('type-loyal-text', {
-          share: f.percent(data.topShopShare * 100),
-          shop,
-          item: data.biggestLoss.name,
-        })}
+        {content.text}
       </Text>
       <Flex wrap="wrap" gap="8px">
-        <Chip>{t('chip-hours', { hours: f.number(data.topShops[0].hours), shop })}</Chip>
-        <Chip>
-          {t('chip-favorite', { count: data.favorite.count, item: data.favorite.item.name })}
-        </Chip>
+        {content.chips.map((chip) => (
+          <Chip key={chip}>{chip}</Chip>
+        ))}
       </Flex>
       <Text fontSize="12px" color={theme.muted}>
         {t('other-types', { types: otherTypes })}

@@ -2,13 +2,14 @@
 
 import { Box, Button, Flex, Grid, Image, Text } from '@chakra-ui/react';
 import { useToPng } from '@hugocxl/react-to-image';
+import type { Options as ImageOptions } from 'html-to-image/lib/types';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ReactNode, Ref, useRef, useState } from 'react';
 import { FaCopy, FaDownload, FaShareAlt } from 'react-icons/fa';
 import { useToast } from '@utils/theme/toast';
 import { restockShopInfo } from '@utils/utils';
-import { RestockReviewData } from './mockData';
-import { SlideProps } from './ReviewSlides';
+import { RestockReviewData, getBestPercentile } from './mockData';
+import { Display, SlideProps } from './ReviewSlides';
 import { COLORS, SLIDE_HEIGHT, SLIDE_WIDTH, bodyFont, displayFont, pixelFont } from './reviewTheme';
 
 const LOGO = '/logo_icon.svg';
@@ -23,6 +24,8 @@ type ShareCardProps = {
 export const ShareCard = ({ data, innerRef }: ShareCardProps) => {
   const t = useTranslations('RestockReview');
   const format = useFormatter();
+  // same metric the community slide leads with; no line when it's below the median
+  const best = getBestPercentile(data.percentiles);
   const day = (iso: string) =>
     format.dateTime(new Date(`${iso}T12:00:00Z`), {
       day: 'numeric',
@@ -79,16 +82,9 @@ export const ShareCard = ({ data, innerRef }: ShareCardProps) => {
         >
           {t('story-type')}
         </Text>
-        <Text
-          className={displayFont.className}
-          fontWeight={800}
-          fontSize="68px"
-          lineHeight="0.92"
-          letterSpacing="-0.03em"
-          color={COLORS.lime}
-        >
+        <Display size="68px" lineHeight="0.92" letterSpacing="-0.03em" color={COLORS.lime} fit>
           {t(`type-${data.type}`)}
-        </Text>
+        </Display>
       </Flex>
       <Grid templateColumns="repeat(5, minmax(0, 1fr))" gap="8px">
         {data.topBought.map((item) => (
@@ -128,16 +124,18 @@ export const ShareCard = ({ data, innerRef }: ShareCardProps) => {
           </Flex>
         ))}
       </Grid>
-      <Text fontSize="16px" lineHeight="1.4">
-        {t.rich('story-faster', {
-          pct: format.number(data.percentiles.reaction / 100, { style: 'percent' }),
-          b: (chunk) => (
-            <Text as="strong" color={COLORS.lime}>
-              {chunk}
-            </Text>
-          ),
-        })}
-      </Text>
+      {best && (
+        <Text fontSize="16px" lineHeight="1.4">
+          {t.rich(`story-${best.metric}`, {
+            pct: format.number(best.pct / 100, { style: 'percent' }),
+            b: (chunk) => (
+              <Text as="strong" color={COLORS.lime}>
+                {chunk}
+              </Text>
+            ),
+          })}
+        </Text>
+      )}
       <Box flex="1" />
       <Flex
         align="center"
@@ -159,68 +157,25 @@ export const ShareCard = ({ data, innerRef }: ShareCardProps) => {
   );
 };
 
-export const PetpageBadge = ({
-  data,
-  variant,
-}: {
-  data: RestockReviewData;
-  variant: 'dark' | 'lime';
-}) => {
-  const t = useTranslations('RestockReview');
-  const format = useFormatter();
-  const dark = variant === 'dark';
-
-  return (
-    <Flex
-      w="200px"
-      h="72px"
-      p="10px 12px"
-      align="center"
-      gap="10px"
-      borderRadius="10px"
-      bg={dark ? COLORS.ink : COLORS.lime}
-      color={dark ? COLORS.cream : COLORS.ink}
-    >
-      <Image src={LOGO} alt="" w="30px" h="30px" />
-      <Flex direction="column" gap="2px">
-        <Text
-          className={pixelFont.className}
-          fontSize="9px"
-          letterSpacing="0.06em"
-          color={dark ? COLORS.lime : undefined}
-        >
-          RESTOCK {data.year}
-        </Text>
-        <Text className={displayFont.className} fontWeight={800} fontSize="19px" lineHeight="1">
-          {t(`type-${data.type}`)}
-        </Text>
-        <Text fontSize="10px" color={dark ? COLORS.muted : '#2E3F36'}>
-          {t('badge-stats', {
-            hours: format.number(data.hours),
-            sessions: format.number(data.sessions),
-          })}
-        </Text>
-      </Flex>
-    </Flex>
-  );
-};
-
 type ShareAction = 'download' | 'copy' | 'share';
 
 type ShareImageOptions = {
   fileName: string;
   title: string;
   text: string;
+  /** Extra html-to-image options, e.g. to leave buttons out of the image. */
+  imageOptions?: ImageOptions;
 };
 
 /** Renders the element behind `cardRef` to a 1080px wide PNG and downloads, copies or shares it. */
-export const useShareImage = ({ fileName, title, text }: ShareImageOptions) => {
+export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImageOptions) => {
   const t = useTranslations();
   const toast = useToast();
   const action = useRef<ShareAction>('download');
   const [pending, setPending] = useState<ShareAction | null>(null);
 
   const [state, convert, cardRef] = useToPng<HTMLDivElement>({
+    ...imageOptions,
     pixelRatio: SHARE_PIXEL_RATIO,
     onSuccess: (dataUrl) => handleImage(dataUrl),
     onError: (err) => {
@@ -357,52 +312,13 @@ export const SharePreview = ({
   );
 };
 
-export const ShareSlide = ({ data, theme }: SlideProps) => {
+export const ShareSlide = ({ data }: SlideProps) => {
   const t = useTranslations();
-  const [showBadge, setShowBadge] = useState(false);
   const share = useShareImage({
     fileName: `itemdb-restock-review-${data.year}.png`,
     title: t('RestockReview.seo-title', { year: data.year }),
     text: t('RestockReview.share-text', { year: data.year }),
   });
-
-  if (showBadge)
-    return (
-      <>
-        <Text className={displayFont.className} fontWeight={800} fontSize="28px" mt="4px">
-          {t('RestockReview.badge-title')}
-        </Text>
-        <Text fontSize="14px" color={theme.muted}>
-          {t('RestockReview.badge-hint')}
-        </Text>
-        <Flex
-          direction="column"
-          gap="16px"
-          p="20px"
-          borderRadius="14px"
-          bg="#EDE9DD"
-          align="center"
-        >
-          {(['dark', 'lime'] as const).map((variant) => (
-            <Flex key={variant} direction="column" gap="6px">
-              <Text fontSize="12px" color={COLORS.mutedDark}>
-                {t(`RestockReview.badge-${variant}`)}
-              </Text>
-              <PetpageBadge data={data} variant={variant} />
-            </Flex>
-          ))}
-        </Flex>
-        <Button
-          variant="plain"
-          color={theme.accent}
-          alignSelf="flex-start"
-          px={0}
-          onClick={() => setShowBadge(false)}
-        >
-          {t('RestockReview.badge-back')}
-        </Button>
-      </>
-    );
 
   return (
     <>
@@ -418,22 +334,6 @@ export const ShareSlide = ({ data, theme }: SlideProps) => {
       <SharePreview share={share}>
         <ShareCard data={data} innerRef={share.cardRef} />
       </SharePreview>
-      <Button
-        minH="48px"
-        borderRadius="12px"
-        bg={COLORS.panel}
-        color={COLORS.cream}
-        justifyContent="space-between"
-        fontWeight={400}
-        onClick={() => setShowBadge(true)}
-      >
-        <Text as="span">
-          {t.rich('RestockReview.badge-cta', { b: (chunk) => <strong>{chunk}</strong> })}
-        </Text>
-        <Text as="span" color={COLORS.lime}>
-          →
-        </Text>
-      </Button>
     </>
   );
 };
