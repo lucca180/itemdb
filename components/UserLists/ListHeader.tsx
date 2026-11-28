@@ -12,7 +12,6 @@ import {
   IconButton,
   useDisclosure,
   Image as ChakraImage,
-  SimpleGrid,
   Grid,
   HStack,
 } from '@chakra-ui/react';
@@ -21,7 +20,7 @@ import { ColorInstance } from 'color';
 import { BiLinkExternal } from 'react-icons/bi';
 import { MdDateRange } from 'react-icons/md';
 import MainLink from '@components/Utils/MainLink';
-import type { DynamicListSource, ItemV2For, ListItemInfo, UserList } from '@types';
+import type { DynamicListSource, ItemV2For, ListAvatar, ListItemInfo, UserList } from '@types';
 import { useMemo } from 'react';
 import { useAuth } from '../../utils/auth';
 import icon from '../../public/logo_icon.svg';
@@ -43,6 +42,7 @@ import type { GoalCounterInfo } from '@utils/goalCounter/eligibility';
 import { GoalCounterButton } from '@components/UserLists/GoalCounterButton';
 import { ChecklistProgressCard } from '@components/UserLists/ChecklistProgressCard';
 import { DynamicListSourceInfo } from '@components/UserLists/DynamicListSourceInfo';
+import { ListAvatarsCard } from '@components/UserLists/ListAvatarsCard';
 import { useChecklistProgressHidden, type ChecklistProgress } from '@utils/list/checklistProgress';
 
 const Markdown = dynamic(() => import('../Utils/Markdown'), { ssr: false });
@@ -72,6 +72,8 @@ type ListHeaderProps = {
   checklistProgress?: ChecklistProgress | null;
   /** Server filters are on: `itemInfo` only has the matching rows */
   isFiltered?: boolean;
+  /** Avatars linked to an official list */
+  avatars?: ListAvatar[];
 };
 
 function HeaderActionButtons({
@@ -175,6 +177,7 @@ const ListHeader = (props: ListHeaderProps) => {
   const toast = useToast();
   const { list, color, items, itemInfo, canEdit: isOwner, setOpenCreateModal, isLoading } = props;
   const { dynamicSource, tracksProgress, checklistProgress = null, isFiltered } = props;
+  const { avatars = [] } = props;
   const [progressHidden, setProgressHidden] = useChecklistProgressHidden();
   const { open, onOpen, onClose } = useDisclosure();
   const { open: isOpenDynamic, onOpen: onOpenDynamic, onClose: onCloseDynamic } = useDisclosure();
@@ -255,6 +258,15 @@ const ListHeader = (props: ListHeaderProps) => {
   const showProgressCard =
     !!tracksProgress && !progressHidden && (!checklistProgress || checklistProgress.total > 0);
   const hasStatsCard = hasPrice || hasChart || showProgressCard;
+  const hasAvatars = avatars.length > 0;
+  // avatars take the width their tiles need (up to a third), the other cards share the rest.
+  // On mobile the avatars are hidden.
+  const cardColumns = [
+    hasSeriesDates && 'minmax(0, 1fr)',
+    hasStatsCard && 'minmax(0, 1fr)',
+    hasAvatars && (hasSeriesDates || hasStatsCard ? 'fit-content(33.333%)' : 'minmax(0, 1fr)'),
+  ].filter(Boolean);
+  const onlyAvatars = hasAvatars && cardColumns.length === 1;
 
   const costValues = (
     <>
@@ -580,10 +592,11 @@ const ListHeader = (props: ListHeaderProps) => {
               />
             </Box>
           </Flex>
-          {(hasSeriesDates || hasStatsCard) && (
-            <SimpleGrid
+          {cardColumns.length > 0 && (
+            <Grid
+              display={onlyAvatars ? { base: 'none', md: 'grid' } : 'grid'}
               w="full"
-              columns={{ base: 1, lg: hasSeriesDates && hasStatsCard ? 2 : 1 }}
+              templateColumns={{ base: 'minmax(0, 1fr)', lg: cardColumns.join(' ') }}
               gap={3}
             >
               {hasSeriesDates && (
@@ -681,7 +694,8 @@ const ListHeader = (props: ListHeaderProps) => {
                   </Text>
                 </Flex>
               )}
-            </SimpleGrid>
+              {hasAvatars && <ListAvatarsCard avatars={avatars} />}
+            </Grid>
           )}
         </Stack>
       </Flex>

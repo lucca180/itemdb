@@ -13,6 +13,7 @@ import { routing } from '@utils/locales';
 import { getTranslations } from 'next-intl/server';
 import { stripMarkdown } from '@utils/utils';
 import {
+  getListAvatars,
   getListContexts,
   getListCore,
   getListDynamicSource,
@@ -87,7 +88,7 @@ async function ListPageBody({
   list_id: string;
   core: ListCore;
 }) {
-  const [initialPreload, matches, similarLists, dynamicSource, goalCounter, contexts] =
+  const [initialPreload, matches, similarLists, dynamicSource, goalCounter, contexts, avatars] =
     await Promise.all([
       getListPreload(core),
       getListMatches(core),
@@ -101,6 +102,7 @@ async function ListPageBody({
           ? getListGoalCounter(core.list)
           : null,
       getListContexts(core),
+      getListAvatars(core.list),
     ]);
   const itemCount = core.list.itemCount ?? 0;
   const { useSuspenseFullLoad } = getListLoadingStrategy(itemCount);
@@ -124,6 +126,7 @@ async function ListPageBody({
       dynamicSource={dynamicSource}
       goalCounter={goalCounter}
       contexts={contexts}
+      avatars={avatars}
     >
       {useSuspenseFullLoad ? (
         <Suspense

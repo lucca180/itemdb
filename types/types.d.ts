@@ -980,6 +980,9 @@ export type BDData = {
   notes?: string;
 };
 
+/** Avatar linked to an official list, shown in the list header */
+export type ListAvatar = Pick<AvyData, 'name' | 'img' | 'solution'>;
+
 export type AvyData = {
   name: string;
   solution: string;

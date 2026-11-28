@@ -10,13 +10,16 @@ import { ItemService } from '@services/ItemService';
 import { ListService } from '@services/ListService';
 import type {
   ItemV2For,
+  ListAvatar,
   ListContext,
   ListItemInfo,
   SearchFilters,
   SearchStats,
   UserList,
 } from '@types';
-import { listItemsTag } from '@utils/appCacheTags';
+import { goalCounterAlbumTag, listItemsTag } from '@utils/appCacheTags';
+import prisma from '@utils/prisma';
+import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { withLocalePrefix, type AppLocale } from '@utils/locales';
 import {
@@ -183,6 +186,33 @@ async function fetchListContexts(list: UserList, includeHidden: boolean): Promis
 export const getListContexts = cache(async (core: ListCore): Promise<ListContext[]> =>
   core.list.official ? fetchListContexts(core.list, canViewHiddenItems(core)) : []
 );
+
+/**
+ * Avatars linked to an official list (AvatarSolution.list_id). Avatars rarely change; the avatar
+ * sync (/api/v1/avatars) revalidates `goalCounterAlbumTag` of every list it touches.
+ */
+async function loadListAvatars(listId: number): Promise<ListAvatar[]> {
+  'use cache';
+  cacheLife('days');
+  cacheTag(goalCounterAlbumTag(listId));
+
+  const avatars = await prisma.avatarSolution.findMany({
+    where: { list_id: listId },
+    orderBy: { internal_id: 'asc' },
+    select: { name: true, image: true, solution: true },
+  });
+
+  return avatars.map((avy) => ({
+    name: avy.name,
+    img: toAvatarUrl(avy.image),
+    solution: avy.solution,
+  }));
+}
+
+export function getListAvatars(list: UserList): Promise<ListAvatar[]> {
+  if (!list.official) return Promise.resolve([]);
+  return loadListAvatars(list.internal_id);
+}
 
 export async function getListMatches(core: ListCore): Promise<ListItemInfo[]> {
   const { list, viewer, isOwner } = core;
