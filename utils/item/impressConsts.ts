@@ -201,10 +201,7 @@ query($itemName: String!, $species: ID, $color: ID) {
   FRAGMENT_PET_APPEARANCE +
   FRAGMENT_ITEM_APPEARANCE;
 
-export const GET_ITEMS_PREVIEW_BY_NAME =
-  `
-query($itemNames: [String!]!, $species: ID, $color: ID) {
-  itemsByName(names: $itemNames) {
+const ITEM_OUTFIT_PREVIEW_SELECTION = `
     id
     name
     compatibleBodiesAndTheirZones{
@@ -226,7 +223,16 @@ query($itemNames: [String!]!, $species: ID, $color: ID) {
           ...PetAppearanceForOutfitPreview
         }
       }
-    }
+    }`;
+
+// One aliased `item(id:)` per id (variables $id0..$idN, results i0..iN): with `items(ids:)` a single
+// id unknown to DTI errors out the whole response, while aliases only null that one item.
+// Items without an id are looked up by `itemsByName(names: $itemNames)`.
+export const getItemsPreviewQuery = (idCount: number) =>
+  `
+query($itemNames: [String!]!, $species: ID, $color: ID${Array.from({ length: idCount }, (_, i) => `, $id${i}: ID!`).join('')}) {
+  ${Array.from({ length: idCount }, (_, i) => `i${i}: item(id: $id${i}) {${ITEM_OUTFIT_PREVIEW_SELECTION}\n  }`).join('\n  ')}
+  itemsByName(names: $itemNames) {${ITEM_OUTFIT_PREVIEW_SELECTION}
   }
 }` +
   FRAGMENT_PET_APPEARANCE +

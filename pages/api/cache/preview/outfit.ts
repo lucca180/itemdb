@@ -76,7 +76,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       start = updateServerTime('canvas-setup', start, res);
 
       const imagesURLs = await handleRegularStyle(
-        orderedItems.map((item) => item.name),
+        orderedItems.map((item) => ({ item_id: item.item_id, name: item.name })),
         { speciesId, colorId: parsedColorId }
       );
       start = updateServerTime('dti-fetch', start, res);
@@ -154,17 +154,25 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 }
 
 const handleRegularStyle = async (
-  itemNames: string[],
+  items: { item_id: number | null; name: string }[],
   options?: { speciesId?: number; colorId?: number }
 ): Promise<string[]> => {
-  const outfitPreview = await dti.fetchOutfitPreview(itemNames, options);
+  const outfitPreview = await dti.fetchOutfitPreview(items, options);
 
-  if (!outfitPreview || !outfitPreview.length) {
+  if (!outfitPreview.length) {
     throw new Error('Item Preview not found');
   }
 
+  // items DTI doesn't know come back null; fail instead of hiding them so they can be investigated
+  const missing = items.filter((_, i) => !outfitPreview[i]);
+  if (missing.length) {
+    throw new Error(
+      `DTI item not found: ${missing.map((item) => `${item.name} (${item.item_id})`).join(', ')}`
+    );
+  }
+
   const itemAppearances = resolveItemAppearanceConflicts(
-    outfitPreview.map((item) => item.canonicalAppearance)
+    outfitPreview.map((item) => item!.canonicalAppearance)
   );
   const petAppearance = itemAppearances[0]?.body.canonicalAppearance;
   const layers = getVisibleLayers(petAppearance, itemAppearances);
