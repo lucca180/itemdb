@@ -134,6 +134,55 @@ const _getScriptStatus = () => {
   return scriptStatus;
 };
 
+// window key set by each userscript → short name used in Umami session data
+const UMAMI_SCRIPT_NAMES = {
+  itemdb_script: 'extractor',
+  itemdb_restock: 'restock',
+  itemdb_sdbPricer: 'sdbPricer',
+  itemdb_albumHelper: 'albumHelper',
+  itemdb_albumHelperLegacy: 'albumHelperLegacy',
+  itemdb_listImporter: 'listImporter',
+  itemdb_sortGallery: 'sortGallery',
+} as const;
+
+type WindowScriptInfo = { version?: string; versionCode?: number; scriptVersion?: number };
+
+/**
+ * Userscript versions as Umami session data: `scripts` lists the installed ones
+ * (`"extractor,restock"` or `"none"`) and each installed one gets a `script_<name>` version.
+ */
+export const getUmamiScriptData = () => {
+  const data: Record<string, string> = {};
+  const installed: string[] = [];
+
+  for (const [key, name] of Object.entries(UMAMI_SCRIPT_NAMES)) {
+    const info = (window as unknown as Record<string, WindowScriptInfo | undefined>)[key];
+    if (!info) continue;
+
+    installed.push(name);
+    // old Restock Tracker versions only expose `scriptVersion`
+    data[`script_${name}`] = info.version || String(info.versionCode ?? info.scriptVersion ?? '');
+  }
+
+  data.scripts = installed.length ? installed.join(',') : 'none';
+  return data;
+};
+
+// scripts without `@run-at document-start` only register after DOMContentLoaded
+const SCRIPT_DETECTION_DELAY_MS = 1000;
+let userscriptsReady: Promise<void> | undefined;
+
+/** Resolves once userscripts had time to register their `window.itemdb_*` info. */
+export const waitForUserscripts = () => {
+  userscriptsReady ??= new Promise((resolve) => {
+    const done = () => setTimeout(resolve, SCRIPT_DETECTION_DELAY_MS);
+    if (document.readyState === 'complete') done();
+    else window.addEventListener('load', done, { once: true });
+  });
+
+  return userscriptsReady;
+};
+
 export const useScriptStatus = () => {
   const [isLoading, setIsLoading] = React.useState(true);
   const [scriptStatus, setScriptStatus] = React.useState<ReturnType<typeof getScriptStatus>>(null);
