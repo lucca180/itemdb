@@ -72,6 +72,10 @@ async function resolveListCore(
     );
   }
 
+  return toListCore(list, viewer);
+}
+
+function toListCore(list: UserList, viewer: ListCore['viewer']): ListCore {
   const isOwner = !!(viewer && viewer.id === list.owner.id);
   const canEdit = !!(viewer && (viewer.id === list.owner.id || viewer.isAdmin));
 
@@ -79,6 +83,27 @@ async function resolveListCore(
 }
 
 export const getListCore = cache(resolveListCore);
+
+/**
+ * Resolves the list by `internal_id` for server actions, skipping the page's
+ * not-found/redirect handling. Saving a new name changes the slug, so the
+ * slug in the URL can't be used to re-read the list after a save.
+ */
+export async function getListCoreById(
+  username: string,
+  listInternalId: number
+): Promise<ListCore | null> {
+  const { user: viewer } = await getServerCurrentUser();
+  const listService = ListService.initUser(viewer);
+
+  const list = await listService.getList({
+    username,
+    listId: listInternalId,
+    isOfficial: username === 'official',
+  });
+
+  return list ? toListCore(list, viewer) : null;
+}
 
 function buildListItemsData(
   itemInfo: ListItemInfo[],
