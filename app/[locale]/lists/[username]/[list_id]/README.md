@@ -128,7 +128,7 @@ flowchart TD
 | `refreshListData` | Save, discard changes, modals with refresh | Updated `{ list, items }` |
 | `loadListStats` | Opening filter modal (lazy) | `SearchStats` |
 
-All actions re-validate auth via `getListCore` on the server — the client only passes `locale`, `username`, `list_id`.
+All actions re-validate auth via `getListCore` on the server — the client only passes `locale`, `username`, `list_id`. The exception is `refreshListData`: it takes the list's `internal_id` and resolves via `getListCoreById`, because a rename changes the slug, so the URL's `list_id` can be stale after a save (`refreshList` then `router.replace`s to the new slug).
 
 ## Cache (`'use cache'`)
 
