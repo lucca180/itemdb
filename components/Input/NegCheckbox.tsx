@@ -1,6 +1,4 @@
-/* eslint-disable  */
 import { Checkbox } from '@chakra-ui/react';
-import { useEffect, useState } from 'react';
 
 type Props = {
   children: React.ReactNode;
@@ -10,42 +8,30 @@ type Props = {
   onChange?: (newValue: string) => void;
 };
 
+const getCheckState = (value?: string, checklist?: string[]) => {
+  if (!checklist || !value) return { isChecked: false, isIndefinite: false };
+
+  const lowerValue = value.toLowerCase();
+  const lowerChecklist = checklist.map((i) => i.toLowerCase());
+
+  if (lowerChecklist.includes(lowerValue)) return { isChecked: true, isIndefinite: false };
+  if (lowerChecklist.includes(`!${lowerValue}`)) return { isChecked: true, isIndefinite: true };
+
+  return { isChecked: false, isIndefinite: false };
+};
+
 const NegCheckbox = (props: Props) => {
-  const [isChecked, setValue] = useState(false);
-  const [isIndefinite, setIsIndefinite] = useState(false);
+  // derived from props on every render: the parent's checklist is the only source of truth
+  const { isChecked, isIndefinite } = getCheckState(props.value, props.checklist);
   const checkedState = props.disabled ? false : isIndefinite ? 'indeterminate' : isChecked;
-
-  useEffect(() => {
-    if (!props.checklist || !props.value) return;
-
-    const checklist = props.checklist.map((i) => i.toLowerCase());
-
-    if (checklist.includes(props.value.toLowerCase())) {
-      // also clears a previous "excluded" state when the filters change from outside (Back, undo)
-      setValue(true);
-      setIsIndefinite(false);
-    } else if (checklist?.includes(`!${props.value.toLowerCase()}`)) {
-      setValue(true);
-      setIsIndefinite(true);
-    } else {
-      setValue(false);
-      setIsIndefinite(false);
-    }
-  }, [props.value, props.checklist]);
 
   const handleChange = () => {
     if (props.disabled) return;
     if (isChecked && !isIndefinite) {
-      // setIsIndefinite(true);
-      // setValue(true);
       if (props.onChange) props.onChange(`!${props.value}`);
     } else if (isChecked && isIndefinite) {
-      // setValue(false);
-      // setIsIndefinite(false);
       if (props.onChange) props.onChange('');
     } else {
-      // setValue(true);
-      // setIsIndefinite(false);
       if (props.onChange && props.value) props.onChange(props.value);
     }
   };
