@@ -21,8 +21,9 @@ export type ItemCardBadgeV2Props = {
 export const ItemCardBadgeV2 = (props: ItemCardBadgeV2Props) => {
   const t = useTranslations();
   const format = useFormatter();
-  // `null` during SSR/hydration: clock-based badges appear right after hydration.
-  const now = useClientNow();
+  // `null` during SSR/hydration: clock-based badges appear right after hydration. Not live: discount
+  // windows and price age don't need the minute refresh on every card.
+  const now = useClientNow({ live: false });
   const { item, capValue, odds, profit, isLE, sortType } = props;
 
   if (!item) return null;

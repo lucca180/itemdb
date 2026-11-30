@@ -286,10 +286,15 @@ export function SearchPageClient(props: SearchPageClientProps) {
       const ids = searchResult?.content.map((item) => item.internal_id) ?? [];
       setSelectedItems(ids);
     } else if (id && !checkAll) {
-      if (selectedItems.includes(id)) setSelectedItems(selectedItems.filter((i) => i !== id));
-      else setSelectedItems([...selectedItems, id]);
+      // functional update: selectItem doesn't depend on selectedItems, so selectCard below stays
+      // the same across selections and the (memoized) cards don't all re-render on each one
+      setSelectedItems((prev) =>
+        prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+      );
     }
   };
+
+  const selectCard = (item: ItemV2For<'card'>) => selectItem(item.internal_id);
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFilters((oldFilter) => ({
@@ -638,7 +643,7 @@ export function SearchPageClient(props: SearchPageClientProps) {
                 <ItemCardV2
                   uniqueID="search"
                   item={item}
-                  onSelect={() => selectItem(item.internal_id)}
+                  onSelect={selectCard}
                   disableLink={selectedItems.length > 0}
                   disablePrefetch
                   selected={selectedItems.includes(item.internal_id)}
