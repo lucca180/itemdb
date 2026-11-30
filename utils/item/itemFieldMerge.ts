@@ -100,16 +100,16 @@ function mergeDescription(dbItem: Items, incoming: ItemProcess): MergeItemFieldR
 
   if (dbDescNorm === itemDescNorm) return 'continue';
 
-  if (dbDescNorm.trim().length < itemDescNorm.trim().length) {
-    if (itemDescNorm.trim().includes(dbDescNorm.trim())) {
-      dbItem.description = itemDescNorm.trim();
-      return 'done';
-    }
-
-    throw `'description' Merge Conflict with (${dbItem.internal_id})`;
+  // A longer description that contains the stored one replaces it.
+  if (itemDescNorm.length > dbDescNorm.length && itemDescNorm.includes(dbDescNorm)) {
+    dbItem.description = itemDescNorm;
+    return 'done';
   }
 
-  return 'done';
+  // A shorter one that is part of the stored one keeps the stored text.
+  if (dbDescNorm.includes(itemDescNorm)) return 'done';
+
+  throw `'description' Merge Conflict with (${dbItem.internal_id})`;
 }
 
 function mergeCategory(dbItem: Items, incoming: ItemProcess): void {
