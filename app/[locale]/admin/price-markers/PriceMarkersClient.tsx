@@ -137,6 +137,8 @@ export function PriceMarkersClient() {
 
   const loadMarkers = useCallback(async () => {
     setIsLoadingMarkers(true);
+    // React Compiler skips the whole component on try/finally, try without catch, or
+    // conditionals/??/?. inside a try: keep only the awaited request in it.
     try {
       const res = await axios.get<MarkersResponse>('/api/admin/price-markers');
       setMarkers(res.data.markers);
@@ -148,9 +150,8 @@ export function PriceMarkersClient() {
         duration: 5000,
         isClosable: true,
       });
-    } finally {
-      setIsLoadingMarkers(false);
     }
+    setIsLoadingMarkers(false);
   }, [toast]);
 
   useEffect(() => {
@@ -191,9 +192,10 @@ export function PriceMarkersClient() {
     try {
       const res = await prom;
       addItems(res.data.items);
-    } finally {
-      setIsLoadingSource(false);
+    } catch {
+      // toast.promise already shows the error
     }
+    setIsLoadingSource(false);
   };
 
   const loadDropItems = async () => {
@@ -212,22 +214,23 @@ export function PriceMarkersClient() {
     try {
       const res = await prom;
       addItems(res.data.items);
-    } finally {
-      setIsLoadingSource(false);
+    } catch {
+      // toast.promise already shows the error
     }
+    setIsLoadingSource(false);
   };
 
   const loadBulkItems = async () => {
     if (!bulkItemsText.trim()) return;
     setIsLoadingSource(true);
     setBulkNotFound([]);
+    const request = axios.post<ManualMarkerSourceResponse>('/api/admin/price-context/source', {
+      source: 'bulk',
+      text: bulkItemsText,
+    });
+    let data: ManualMarkerSourceResponse | null = null;
     try {
-      const res = await axios.post<ManualMarkerSourceResponse>('/api/admin/price-context/source', {
-        source: 'bulk',
-        text: bulkItemsText,
-      });
-      addItems(res.data.items);
-      setBulkNotFound(res.data.notFound ?? []);
+      data = (await request).data;
     } catch {
       toast({
         id: 'price-markers-bulk-error',
@@ -236,9 +239,12 @@ export function PriceMarkersClient() {
         duration: 5000,
         isClosable: true,
       });
-    } finally {
-      setIsLoadingSource(false);
     }
+    setIsLoadingSource(false);
+    if (!data) return;
+
+    addItems(data.items);
+    setBulkNotFound(data.notFound ?? []);
   };
 
   const loadDropPools = async (item: ItemData) => {
@@ -260,9 +266,8 @@ export function PriceMarkersClient() {
         duration: 5000,
         isClosable: true,
       });
-    } finally {
-      setIsLoadingPools(false);
     }
+    setIsLoadingPools(false);
   };
 
   const resetForm = () => {
@@ -273,33 +278,10 @@ export function PriceMarkersClient() {
 
   const startEditing = async (markerId: number) => {
     setLoadingEditId(markerId);
+    let marker: ManualMarkerAdminDTO | null = null;
     try {
-      const res = await axios.get<MarkerResponse>(`/api/admin/price-markers/${markerId}`);
-      const { marker } = res.data;
-      setEditingId(marker.internal_id);
-      setForm({
-        title: marker.title ?? '',
-        badgeText: marker.badgeText ?? '',
-        badgeAuto: marker.badgeText === null,
-        description: marker.description ?? '',
-        color: marker.color,
-        startAt: marker.startAt.slice(0, 10),
-        endAt: marker.endAt ? marker.endAt.slice(0, 10) : '',
-        isPoint: marker.isPoint,
-      });
-      setItemsById(
-        Object.fromEntries(
-          marker.items.map((item) => [
-            item.internal_id,
-            {
-              internal_id: item.internal_id,
-              name: item.name,
-              image: item.image,
-            } as ItemData,
-          ])
-        )
-      );
-      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+      marker = (await axios.get<MarkerResponse>(`/api/admin/price-markers/${markerId}`)).data
+        .marker;
     } catch {
       toast({
         id: 'price-markers-edit-error',
@@ -308,9 +290,34 @@ export function PriceMarkersClient() {
         duration: 5000,
         isClosable: true,
       });
-    } finally {
-      setLoadingEditId(null);
     }
+    setLoadingEditId(null);
+    if (!marker) return;
+
+    setEditingId(marker.internal_id);
+    setForm({
+      title: marker.title ?? '',
+      badgeText: marker.badgeText ?? '',
+      badgeAuto: marker.badgeText === null,
+      description: marker.description ?? '',
+      color: marker.color,
+      startAt: marker.startAt.slice(0, 10),
+      endAt: marker.endAt ? marker.endAt.slice(0, 10) : '',
+      isPoint: marker.isPoint,
+    });
+    setItemsById(
+      Object.fromEntries(
+        marker.items.map((item) => [
+          item.internal_id,
+          {
+            internal_id: item.internal_id,
+            name: item.name,
+            image: item.image,
+          } as ItemData,
+        ])
+      )
+    );
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const hasLabel =
@@ -357,13 +364,18 @@ export function PriceMarkersClient() {
       error: { id: 'price-markers-save-error', title: 'Unable to save marker.' },
     });
 
+    let saved = false;
     try {
       await prom;
+      saved = true;
+    } catch {
+      // toast.promise already shows the error
+    }
+    if (saved) {
       resetForm();
       await loadMarkers();
-    } finally {
-      setIsSaving(false);
     }
+    setIsSaving(false);
   };
 
   const deleteMarker = async (marker: ManualMarkerListDTO) => {
@@ -374,14 +386,19 @@ export function PriceMarkersClient() {
       success: { id: 'price-markers-delete-success', title: 'Marker deleted.' },
       error: { id: 'price-markers-delete-error', title: 'Unable to delete marker.' },
     });
+    let deleted = false;
     try {
       await prom;
+      deleted = true;
+    } catch {
+      // toast.promise already shows the error
+    }
+    if (deleted) {
       if (editingId === marker.internal_id) resetForm();
       setDeleteTarget(null);
       await loadMarkers();
-    } finally {
-      setIsDeleting(false);
     }
+    setIsDeleting(false);
   };
 
   return (
