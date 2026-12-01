@@ -8,11 +8,7 @@ import { SetMainColor } from '@components/Layout/SetMainColor';
 import { getStaticAppMetadata } from '@app/utils/appPage';
 import { routing } from '@utils/locales';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
-import {
-  needsPageviews,
-  resolveCategory,
-  splitFaqAnswer,
-} from '@app/[locale]/lists/official/_categories/resolve';
+import { needsPageviews, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
 import { SITE_URL } from '@utils/sitemap';
 import {
   groupStampAlbums,
@@ -96,12 +92,13 @@ async function OfficialCategoryContent({ slug, params }: OfficialCategoryRoutePr
         mainEntity: category.faq.map((f) => ({
           '@type': 'Question',
           name: f.q,
-          // Google allows <a> in FAQ answers; links need absolute URLs.
+          // Google allows <a> in FAQ answers, so Markdown links become absolute <a> tags.
           acceptedAnswer: {
             '@type': 'Answer',
-            text: splitFaqAnswer(f.a)
-              .map((p) => (p.href ? `<a href="${SITE_URL}${p.href}">${p.text}</a>` : p.text))
-              .join(''),
+            text: f.a.replace(
+              /\[([^\]]+)\]\(([^)\s]+)\)/g,
+              (_, text, href) => `<a href="${new URL(href, SITE_URL).href}">${text}</a>`
+            ),
           },
         })),
       }

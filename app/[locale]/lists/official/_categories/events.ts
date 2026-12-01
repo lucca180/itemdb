@@ -162,14 +162,14 @@ export const winterStarlightCelebration = {
     "Reina hosts the celebration every December, and she's been handing out prizes for a long time. Here's everything: each Advent Calendar door, her bonus prizes, the Stocking Stufftacular and the winter activities that get a boost during the month.",
   ],
 
-  // FAQ + articles right after the latest edition.
-  sections: ['featured', ['faq', 'related'], 'intro', 'main'],
+  // FAQ + articles between the Activities row and the past editions.
+  sections: ['featured', 'intro', 'evergreen', ['faq', 'related'], 'past'],
 
   // 2026 facts from support.neopets.com (Winter Starlight Celebration 2026 section). Review every year.
   faq: [
     {
       q: 'When does the Winter Starlight Celebration 2026 start and end?',
-      a: 'The Winter Starlight Celebration runs from December 1 to 31, 2026, with its hub in Terror Mountain. The Gift Drive and the WSC Prize Pass stay open until 11:59 PM NST on January 3, 2027.',
+      a: 'The [Winter Starlight Celebration](https://www.neopets.com/winter/wintercelebration.phtml) runs from December 1 to 31, 2026, with its hub in Terror Mountain. The Gift Drive and the WSC Prize Pass stay open until 11:59 PM NST on January 3, 2027.',
     },
     {
       q: 'What prizes does the Neopets Advent Calendar 2026 give?',
@@ -177,11 +177,11 @@ export const winterStarlightCelebration = {
     },
     {
       q: 'What happens if I miss a day of the Advent Calendar?',
-      a: "That day's prize is gone for good, Premium included. The only way to avoid missing prizes is the Advent Calendar Auto-Gifter from the NC Mall, which collects them for you.",
+      a: "That day's prize is gone for good, Premium included. The only way to avoid missing prizes is the [Advent Calendar Auto-Gifter](https://classic.support.neopets.com/hc/en-us/sections/41339983595533-Advent-Calendar-Auto-Gifter) from the NC Mall, which collects them for you.",
     },
     {
       q: 'What is the WSC Prize Pass? What are the Holly Jolly Track and Deck the Mountain Prize Pass?',
-      a: 'New in 2026: earn Prize Pass Points to unlock reward tiers. The Holly Jolly Track is free and gives NP items. The Deck the Mountain Prize Pass is bought with Neocash, is not included with Premium, and adds more rewards, both NP and NC items. Buying it late still unlocks the rewards of every tier you already reached. Every reward is in the [Winter Starlight Celebration 2026 Prize Pass](/lists/official/winter-starlight-celebration-2026-prize-pass) list.',
+      a: 'New in 2026: on the [WSC Prize Pass](https://www.neopets.com/winter/wintercelebration.phtml#prizepass), earn Prize Pass Points to unlock reward tiers. The Holly Jolly Track is free and gives NP items. The Deck the Mountain Prize Pass is bought with Neocash, is not included with Premium, and adds more rewards, both NP and NC items. Buying it late still unlocks the rewards of every tier you already reached. Every reward is in the [Winter Starlight Celebration 2026 Prize Pass](/lists/official/winter-starlight-celebration-2026-prize-pass) list.',
     },
     {
       q: 'How do I earn WSC Prize Pass Points fast?',
@@ -197,7 +197,7 @@ export const winterStarlightCelebration = {
     },
     {
       q: 'What does the Snowager Charmer do?',
-      a: 'This NC Mall item gives two prizes on your next successful [Snowager](/lists/official/snowager) visit, or three for Premium members during the Winter Starlight Celebration. The extra prize is another roll at the Snowager Avatar with the same odds, not a boost to them. Main accounts only.',
+      a: 'The [Snowager Charmer](https://classic.support.neopets.com/hc/en-us/sections/41339953941645-Snowager-Charmer) is an NC Mall item that gives two prizes on your next successful [Snowager](/lists/official/snowager) visit, or three for Premium members during the Winter Starlight Celebration. The extra prize is another roll at the Snowager Avatar with the same odds, not a boost to them. Main accounts only.',
     },
     {
       q: 'What other events happen during the Winter Starlight Celebration?',

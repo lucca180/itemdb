@@ -45,7 +45,6 @@ import type {
 import {
   matches,
   resolveSections,
-  splitFaqAnswer,
   type EditionGroup,
   type ResolvedCategory,
 } from '@app/[locale]/lists/official/_categories/resolve';
@@ -238,6 +237,12 @@ export function OfficialCategoryClient(props: Props) {
             ))}
           </TrackSection>
         );
+
+      case 'evergreen':
+      case 'past':
+        if (resolved.type !== 'editions') return null;
+        if (id === 'evergreen' ? !resolved.evergreen : !resolved.past.length) return null;
+        return <Editions resolved={resolved} accent={accent} part={id} />;
 
       case 'other': {
         if (!resolved.other.length) return null;
@@ -1105,18 +1110,27 @@ const PopularNowGrid = ({
   );
 };
 
-const Editions = ({ resolved, accent }: { resolved: Editions; accent: string }) => {
+/** Without `part`, renders both: the evergreen row, then past editions. */
+const Editions = ({
+  resolved,
+  accent,
+  part,
+}: {
+  resolved: Editions;
+  accent: string;
+  part?: 'evergreen' | 'past';
+}) => {
   const t = useTranslations('OfficialCategory');
   return (
     <>
-      {resolved.evergreen && (
+      {part !== 'past' && resolved.evergreen && (
         <TrackSection section="evergreen">
           <Section title={resolved.evergreen.title}>
             <ListGrid lists={resolved.evergreen.lists} accent={accent} />
           </Section>
         </TrackSection>
       )}
-      {resolved.past.length > 0 && (
+      {part !== 'evergreen' && resolved.past.length > 0 && (
         <TrackSection section="past">
           <Section title={t('past-editions')} count={resolved.past.length}>
             <Collapsible items={resolved.past} initial={5}>
@@ -1269,17 +1283,7 @@ const Faq = ({ faq }: { faq: NonNullable<OfficialCategoryConfig['faq']> }) => (
         </Accordion.ItemTrigger>
         <Accordion.ItemContent>
           <Accordion.ItemBody px={4} pb={3} fontSize="sm" color="whiteAlpha.800">
-            {splitFaqAnswer(f.a).map((p, j) =>
-              p.href ? (
-                <Link key={j} asChild color="whiteAlpha.900" textDecoration="underline">
-                  <MainLink href={p.href} prefetch={false}>
-                    {p.text}
-                  </MainLink>
-                </Link>
-              ) : (
-                <Fragment key={j}>{p.text}</Fragment>
-              )
-            )}
+            <Markdown skipParagraph>{f.a}</Markdown>
           </Accordion.ItemBody>
         </Accordion.ItemContent>
       </Accordion.Item>

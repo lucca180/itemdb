@@ -11,33 +11,28 @@ export const DEFAULT_SECTIONS: SectionSlot[] = [
   ['faq', 'related'],
 ];
 
-/** Internal links in FAQ answers, written as `[text](/path)`. */
-const FAQ_LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+/** `main` of the editions layout, split so other sections can sit between its parts. */
+const MAIN_PARTS: SectionId[] = ['evergreen', 'past'];
 
-/** Splits a FAQ answer into plain text and internal link parts. */
-export function splitFaqAnswer(answer: string): { text: string; href?: string }[] {
-  const parts: { text: string; href?: string }[] = [];
-  let last = 0;
-  for (const m of answer.matchAll(FAQ_LINK)) {
-    if (m.index > last) parts.push({ text: answer.slice(last, m.index) });
-    parts.push({ text: m[1], href: m[2] });
-    last = m.index + m[0].length;
-  }
-  if (last < answer.length) parts.push({ text: answer.slice(last) });
-  return parts;
-}
-
-/** Config order (duplicates dropped) + any missing section, in default order. */
+/**
+ * Config order (duplicates dropped) + any missing section, in default order. Once `evergreen` or
+ * `past` is placed, a missing `main` is replaced by its missing parts.
+ */
 export function resolveSections(config: OfficialCategoryConfig): SectionSlot[] {
   const seen = new Set<SectionId>();
   const keep = (slot: SectionSlot): SectionSlot | null => {
     const ids = [slot].flat().filter((id) => !seen.has(id));
-    ids.forEach((id) => seen.add(id));
+    ids.forEach((id) => {
+      seen.add(id);
+      if (id === 'main') MAIN_PARTS.forEach((p) => seen.add(p));
+    });
     if (!ids.length) return null;
     return Array.isArray(slot) ? ids : ids[0];
   };
   const order = (config.sections ?? DEFAULT_SECTIONS).map(keep);
+  const splitMain = !seen.has('main') && MAIN_PARTS.some((p) => seen.has(p));
   const missing = DEFAULT_SECTIONS.flat()
+    .flatMap((id) => (id === 'main' && splitMain ? MAIN_PARTS : [id]))
     .filter((id) => !seen.has(id))
     .map(keep);
   return [...order, ...missing].filter((s): s is SectionSlot => s !== null);
