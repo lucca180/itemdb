@@ -124,7 +124,7 @@ export const altadorCup = {
 export const winterStarlightCelebration = {
   slug: 'winter-starlight-celebration',
   name: 'Winter Starlight Celebration',
-  tags: ['advent calendar'],
+  tags: ['advent calendar', 'Winter Starlight Celebration'],
   // Stocking Stufftacular is tagged "NC Event"; the activities are Dailies/Quests (breadcrumbs keep their tag).
   lists: {
     slugPrefix: 'stocking-stufftacular-',
