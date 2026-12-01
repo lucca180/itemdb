@@ -147,6 +147,7 @@ export const winterStarlightCelebration = {
     editionOrder: ['advent-calendar-', 'premium-advent-calendar-', 'stocking-stufftacular-'],
     editionDates: {
       2025: { start: '2025-12-01', end: '2025-12-31' },
+      2026: { start: '2026-12-01', end: '2026-12-31' },
     },
     // One bonus list covers both years; the slug has no standalone year.
     editionYears: { 'advent-calendar-bonus-20212022': [2021, 2022] },
