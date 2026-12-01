@@ -11,6 +11,22 @@ export const DEFAULT_SECTIONS: SectionSlot[] = [
   ['faq', 'related'],
 ];
 
+/** Internal links in FAQ answers, written as `[text](/path)`. */
+const FAQ_LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+
+/** Splits a FAQ answer into plain text and internal link parts. */
+export function splitFaqAnswer(answer: string): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let last = 0;
+  for (const m of answer.matchAll(FAQ_LINK)) {
+    if (m.index > last) parts.push({ text: answer.slice(last, m.index) });
+    parts.push({ text: m[1], href: m[2] });
+    last = m.index + m[0].length;
+  }
+  if (last < answer.length) parts.push({ text: answer.slice(last) });
+  return parts;
+}
+
 /** Config order (duplicates dropped) + any missing section, in default order. */
 export function resolveSections(config: OfficialCategoryConfig): SectionSlot[] {
   const seen = new Set<SectionId>();

@@ -117,6 +117,7 @@ export type OfficialCategoryConfig = {
   /** `cta` (Stamp Album guide) starts collapsed, so returning visitors skip the tutorial */
   ctaCollapsed?: boolean;
 
+  /** `a` may link internal pages as `[text](/path)` (see `splitFaqAnswer`). */
   faq?: { q: string; a: string }[];
   /** WordPress article slugs, in display order. The section is hidden when empty. */
   relatedArticles?: string[];

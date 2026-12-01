@@ -45,6 +45,7 @@ import type {
 import {
   matches,
   resolveSections,
+  splitFaqAnswer,
   type EditionGroup,
   type ResolvedCategory,
 } from '@app/[locale]/lists/official/_categories/resolve';
@@ -1268,7 +1269,17 @@ const Faq = ({ faq }: { faq: NonNullable<OfficialCategoryConfig['faq']> }) => (
         </Accordion.ItemTrigger>
         <Accordion.ItemContent>
           <Accordion.ItemBody px={4} pb={3} fontSize="sm" color="whiteAlpha.800">
-            {f.a}
+            {splitFaqAnswer(f.a).map((p, j) =>
+              p.href ? (
+                <Link key={j} asChild color="whiteAlpha.900" textDecoration="underline">
+                  <MainLink href={p.href} prefetch={false}>
+                    {p.text}
+                  </MainLink>
+                </Link>
+              ) : (
+                <Fragment key={j}>{p.text}</Fragment>
+              )
+            )}
           </Accordion.ItemBody>
         </Accordion.ItemContent>
       </Accordion.Item>
