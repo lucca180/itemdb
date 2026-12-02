@@ -73,10 +73,13 @@ that makes `/lists/official` hit `official/page.tsx`).
   _inside_ the list (e.g. "Premium" on Festival of Neggs 2026), not a label for the whole list.
 - `sections: SectionSlot[]`: order below the hero (`featured`, `intro`, `cta`, `main`, `other`,
   `archive`, `faq`, `related`); an array renders side by side. Missing ones are appended in `DEFAULT_SECTIONS`
-  order. `featured` overlaps the hero only when it comes first.
+  order. `featured` overlaps the hero only when it comes first. In the `editions` layout, `main` can
+  be split into `evergreen` and `past` to place sections between them (e.g. the FAQ on Winter
+  Starlight Celebration); a part left out is appended where `main` would be.
 - `ctaCollapsed`: the `cta` (only the Stamp Album checklist guide today) renders as a closed
   accordion; opening it tracks `official-category-cta` with `cta: guide-open`.
-- `faq` (also emitted as `FAQPage` JSON-LD), `relatedArticles` (WordPress slugs; section hidden when
+- `faq` (also emitted as `FAQPage` JSON-LD; answers are rendered with `@components/Utils/Markdown`,
+  links as `[text](/path)` or `[text](https://...)`), `relatedArticles` (WordPress slugs; section hidden when
   empty), `seoTitle`, `description`, `kicker`, `tagline`, `intro`.
 
 ## Stamp Album

@@ -30,15 +30,10 @@ export default function Markdown(props: MarkdownProps) {
           return !skipParagraph ? <p>{props.children}</p> : <>{props.children}</>;
         },
         a: (props) => {
+          // IconLink opens absolute URLs in a new tab and internal paths as app links.
           if (checkURL(props.href ?? ''))
             return (
-              <IconLink
-                key={props.href}
-                href={props.href}
-                isExternal
-                iconHeight={16}
-                iconWidth={16}
-              >
+              <IconLink key={props.href} href={props.href} iconHeight={16} iconWidth={16}>
                 {props.children}
               </IconLink>
             );
@@ -52,6 +47,8 @@ export default function Markdown(props: MarkdownProps) {
 }
 
 const checkURL = (url: string) => {
+  // Internal paths (not protocol-relative `//host`).
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
   const allowedDomains = [
     'neopets.com',
     'itemdb.com.br',

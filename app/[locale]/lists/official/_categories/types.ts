@@ -69,11 +69,21 @@ export type GroupsLayout = {
  * - `intro`: guide bubble with `intro`
  * - `cta`: import / goal counter cards (Stamp Album only)
  * - `main`: track histories / evergreen + past editions / groups
+ * - `evergreen`, `past`: the two halves of `main` in the editions layout, to place them apart
  * - `other`: lists not matched by any rule
  * - `archive`, `faq`, `related`
  */
 export type SectionId =
-  'featured' | 'intro' | 'cta' | 'main' | 'other' | 'archive' | 'faq' | 'related';
+  | 'featured'
+  | 'intro'
+  | 'cta'
+  | 'main'
+  | 'evergreen'
+  | 'past'
+  | 'other'
+  | 'archive'
+  | 'faq'
+  | 'related';
 
 /** A single id renders full width; an array renders those sections side by side. */
 export type SectionSlot = SectionId | SectionId[];
@@ -117,6 +127,7 @@ export type OfficialCategoryConfig = {
   /** `cta` (Stamp Album guide) starts collapsed, so returning visitors skip the tutorial */
   ctaCollapsed?: boolean;
 
+  /** `a` is Markdown: links as `[text](/path)` or `[text](https://...)`. */
   faq?: { q: string; a: string }[];
   /** WordPress article slugs, in display order. The section is hidden when empty. */
   relatedArticles?: string[];

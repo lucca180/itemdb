@@ -124,7 +124,7 @@ export const altadorCup = {
 export const winterStarlightCelebration = {
   slug: 'winter-starlight-celebration',
   name: 'Winter Starlight Celebration',
-  tags: ['advent calendar'],
+  tags: ['advent calendar', 'Winter Starlight Celebration'],
   // Stocking Stufftacular is tagged "NC Event"; the activities are Dailies/Quests (breadcrumbs keep their tag).
   lists: {
     slugPrefix: 'stocking-stufftacular-',
@@ -133,9 +133,11 @@ export const winterStarlightCelebration = {
   // Blue from the image's stamp frame.
   color: '#1F54BA',
   image: 'https://images.neopets.com/neopies/y25/images/nominees/AdventPrize_buorta61mo/03.png',
-  seoTitle: 'Winter Starlight Celebration Prizes: Advent Calendar & More | itemdb',
+  // Update the year (and the new activities) every edition.
+  seoTitle:
+    'Winter Starlight Celebration 2026 Prizes: Advent Calendar, Prize Pass & Gift Drive | itemdb',
   description:
-    'Every prize from the Neopets Winter Starlight Celebration: Advent Calendar, Stocking Stufftacular and winter activities like the Snowager, TDMBGPOP and Snow Faerie quests.',
+    'Every prize from the Neopets Winter Starlight Celebration 2026: Advent Calendar, WSC Prize Pass, Gift Drive, Stocking Stufftacular and winter activities like the Snowager, TDMBGPOP and Snow Faerie quests.',
 
   layout: {
     type: 'editions',
@@ -147,7 +149,8 @@ export const winterStarlightCelebration = {
     editionOrder: ['advent-calendar-', 'premium-advent-calendar-', 'stocking-stufftacular-'],
     editionDates: {
       2025: { start: '2025-12-01', end: '2025-12-31' },
-      2026: { start: '2026-12-01', end: '2026-12-31' },
+      // Gift Drive and Prize Pass run until Jan 3 (support.neopets.com); the Advent Calendar ends Dec 31.
+      2026: { start: '2026-12-01', end: '2027-01-03' },
     },
     // One bonus list covers both years; the slug has no standalone year.
     editionYears: { 'advent-calendar-bonus-20212022': [2021, 2022] },
@@ -157,5 +160,48 @@ export const winterStarlightCelebration = {
   tagline: 'A month of prizes, stockings and a very sleepy Snowager.',
   intro: [
     "Reina hosts the celebration every December, and she's been handing out prizes for a long time. Here's everything: each Advent Calendar door, her bonus prizes, the Stocking Stufftacular and the winter activities that get a boost during the month.",
+  ],
+
+  // FAQ + articles between the Activities row and the past editions.
+  sections: ['featured', 'intro', 'evergreen', ['faq', 'related'], 'past'],
+
+  // 2026 facts from support.neopets.com (Winter Starlight Celebration 2026 section). Review every year.
+  faq: [
+    {
+      q: 'When does the Winter Starlight Celebration 2026 start and end?',
+      a: 'The [Winter Starlight Celebration](https://www.neopets.com/winter/wintercelebration.phtml) runs from December 1 to 31, 2026, with its hub in Terror Mountain. The Gift Drive and the WSC Prize Pass stay open until 11:59 PM NST on January 3, 2027.',
+    },
+    {
+      q: 'What prizes does the Neopets Advent Calendar 2026 give?',
+      a: "One daily prize every day from December 1 to 31, like Neopoints, plushies and toys. Premium members also get a bonus gift every day. Both are in the [Advent Calendar 2026](/lists/official/advent-calendar-2026) list, and Reina's bonus prizes are in the [Advent Calendar Bonus 2026](/lists/official/advent-calendar-bonus-2026) list.",
+    },
+    {
+      q: 'What happens if I miss a day of the Advent Calendar?',
+      a: "That day's prize is gone for good, Premium included. The only way to avoid missing prizes is the [Advent Calendar Auto-Gifter](https://classic.support.neopets.com/hc/en-us/sections/41339983595533-Advent-Calendar-Auto-Gifter) from the NC Mall, which collects them for you.",
+    },
+    {
+      q: 'What is the WSC Prize Pass? What are the Holly Jolly Track and Deck the Mountain Prize Pass?',
+      a: 'New in 2026: on the [WSC Prize Pass](https://www.neopets.com/winter/wintercelebration.phtml#prizepass), earn Prize Pass Points to unlock reward tiers. The Holly Jolly Track is free and gives NP items. The Deck the Mountain Prize Pass is bought with Neocash, is not included with Premium, and adds more rewards, both NP and NC items. Buying it late still unlocks the rewards of every tier you already reached. Every reward is in the [Winter Starlight Celebration 2026 Prize Pass](/lists/official/winter-starlight-celebration-2026-prize-pass) list.',
+    },
+    {
+      q: 'How do I earn WSC Prize Pass Points fast?',
+      a: 'Points per activity: [Snow Faerie Quest](/lists/official/snow-faerie-quest) 30 (up to 10 a day); [TDMBGPOP](/lists/official/tdmbgpop), [Advent Calendar](/lists/official/advent-calendar-2026) and [Snowager](/lists/official/snowager) 10 each (once a day); each stocking hung at the [Stocking Stufftacular](/lists/official/stocking-stufftacular-2026) 20 (up to 5,000); each [Gift Drive](/lists/official/winter-starlight-gift-drive) donation 20 (no limit); each Terror Mountain Scratch Card 15 (no limit). Faerie Fragments also counts: 6 per power-up used (5 a day) and 500 once for completing 30 Match-3 levels.',
+    },
+    {
+      q: 'What is the Gift Drive?',
+      a: 'Complete up to 15 Daily Activities (they reset at midnight NST) to earn Donation Items, then donate them for Gift Points toward Personal Goals and Community Goals, each with its own prizes: see the [Winter Starlight Gift Drive](/lists/official/winter-starlight-gift-drive) list. Donate on the Gift Drive page: donating from your inventory sends the item to the Money Tree instead. No purchase is needed.',
+    },
+    {
+      q: 'What is the Stocking Stufftacular and when are prizes given?',
+      a: 'An NC Mall event: buy Stocking Packs (1, 5, 10, 25 or a double pack of 25) and hang your stockings by 11:59 PM NST on December 6 to get exclusive NC prizes daily from December 7 to 31: see the [Stocking Stufftacular 2026](/lists/official/stocking-stufftacular-2026) list. A hung stocking cannot be moved, and side accounts can take part too.',
+    },
+    {
+      q: 'What does the Snowager Charmer do?',
+      a: 'The [Snowager Charmer](https://classic.support.neopets.com/hc/en-us/sections/41339953941645-Snowager-Charmer) is an NC Mall item that gives two prizes on your next successful [Snowager](/lists/official/snowager) visit, or three for Premium members during the Winter Starlight Celebration. The extra prize is another roll at the Snowager Avatar with the same odds, not a boost to them. Main accounts only.',
+    },
+    {
+      q: 'What other events happen during the Winter Starlight Celebration?',
+      a: 'The Advent Calendar, Stocking Stufftacular, Gift of NC, Holiday Dream Neopet Giveaway, Gift Drive and WSC Prize Pass, plus the [Snowager](/lists/official/snowager), [Snow Faerie Quests](/lists/official/snow-faerie-quest) and [TDMBGPOP](/lists/official/tdmbgpop).',
+    },
   ],
 } satisfies OfficialCategoryConfig;
