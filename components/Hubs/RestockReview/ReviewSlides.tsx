@@ -5,12 +5,13 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { restockShopInfo } from '@utils/utils';
 import {
-  RESTOCKER_TYPES,
   RestockReviewData,
+  RestockerType,
   ReviewItem,
   addDaysIso,
   getBestPercentile,
   getLongestStreak,
+  getTypeRanking,
 } from './mockData';
 import {
   COLORS,
@@ -670,41 +671,219 @@ export const CommunitySlide = ({ data, theme }: SlideProps) => {
   );
 };
 
+/**
+ * Featured image of a type result. It fills the content width (361px on the slide, 963px in the
+ * 1080x1920 story) and has a fixed height per chapter, so the slide never shrinks to fit.
+ * `cover` fills the slot, cropped around `position`; `contain` shows the whole image over a
+ * blurred copy of itself (wide shopkeepers, 450x150, and small item images).
+ */
+export type TypeHero = { src: string; alt: string; fit: 'cover' | 'contain'; position?: string };
+
+/**
+ * Restock: 549px of content - 8 (margin) - 32 (gaps) - 217 (scores, 6 types) - 84 (text, 4
+ * lines; the longest one today has 3) = 208.
+ */
+export const RESTOCK_HERO_HEIGHT = 208;
+
+export const HeroImage = ({ hero }: { hero: TypeHero }) => {
+  if (hero.fit === 'cover')
+    return (
+      <Image
+        src={hero.src}
+        alt={hero.alt}
+        position="absolute"
+        inset="0"
+        w="100%"
+        h="100%"
+        objectFit="cover"
+        objectPosition={hero.position ?? 'center'}
+      />
+    );
+
+  return (
+    <>
+      <Image
+        src={hero.src}
+        alt=""
+        position="absolute"
+        inset="-24px"
+        w="calc(100% + 48px)"
+        h="calc(100% + 48px)"
+        objectFit="cover"
+        filter="blur(14px) brightness(0.6)"
+      />
+      {/* the bottom of the slot is under the type name */}
+      <Image
+        src={hero.src}
+        alt={hero.alt}
+        position="absolute"
+        top="12px"
+        left="0"
+        w="100%"
+        h="calc(100% - 86px)"
+        objectFit="contain"
+      />
+    </>
+  );
+};
+
+export type TypeScore = { name: string; value: number; label: string };
+
+/**
+ * Result slide of a type (both chapters): the type image with the name over it, the content, and
+ * the score of every type with the result first.
+ */
+export const TypeResult = ({
+  hero,
+  eyebrow,
+  typeName,
+  scoresTitle,
+  scores,
+  heroHeight,
+  children,
+}: {
+  hero: TypeHero;
+  heroHeight: number;
+  eyebrow: string;
+  typeName: string;
+  scoresTitle: string;
+  /** The first one is the result; `value` is 0-100. */
+  scores: TypeScore[];
+  children: ReactNode;
+}) => (
+  <>
+    <Box
+      position="relative"
+      flexShrink={0}
+      h={`${heroHeight}px`}
+      mt="8px"
+      borderRadius="16px"
+      overflow="hidden"
+      bg={COLORS.ink}
+    >
+      <HeroImage hero={hero} />
+      <Box
+        position="absolute"
+        inset="0"
+        background="linear-gradient(180deg, rgba(15, 31, 24, 0) 15%, rgba(15, 31, 24, 0.75) 55%, rgba(15, 31, 24, 0.97) 100%)"
+      />
+      <Flex position="absolute" left="14px" right="14px" bottom="12px" direction="column" gap="2px">
+        <Text
+          className={pixelFont.className}
+          fontSize="11px"
+          letterSpacing="0.06em"
+          color={COLORS.lime}
+        >
+          {eyebrow}
+        </Text>
+        <Display size="48px" lineHeight="0.95" color={COLORS.cream} fit>
+          {typeName}
+        </Display>
+      </Flex>
+    </Box>
+    {children}
+    {/* pinned to the bottom so it doesn't move between types */}
+    <Flex
+      direction="column"
+      gap="9px"
+      p="14px"
+      mt="auto"
+      flexShrink={0}
+      borderRadius="14px"
+      bg={COLORS.ink}
+    >
+      <Text fontSize="12px" color={COLORS.muted}>
+        {scoresTitle}
+      </Text>
+      {scores.map((score, i) => (
+        <Grid key={score.name} templateColumns="128px 1fr 40px" alignItems="center" gap="8px">
+          <Text
+            fontSize="13px"
+            fontWeight={i === 0 ? 800 : 500}
+            color={i === 0 ? COLORS.lime : COLORS.cream}
+            truncate
+          >
+            {score.name}
+          </Text>
+          <Box h="10px" borderRadius="5px" bg="rgba(243, 240, 230, 0.12)" overflow="hidden">
+            <Box
+              h="100%"
+              w={`${Math.max(score.value, 3)}%`}
+              borderRadius="5px"
+              bg={i === 0 ? COLORS.lime : COLORS.heat[2]}
+            />
+          </Box>
+          <Text
+            fontSize="12px"
+            fontWeight={700}
+            textAlign="right"
+            color={i === 0 ? COLORS.lime : COLORS.muted}
+          >
+            {score.label}
+          </Text>
+        </Grid>
+      ))}
+    </Flex>
+  </>
+);
+
+/**
+ * Art for the type image of each restocker type. A type without art uses its item (or the
+ * shopkeeper of the top shop) as a `contain` image.
+ */
+export const RESTOCKER_TYPE_ART: Partial<Record<RestockerType, TypeHero>> = {
+  bighits: {
+    src: 'https://images.neopets.com/caption/caption_1154.jpg',
+    alt: 'Neopet with a monocle and a top hat in a hot air balloon full of NP bags',
+    fit: 'cover',
+    position: 'center 60%',
+  },
+  honest: {
+    src: 'https://images.neopets.com/caption/caption_1324.gif',
+    alt: 'Neopet carrying groceries at a market stall',
+    fit: 'cover',
+    position: 'center 45%',
+  },
+  sniper: {
+    src: 'https://images.neopets.com/caption/caption_1442.gif',
+    alt: 'Neopets racing across the ice',
+    fit: 'cover',
+    position: 'center 40%',
+  },
+  marathoner: {
+    src: 'https://images.neopets.com/caption/caption_981.gif',
+    alt: 'Neopet jumping in a sack race',
+    fit: 'cover',
+    position: 'center 20%',
+  },
+  explorer: {
+    src: 'https://images.neopets.com/images/beta/beta-exit.jpg',
+    alt: 'Explorer Neopet climbing down a rope into a cave',
+    fit: 'cover',
+  },
+};
+
 type TypeContent = {
   text: string;
   /** Item shown in the picture; without it the slide shows the shopkeeper of the top shop. */
   item?: ReviewItem;
-  chips: string[];
 };
 
-const useTypeContent = (data: RestockReviewData): TypeContent => {
+export const useTypeContent = (data: RestockReviewData): TypeContent => {
   const t = useTranslations('RestockReview');
   const f = useReviewFormat();
   const shop = shopName(data.topShops[0].id);
-  const hoursChip = t('chip-hours', { hours: f.number(data.topShops[0].hours), shop });
-  const favoriteChip = t('chip-favorite', {
-    count: data.favorite.count,
-    item: data.favorite.item.name,
-  });
 
   switch (data.type) {
     case 'bighits':
       return {
         text: t('type-bighits-text', { share: f.percent(data.bigHitShare * 100) }),
         item: data.topBought[0],
-        chips: [
-          t('chip-top-bought', {
-            item: data.topBought[0].name,
-            price: f.number(data.topBought[0].price),
-          }),
-          t('chip-total-bought', { value: f.number(data.totalBoughtValue) }),
-        ],
       };
     case 'honest':
       return {
         text: t('type-honest-text', { share: f.percent(data.smallProfitShare * 100) }),
         item: data.favorite.item,
-        chips: [favoriteChip, t('chip-sessions', { count: data.sessions })],
       };
     case 'sniper':
       return {
@@ -713,13 +892,6 @@ const useTypeContent = (data: RestockReviewData): TypeContent => {
           pct: f.percent(data.percentiles.reaction),
         }),
         item: data.fastest.item,
-        chips: [
-          t('chip-fastest', {
-            seconds: f.number(data.fastest.seconds),
-            item: data.fastest.item.name,
-          }),
-          favoriteChip,
-        ],
       };
     case 'marathoner':
       return {
@@ -727,10 +899,6 @@ const useTypeContent = (data: RestockReviewData): TypeContent => {
           minutes: f.number(data.avgSessionMinutes),
           sessions: f.number(data.sessions),
         }),
-        chips: [
-          t('chip-total-hours', { hours: f.number(data.hours) }),
-          t('chip-refreshes', { count: data.refreshes }),
-        ],
       };
     case 'explorer':
       return {
@@ -738,81 +906,65 @@ const useTypeContent = (data: RestockReviewData): TypeContent => {
           shops: data.shops,
           pct: f.percent(data.percentiles.shops),
         }),
-        chips: [t('chip-shops', { count: data.shops }), hoursChip],
       };
     case 'loyal':
       return {
         text: t('type-loyal-text', { share: f.percent(data.topShopShare * 100), shop }),
-        chips: [hoursChip, favoriteChip],
       };
   }
 };
 
-export const TypeSlide = ({ data, theme }: SlideProps) => {
+/** The type art, or the type item (or the shopkeeper of the top shop) when there's none. */
+export const useRestockTypeHero = (data: RestockReviewData): TypeHero => {
   const t = useTranslations('RestockReview');
-  const shop = shopName(data.topShops[0].id);
   const content = useTypeContent(data);
-  const otherTypes = RESTOCKER_TYPES.filter((type) => type !== data.type)
-    .map((type) => t(`type-${type}`))
-    .join(' · ');
+  const shop = shopName(data.topShops[0].id);
 
   return (
-    <>
-      <Eyebrow color={theme.accent}>{t('type-eyebrow')}</Eyebrow>
-      <Display size="72px" lineHeight="0.92" fit>
-        {t(`type-${data.type}`)}
-      </Display>
-      <Box
-        p="10px"
-        bg={COLORS.cream}
-        border={`3px dashed ${COLORS.ink}`}
-        borderRadius="6px"
-        transform="rotate(-2deg)"
-      >
-        {content.item ? (
-          <Image
-            src={content.item.image}
-            alt={content.item.name}
-            display="block"
-            w="100%"
-            h="112px"
-            objectFit="contain"
-          />
-        ) : (
-          <Image
-            src={shopkeeperImage(data.topShops[0].id)}
-            alt={t('shopkeeper-alt', { shop })}
-            display="block"
-            w="100%"
-            h="112px"
-            objectFit="cover"
-          />
-        )}
-      </Box>
-      <Text fontSize="16px" lineHeight="1.45">
-        {content.text}
-      </Text>
-      <Flex wrap="wrap" gap="8px">
-        {content.chips.map((chip) => (
-          <Chip key={chip}>{chip}</Chip>
-        ))}
-      </Flex>
-      <Text fontSize="12px" color={theme.muted}>
-        {t('other-types', { types: otherTypes })}
-      </Text>
-    </>
+    RESTOCKER_TYPE_ART[data.type] ??
+    (content.item
+      ? { src: content.item.image, alt: content.item.name, fit: 'contain' }
+      : {
+          src: shopkeeperImage(data.topShops[0].id),
+          alt: t('shopkeeper-alt', { shop }),
+          fit: 'contain',
+        })
   );
 };
 
-export const Chip = ({ children }: { children: ReactNode }) => (
-  <Text
-    p="8px 12px"
-    borderRadius="999px"
-    bg={COLORS.ink}
-    color={COLORS.lime}
-    fontSize="13px"
-    fontWeight={700}
-  >
-    {children}
-  </Text>
-);
+/**
+ * Community percentile of every scored type, the user's type first. Types without a score (Big
+ * Hits and Honest Work need 20 priced buys) are left out.
+ */
+export const useRestockTypeScores = (data: RestockReviewData): TypeScore[] => {
+  const t = useTranslations('RestockReview');
+  const f = useReviewFormat();
+
+  return getTypeRanking(data).map(([type, value]) => ({
+    name: t(`type-${type}`),
+    value,
+    label: f.percent(value),
+  }));
+};
+
+export const TypeSlide = ({ data }: SlideProps) => {
+  const t = useTranslations('RestockReview');
+  const content = useTypeContent(data);
+  const hero = useRestockTypeHero(data);
+  const scores = useRestockTypeScores(data);
+
+  return (
+    <TypeResult
+      hero={hero}
+      eyebrow={t('type-eyebrow')}
+      typeName={t(`type-${data.type}`)}
+      scoresTitle={t('type-scores-title')}
+      scores={scores}
+      heroHeight={RESTOCK_HERO_HEIGHT}
+    >
+      <Text fontSize="15px" lineHeight="1.4">
+        {content.text}
+      </Text>
+    </TypeResult>
+  );
+};

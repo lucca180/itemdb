@@ -31,11 +31,23 @@ export const RESTOCK_SLIDES: { theme: SlideTheme; Slide: ComponentType<SlideProp
   { theme: 'loss', Slide: LossSlide },
   { theme: 'dark', Slide: HeatmapSlide },
   { theme: 'dark', Slide: CommunitySlide },
-  { theme: 'lime', Slide: TypeSlide },
+  { theme: 'cream', Slide: TypeSlide },
   { theme: 'dark', Slide: ShareSlide },
 ];
 
 const TYPE_INDEX = RESTOCK_SLIDES.findIndex(({ Slide }) => Slide === TypeSlide);
+
+/** Demo only: the data with another type, its score swapped with the highest one. */
+export const withType = (data: RestockReviewData, type: RestockerType): RestockReviewData => {
+  const scores = { ...data.typeScores };
+  const top = Math.max(...RESTOCKER_TYPES.map((other) => scores[other] ?? 0));
+  const current = scores[type] ?? 0;
+  const topType = RESTOCKER_TYPES.find((other) => scores[other] === top);
+  if (topType) scores[topType] = current;
+  scores[type] = top;
+
+  return { ...data, type, typeScores: scores };
+};
 
 type ReviewStoriesProps = {
   data: RestockReviewData;
@@ -46,7 +58,7 @@ export const ReviewStories = ({ data, onExit }: ReviewStoriesProps) => {
   const t = useTranslations('RestockReview');
   // demo only: remounts the player on the type slide with another restocker type
   const [debugType, setDebugType] = useState<{ key: number; type: RestockerType } | null>(null);
-  const shown = debugType ? { ...data, type: debugType.type } : data;
+  const shown = debugType ? withType(data, debugType.type) : data;
 
   const jumpToType = (type: RestockerType) =>
     setDebugType((prev) => ({ key: (prev?.key ?? 0) + 1, type }));

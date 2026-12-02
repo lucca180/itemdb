@@ -51,6 +51,11 @@ export type RestockReviewData = {
   /** Share of the community this user beats (0-100). */
   percentiles: { reaction: number; hours: number; shops: number };
   communitySize: number;
+  /**
+   * Percentile (0-100) of the user in the community for the criterion of each type; the type is
+   * the highest one. Big Hits and Honest Work are left out below 20 priced buys.
+   */
+  typeScores: Partial<Record<RestockerType, number>>;
   type: RestockerType;
 };
 
@@ -133,7 +138,24 @@ export const MOCK_REVIEW: RestockReviewData = {
   bestDay: { date: BEST_DAY, value: 23100000 },
   percentiles: { reaction: 87, hours: 72, shops: 64 },
   communitySize: 998,
+  typeScores: {
+    loyal: 94,
+    sniper: 87,
+    marathoner: 70,
+    explorer: 64,
+    honest: 58,
+    bighits: 41,
+  },
   type: 'loyal',
+};
+
+/** The scored types, the user's type first and the others from the highest score. */
+export const getTypeRanking = ({ type, typeScores }: RestockReviewData) => {
+  const others = RESTOCKER_TYPES.filter((other) => other !== type && typeScores[other] != null)
+    .map((other) => [other, typeScores[other]!] as const)
+    .sort((a, b) => b[1] - a[1]);
+
+  return [[type, typeScores[type] ?? 0] as const, ...others];
 };
 
 export type CommunityMetric = keyof RestockReviewData['percentiles'];

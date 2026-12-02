@@ -102,6 +102,8 @@ const FitContent = ({ children }: { children: ReactNode }) => {
         ref={innerRef}
         direction="column"
         gap="16px"
+        // lets a slide block grow into the free room (the type image)
+        minH="100%"
         transform={ratio < 1 ? `scale(${ratio})` : undefined}
         transformOrigin="top center"
       >

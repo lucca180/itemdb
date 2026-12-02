@@ -18,16 +18,23 @@ import {
   answersFor,
   getNeopianType,
 } from './generalData';
-import { SharePreview, useShareImage } from './ReviewShare';
-import { Display, Eyebrow, StampImage, StatTile, useReviewFormat } from './ReviewSlides';
 import {
-  COLORS,
-  SlideTheme,
-  SlideThemeColors,
-  bodyFont,
-  displayFont,
-  pixelFont,
-} from './reviewTheme';
+  ShareFooter,
+  ShareHeader,
+  SharePreview,
+  TypeTradingCard,
+  useShareImage,
+} from './ReviewShare';
+import {
+  Display,
+  Eyebrow,
+  StampImage,
+  StatTile,
+  TypeHero,
+  TypeResult,
+  useReviewFormat,
+} from './ReviewSlides';
+import { COLORS, SlideTheme, SlideThemeColors, displayFont, pixelFont } from './reviewTheme';
 import { Story, StoriesPlayer } from './StoriesPlayer';
 
 type GeneralSlideProps = {
@@ -60,7 +67,7 @@ const COMPACT_UNITS: Record<'pt' | 'en', [number, string][]> = {
   ],
 };
 
-const useGeneralFormat = () => {
+export const useGeneralFormat = () => {
   const format = useFormatter();
   const locale = useLocale();
   const base = useReviewFormat();
@@ -797,31 +804,92 @@ export const GeneralResultSlide = ({
       </>
     );
 
+  const item = data.neopianTypes[type].item;
+  const hero: TypeHero = NEOPIAN_TYPE_ART[type] ?? {
+    src: item.image,
+    alt: item.name,
+    fit: 'contain',
+  };
+  const counts = countAnswers(answers.personality);
+  const scores = [type, ...NEOPIAN_TYPES.filter((other) => other !== type)]
+    .map((scored) => ({ type: scored, count: counts[scored] }))
+    .sort((a, b) => (a.type === type ? -1 : b.type === type ? 1 : b.count - a.count))
+    .map(({ type: scored, count }) => ({
+      name: t(`type-${scored}`),
+      value: (count / PERSONALITY_QUESTIONS.length) * 100,
+      label: `${count}/${PERSONALITY_QUESTIONS.length}`,
+    }));
+
   return (
-    <>
-      <Eyebrow color={theme.accent}>{t('result-eyebrow', { year: data.year })}</Eyebrow>
-      <Flex align="center" gap="18px" mt="4px">
-        <StampImage item={data.neopianTypes[type].item} size={72} rotate={-6} />
-        <Display size="36px" lineHeight="0.95" fit>
-          {t(`type-${type}`)}
-        </Display>
+    <TypeResult
+      hero={hero}
+      eyebrow={t('result-eyebrow', { year: data.year })}
+      typeName={t(`type-${type}`)}
+      scoresTitle={t('result-scores-title')}
+      scores={scores}
+      heroHeight={GENERAL_HERO_HEIGHT}
+    >
+      <Flex direction="column" gap="6px">
+        <Text fontSize="15px" lineHeight="1.4">
+          {t(`type-${type}-text`)}
+        </Text>
+        <Text fontSize="14px" fontWeight={700} lineHeight="1.35">
+          {t(`type-${type}-joke`)}
+        </Text>
       </Flex>
-      <Text fontSize="16px" lineHeight="1.45">
-        {t(`type-${type}-text`)}
-      </Text>
-      <Text fontSize="15px" fontWeight={700} lineHeight="1.4">
-        {t(`type-${type}-joke`)}
-      </Text>
-      <Flex direction="column" gap="6px" p="12px 14px" borderRadius="12px" bg={theme.track}>
+      <Flex direction="column" gap="4px" p="10px 14px" borderRadius="12px" bg={theme.track}>
         <Text className={pixelFont.className} fontSize="11px" letterSpacing="0.06em">
           {t('numbers-eyebrow')}
         </Text>
-        <Text fontSize="14px" lineHeight="1.4">
+        <Text fontSize="13px" lineHeight="1.4">
           {factOf(type)}
         </Text>
       </Flex>
-    </>
+    </TypeResult>
   );
+};
+
+/**
+ * 549px of content - 8 (margin) - 48 (gaps) - 107 (text and joke) - 77 (fact) - 160 (scores) =
+ * 149, for the longest texts in EN and PT (Investor). The texts are fixed, so 4px of slack.
+ */
+const GENERAL_HERO_HEIGHT = 145;
+
+/** Art for the type image of each Neopian type. A type without art uses its item. */
+export const NEOPIAN_TYPE_ART: Partial<Record<NeopianType, TypeHero>> = {
+  speculator: {
+    src: 'https://images.neopets.com/images/nigel_car.gif',
+    alt: 'Nigel in his red sports car',
+    fit: 'cover',
+  },
+  collector: {
+    src: 'https://images.neopets.com/games/new_tradingcards/lg_stamp_jubilee_2006.gif',
+    alt: 'Kadoatie sleeping on a stamp album',
+    fit: 'cover',
+    position: 'center 50%',
+  },
+  fashionista: {
+    src: 'https://images.neopets.com/games/clicktoplay/fg_805.gif',
+    alt: 'Neopet posing in a stylish outfit under the spotlights',
+    fit: 'cover',
+  },
+  oldschool: {
+    src: 'https://images.neopets.com/images/beta/beta-exit.jpg',
+    alt: 'Explorer Neopet climbing down a rope into a cave',
+    fit: 'cover',
+    position: 'center 30%',
+  },
+};
+
+const countAnswers = (answers: PersonalityAnswers) => {
+  const counts = Object.fromEntries(NEOPIAN_TYPES.map((type) => [type, 0])) as Record<
+    NeopianType,
+    number
+  >;
+  Object.values(answers).forEach((type) => {
+    if (type) counts[type]++;
+  });
+  return counts;
 };
 
 /** The 1080x1920 story image of the General chapter, drawn at 405x720. */
@@ -837,85 +905,42 @@ export const GeneralShareCard = ({
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
   const type = getNeopianType(answers.personality);
-  const album = Math.round((1 - data.stampAlbum.end / data.stampAlbum.start) * 100);
-
-  const facts = [
-    { label: t('story-auctions'), value: `${f.compact(data.auctions.np)} NP` },
-    { label: t('story-album'), value: `−${f.percent(album)}` },
-    { label: t('story-questlog'), value: f.signedPercent(data.questLog.medianChange) },
-  ];
+  const counts = countAnswers(answers.personality);
+  const total = PERSONALITY_QUESTIONS.length;
+  const item = type ? data.neopianTypes[type].item : null;
+  const hero: TypeHero = type
+    ? (NEOPIAN_TYPE_ART[type] ?? { src: item!.image, alt: item!.name, fit: 'contain' })
+    : { src: LOGO, alt: '', fit: 'contain' };
+  // the result first, then the most picked types; without a result (skipped questions), no highlight
+  const stats = [...NEOPIAN_TYPES]
+    .sort((a, b) => (a === type ? -1 : b === type ? 1 : counts[b] - counts[a]))
+    .map((scored) => ({
+      name: t(`type-${scored}`),
+      value: (counts[scored] / total) * 100,
+      label: `${counts[scored]}/${total}`,
+    }));
 
   return (
-    <Flex
-      ref={innerRef}
-      className={bodyFont.className}
-      w="405px"
-      h="720px"
-      p="28px 26px"
-      direction="column"
-      gap="16px"
-      bg={COLORS.lime}
-      color={COLORS.ink}
-      overflow="hidden"
-    >
-      <Flex align="center" gap="8px">
-        <Image src={LOGO} alt="" w="26px" h="26px" />
-        <Text className={pixelFont.className} fontSize="12px" letterSpacing="0.06em">
-          {t('brand', { year: data.year })}
+    <TypeTradingCard
+      innerRef={innerRef}
+      header={<ShareHeader brand={t('brand', { year: data.year })} />}
+      name={type ? t(`type-${type}`) : t('result-generic', { year: data.year })}
+      year={data.year}
+      hero={hero}
+      heroHeight={230}
+      flavor={type ? t(`type-${type}-joke`) : t('result-generic-text', { year: data.year })}
+      statsTitle={t('story-answers')}
+      stats={stats}
+      highlightFirst={!!type}
+      after={
+        <Text fontSize="14px" lineHeight="1.4" mt="6px">
+          {t('story-challenge')}
         </Text>
-      </Flex>
-      <Text className={pixelFont.className} fontSize="12px" letterSpacing="0.06em" mt="16px">
-        {t('story-type', { year: data.year })}
-      </Text>
-      {type && (
-        <Box>
-          <StampImage item={data.neopianTypes[type].item} size={96} rotate={-6} />
-        </Box>
-      )}
-      <Display size="52px" lineHeight="0.95" fit>
-        {type ? t(`type-${type}`) : t('result-generic', { year: data.year })}
-      </Display>
-      <Text fontSize="16px" lineHeight="1.4" fontWeight={700}>
-        {type ? t(`type-${type}-joke`) : t('result-generic-text', { year: data.year })}
-      </Text>
-      <Text fontSize="15px" lineHeight="1.4" color="#2E3F36">
-        {t('story-challenge')}
-      </Text>
-      <Box flex="1" />
-      <Grid templateColumns="repeat(3, minmax(0, 1fr))" gap="8px">
-        {facts.map((fact) => (
-          <Flex
-            key={fact.label}
-            direction="column"
-            gap="4px"
-            p="10px"
-            borderRadius="12px"
-            bg={COLORS.ink}
-            color={COLORS.cream}
-          >
-            <Text fontSize="10px" color={COLORS.muted} lineHeight="1.2">
-              {fact.label}
-            </Text>
-            <Text className={displayFont.className} fontWeight={800} fontSize="20px" lineHeight="1">
-              {fact.value}
-            </Text>
-          </Flex>
-        ))}
-      </Grid>
-      <Flex
-        align="center"
-        justify="space-between"
-        pt="12px"
-        borderTop="1px solid rgba(15, 31, 24, 0.2)"
-      >
-        <Text fontSize="14px" fontWeight={700}>
-          itemdb.com.br
-        </Text>
-        <Text fontSize="12px" color="#2E3F36">
-          {t('story-until', { date: f.day(data.dataUntil) })}
-        </Text>
-      </Flex>
-    </Flex>
+      }
+      footer={
+        <ShareFooter url="itemdb.com.br" note={t('story-until', { date: f.day(data.dataUntil) })} />
+      }
+    />
   );
 };
 
@@ -997,7 +1022,7 @@ const STEPS: Step[] = [
   { kind: 'slide', theme: 'cream', Slide: GeneralBookRushSlide },
   { kind: 'trivia', theme: 'lime', id: 'rise' },
   { kind: 'trivia', theme: 'loss', id: 'drop' },
-  { kind: 'result', theme: 'lime' },
+  { kind: 'result', theme: 'cream' },
   { kind: 'share', theme: 'dark' },
 ];
 
