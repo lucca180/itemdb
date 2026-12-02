@@ -450,6 +450,31 @@ export const LossSlide = ({ data, theme }: SlideProps) => {
   const f = useReviewFormat();
   const item = data.biggestLoss;
 
+  // nothing sold out on the user this year
+  if (!item)
+    return (
+      <>
+        <Eyebrow color={theme.accent}>{t('loss-eyebrow')}</Eyebrow>
+        <Display size="36px">{t('loss-none-title')}</Display>
+        <Flex direction="column" justify="center" align="center" h="200px">
+          <Display size="140px" color={theme.accent}>
+            0
+          </Display>
+          <Text
+            className={pixelFont.className}
+            fontSize="16px"
+            letterSpacing="0.08em"
+            color={theme.muted}
+          >
+            {t('loss-none-label')}
+          </Text>
+        </Flex>
+        <Text fontSize="15px" lineHeight="1.45" textAlign="center" color="#E2DDD0">
+          {t('loss-none-text')}
+        </Text>
+      </>
+    );
+
   return (
     <>
       <Eyebrow color={theme.accent}>{t('loss-eyebrow')}</Eyebrow>
@@ -475,9 +500,12 @@ export const LossSlide = ({ data, theme }: SlideProps) => {
         <Text fontSize="18px" fontWeight={700}>
           {item.name}
         </Text>
-        <Display size="32px" color={theme.accent}>
-          {f.number(item.price)} NP
-        </Display>
+        {/* lost items without any itemdb price */}
+        {!!item.price && (
+          <Display size="32px" color={theme.accent}>
+            {f.number(item.price)} NP
+          </Display>
+        )}
       </Flex>
       <Text fontSize="15px" lineHeight="1.45" textAlign="center" color="#E2DDD0">
         {t.rich('loss-text', {

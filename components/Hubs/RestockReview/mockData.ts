@@ -35,7 +35,8 @@ export type RestockReviewData = {
   totalBoughtValue: number;
   fastest: { item: ReviewItem; shopId: number; seconds: number };
   avgReactionSeconds: number;
-  biggestLoss: ReviewItem;
+  /** Priciest item that sold out on the user; null when nothing did. Price 0 = no price known. */
+  biggestLoss: ReviewItem | null;
   lostCount: number;
   lostValue: number;
   /** Average active time per session, idle gaps left out. */
@@ -52,8 +53,10 @@ export type RestockReviewData = {
   percentiles: { reaction: number; hours: number; shops: number };
   communitySize: number;
   /**
-   * Percentile (0-100) of the user in the community for the criterion of each type; the type is
-   * the highest one. Big Hits and Honest Work are left out below 20 priced buys.
+   * Percentile (0-100) of the user in the community for the criterion of each type (ties count
+   * half); the type is the highest one, ties broken by the order of RESTOCKER_TYPES. Loyal and
+   * explorer compare only with the users in the same quartile of sessions, since both follow the
+   * volume. Big Hits and Honest Work are left out below 20 priced buys.
    */
   typeScores: Partial<Record<RestockerType, number>>;
   type: RestockerType;
