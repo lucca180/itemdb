@@ -13,8 +13,8 @@ import {
   GET_ITEM_LAYER_BY_REMOTE_ID,
   GET_ITEM_PREVIEW_BY_NAME,
   GET_ITEM_RATIOS_BY_NAME,
-  GET_ITEMS_PREVIEW_BY_NAME,
   GET_PET_APPEARANCE_ANY_POSE,
+  getItemsPreviewQuery,
 } from './impressConsts';
 
 const chance = new Chance();
@@ -94,26 +94,45 @@ export class dti {
     };
   }
 
+  // Looks items up by Neopets item_id when there is one (DTI names can differ from ours),
+  // falling back to the name. Results keep the input order; items DTI doesn't know are null.
   public static async fetchOutfitPreview(
-    itemNames: string[],
+    items: { item_id?: number | null; name?: string | null }[],
     options?: { speciesId?: number; colorId?: number }
   ) {
     const pet = dti.getRandomPet();
 
-    const variables = {
-      itemNames: itemNames,
+    const ids: number[] = [];
+    const names: string[] = [];
+    const lookups = items.map((item) => {
+      if (item.item_id) return { by: 'id' as const, index: ids.push(item.item_id) - 1 };
+      if (item.name) return { by: 'name' as const, index: names.push(item.name) - 1 };
+      return null;
+    });
+
+    const variables: Record<string, unknown> = {
+      itemNames: names,
       species: options?.speciesId ?? pet.species.id,
       color: options?.colorId ?? pet.color.id,
     };
+    ids.forEach((id, i) => (variables[`id${i}`] = String(id)));
 
-    const res = await dti._query(GET_ITEMS_PREVIEW_BY_NAME, variables);
-    const items = res.itemsByName as (DTIItemPreview & {
+    const res = await dti._query(getItemsPreviewQuery(ids.length), variables);
+
+    type OutfitItem = DTIItemPreview & {
       compatibleBodiesAndTheirZones: DTIBodiesAndTheirZones[];
-    })[];
+    };
 
-    if (items) await dti.replaceGlitchedBodyAppearances(items);
+    const byName = (res?.itemsByName ?? []) as (OutfitItem | null)[];
+    const result = lookups.map((lookup): OutfitItem | null => {
+      if (!lookup) return null;
+      if (lookup.by === 'id') return (res?.[`i${lookup.index}`] as OutfitItem) ?? null;
+      return byName[lookup.index] ?? null;
+    });
 
-    return items;
+    await dti.replaceGlitchedBodyAppearances(result.filter((item) => item !== null));
+
+    return result;
   }
 
   public static async fetchPetAppearances(speciesId: number | string, colorId: number | string) {

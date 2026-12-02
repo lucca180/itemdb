@@ -53,6 +53,7 @@ export function useListPageState({
   const router = useRouter();
   const toast = useToast();
   const { canEdit } = core;
+  const listInternalId = core.list.internal_id;
 
   const loadingStrategy = useMemo(
     () => getListLoadingStrategy(core.list.itemCount ?? 0, { editorNeedsFullLoad: canEdit }),
@@ -276,7 +277,8 @@ export function useListPageState({
     setFilters(defaultFilters);
 
     try {
-      const { list: listData, items: itemData } = await refreshListData(locale, username, listId);
+      // by internal_id: a rename changes the slug, so `listId` from the URL may be stale
+      const { list: listData, items: itemData } = await refreshListData(username, listInternalId);
       if (requestGenerationRef.current !== requestGeneration) return;
 
       if (listData.slug && listData.slug !== listId) {
@@ -295,7 +297,7 @@ export function useListPageState({
     applyListData,
     bumpRequestGeneration,
     listId,
-    locale,
+    listInternalId,
     router,
     showRefreshPageError,
     toast,

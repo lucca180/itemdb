@@ -12,7 +12,7 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { ReactNode, useState } from 'react';
+import { ReactNode, memo, useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import CustomNumberInput from '@components/Input/CustomNumber';
 import NegCheckbox from '@components/Input/NegCheckbox';
@@ -41,6 +41,7 @@ const ALL_COLORS = [
 const ALL_COLORS_CODE = ALL_COLORS.map(([hex]) => hex);
 const CUSTOM_COLOR_FALLBACK = '#c4bce4';
 const RANGE_LIMIT = 5;
+const SEARCHABLE_FACET_LIMIT = 15;
 
 type ChecklistFilter = 'category' | 'type' | 'zone' | 'status';
 type RangeFilter = 'price' | 'rarity' | 'weight' | 'estVal' | 'ncValue';
@@ -54,8 +55,10 @@ const getCustomColorValue = (color: string) =>
 
 const SearchFilters = (props: Props) => {
   const t = useTranslations();
-  const { filters, stats, isColorSearch } = props;
+  // onChange destructured so the compiler memoizes the handlers by it, not by the whole props object
+  const { filters, stats, isColorSearch, onChange } = props;
   const [showMoreCat, setShowMoreCat] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState('');
   const [showMoreZone, setShowMoreZone] = useState(false);
   const [customColor, setCustomColor] = useState({
     filterColor: filters.color,
@@ -74,8 +77,18 @@ const SearchFilters = (props: Props) => {
       ? customColor.value
       : getCustomColorValue(filters.color);
 
+  // The handlers read the latest filters from a ref instead of closing over `filters`, so they keep
+  // the same identity across filter changes. Otherwise every change would hand new callbacks to
+  // every row/input and the compiler/memo couldn't skip the sections that didn't change.
+  const filtersRef = useRef(filters);
+  useLayoutEffect(() => {
+    filtersRef.current = filters;
+  }, [filters]);
+
   const updateFilters = (newFilters: SearchFiltersType) => {
-    props.onChange?.(newFilters);
+    // set right away so two changes before the next render don't overwrite each other
+    filtersRef.current = newFilters;
+    onChange?.(newFilters);
   };
 
   const handleCheckChange = (
@@ -83,39 +96,55 @@ const SearchFilters = (props: Props) => {
     filterType: ChecklistFilter,
     defaultValue: string
   ) => {
-    const newFilters = filters[filterType].filter(
+    const current = filtersRef.current;
+    const newFilters = current[filterType].filter(
       (f) => f !== defaultValue && f !== `!${defaultValue}`
     );
 
     if (newFilter) newFilters.push(newFilter);
 
-    updateFilters({ ...filters, [filterType]: newFilters });
+    updateFilters({ ...current, [filterType]: newFilters });
   };
 
   const handleColorChange = (newFilter: string) => {
-    updateFilters({ ...filters, color: newFilter });
+    updateFilters({ ...filtersRef.current, color: newFilter });
   };
 
   const handleNumberChange = (newVal: string, index: number, filterType: NumberFilter) => {
+    const current = filtersRef.current;
+
     if (isRangeFilter(filterType)) {
-      const tuple = [...filters[filterType]];
+      const tuple = [...current[filterType]];
       tuple[index] = newVal;
-      updateFilters({ ...filters, [filterType]: tuple });
+      updateFilters({ ...current, [filterType]: tuple });
       return;
     }
 
-    updateFilters({ ...filters, [filterType]: newVal });
+    updateFilters({ ...current, [filterType]: newVal });
   };
 
   const handleSelectChange = (newVal: string, filterType: SelectFilter) => {
-    updateFilters({ ...filters, [filterType]: newVal });
+    updateFilters({ ...filtersRef.current, [filterType]: newVal });
   };
 
-  const categoryEntries = stats
+  const allCategoryEntries = stats
     ? Object.entries(getCategories(stats.category, filters.category))
-        .sort((a, b) => sortCategories(a[0], b[0], filters.category, !showMoreCat))
-        .slice(0, showMoreCat ? undefined : RANGE_LIMIT)
     : [];
+  const isCategorySearchable = showMoreCat && allCategoryEntries.length > SEARCHABLE_FACET_LIMIT;
+  // the input updates right away; filtering the (expensive) checkbox list renders at low priority
+  const deferredCategoryQuery = useDeferredValue(categoryQuery);
+  const categoryQueryNormalized = isCategorySearchable
+    ? deferredCategoryQuery.trim().toLowerCase()
+    : '';
+
+  // independent of the query on purpose, so the rows keep their identity while typing
+  const categoryEntries = allCategoryEntries
+    .sort((a, b) => sortCategories(a[0], b[0], filters.category, !showMoreCat))
+    .slice(0, showMoreCat ? undefined : RANGE_LIMIT);
+
+  const hasCategoryMatches =
+    !categoryQueryNormalized ||
+    categoryEntries.some(([name]) => matchesFacetQuery(name, categoryQueryNormalized));
 
   const zoneEntries = stats
     ? Object.entries(stats.zone_label)
@@ -192,17 +221,38 @@ const SearchFilters = (props: Props) => {
   return (
     <Accordion.Root collapsible defaultValue={['category']}>
       <FilterSection value="category" title={t('General.category')} count={filters.category.length}>
+        {isCategorySearchable && (
+          <Input
+            placeholder={t('Search.search-categories')}
+            value={categoryQuery}
+            onChange={(e) => setCategoryQuery(e.target.value)}
+            size="xs"
+            variant="subtle"
+            bg="blackAlpha.400"
+            borderRadius="md"
+            mb={3}
+          />
+        )}
         <FacetCheckboxList
           entries={categoryEntries}
           checklist={filters.category}
           filterType="category"
           isLoaded={!!stats}
           onChange={handleCheckChange}
+          query={categoryQueryNormalized}
         />
+        {isCategorySearchable && !hasCategoryMatches && (
+          <Text fontSize="xs" color="gray.400">
+            {t('Layout.no-results-found')}
+          </Text>
+        )}
         <ShowMoreButton
           isVisible={!!stats && Object.keys(stats.category).length > RANGE_LIMIT}
           isExpanded={showMoreCat}
-          onToggle={() => setShowMoreCat((current) => !current)}
+          onToggle={() => {
+            setShowMoreCat((current) => !current);
+            setCategoryQuery('');
+          }}
           showLessText={t('Search.show-less')}
           showMoreText={t('Search.show-more')}
         />
@@ -473,30 +523,75 @@ const RangeFilterSection = (props: {
   </FilterSection>
 );
 
+type FacetChangeHandler = (
+  newFilter: string,
+  filterType: ChecklistFilter,
+  defaultValue: string
+) => void;
+
 const FacetCheckboxList = (props: {
   entries: FacetEntry[];
   checklist: string[];
   filterType: ChecklistFilter;
   isLoaded: boolean;
-  onChange: (newFilter: string, filterType: ChecklistFilter, defaultValue: string) => void;
+  onChange: FacetChangeHandler;
+  /** normalized (trimmed, lowercase) query; non-matching rows stay mounted but hidden */
+  query?: string;
 }) => (
   <VStack alignItems="flex-start">
     {props.isLoaded &&
       props.entries.map(([name, count]) => (
-        <NegCheckbox
+        <FacetRow
           key={name}
-          value={name}
-          onChange={(val) => props.onChange(val, props.filterType, name)}
+          name={name}
+          count={count}
           checklist={props.checklist}
-        >
-          <Text fontSize="sm" textTransform="capitalize">
-            {name} <Badge>{count}</Badge>
-          </Text>
-        </NegCheckbox>
+          filterType={props.filterType}
+          onChange={props.onChange}
+          hidden={!matchesFacetQuery(name, props.query)}
+        />
       ))}
     {!props.isLoaded && <FilterSkeletons />}
   </VStack>
 );
+
+// memo + primitive/stable props: typing in the category search only re-renders the rows whose
+// visibility changed instead of every row (each Chakra checkbox is expensive to render)
+const FacetRow = memo(function FacetRow({
+  name,
+  count,
+  checklist,
+  filterType,
+  hidden,
+  onChange,
+}: {
+  name: string;
+  count: number;
+  checklist: string[];
+  filterType: ChecklistFilter;
+  hidden: boolean;
+  onChange: FacetChangeHandler;
+}) {
+  // `hidden` lives on a plain wrapper so toggling it doesn't re-render the (compiler-memoized)
+  // checkbox subtree. Props are destructured so the compiler caches the onChange closure by
+  // its actual dependencies instead of the whole props object.
+  return (
+    <Box hidden={hidden}>
+      <NegCheckbox
+        value={name}
+        onChange={(val) => onChange(val, filterType, name)}
+        checklist={checklist}
+      >
+        <Text fontSize="sm" textTransform="capitalize">
+          {name} <Badge>{count}</Badge>
+        </Text>
+      </NegCheckbox>
+    </Box>
+  );
+});
+
+const matchesFacetQuery = (name: string, query?: string) =>
+  !query || name.toLowerCase().includes(query);
 
 type TypeOption = {
   value: string;

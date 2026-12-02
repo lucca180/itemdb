@@ -13,11 +13,10 @@ import {
   Switch,
   IconButton,
   useDisclosure,
-  Link,
   Kbd,
 } from '@chakra-ui/react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { DynamicListSource, ListContext, ListItemInfo, UserList } from '@types';
+import type { DynamicListSource, ListAvatar, ListContext, ListItemInfo, UserList } from '@types';
 import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import Color from 'color';
 import { ItemActionModalProps } from '@components/Modal/ItemActionModal';
@@ -139,6 +138,8 @@ export type ListPageClientProps = {
   goalCounter?: GoalCounterInfo | null;
   /** Shared notes on some items (badge in the card corner, group by context) */
   contexts?: ListContext[];
+  /** Avatars linked to an official list */
+  avatars?: ListAvatar[];
   children?: ReactNode;
 };
 
@@ -154,6 +155,7 @@ export function ListPageClient({
   dynamicSource,
   goalCounter,
   contexts: initialContexts,
+  avatars,
   children,
 }: ListPageClientProps) {
   const t = useTranslations();
@@ -358,6 +360,7 @@ export function ListPageClient({
           tracksProgress={state.tracksProgress}
           checklistProgress={state.checklistProgress}
           isFiltered={state.isServerFiltered}
+          avatars={avatars}
         />
 
         <Flex mt={5} gap={6} flexFlow="column">
@@ -560,28 +563,6 @@ export function ListPageClient({
               display={{ base: 'none', md: 'inline' }}
             >
               {t('General.tip')}: {t('Lists.user-list-tip-1')}
-            </Text>
-          )}
-          {state.isStampList && (
-            <Text
-              textAlign="center"
-              fontSize="xs"
-              color="gray.400"
-              display={{ base: 'none', md: 'inline' }}
-            >
-              {t('General.tip')}:{' '}
-              {t.rich('Lists.stamp-script-tip', {
-                Link: (chunk) => (
-                  <Link
-                    color="gray.200"
-                    href="/articles/userscripts"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {chunk}
-                  </Link>
-                ),
-              })}
             </Text>
           )}
 
@@ -798,6 +779,7 @@ export function ListPageClient({
             selectedItems={state.selectedItems}
             totalItems={state.displayedItemInfoIds.length}
             canRemove={dynamicListCan(state.list, 'remove')}
+            isChecklist={isChecklist(state.list)}
             onSelectItems={state.handleSelectCheckbox}
             onClearSelection={() => state.setItemSelect([])}
             onToggleField={state.handleSelectedItemsBulkChange}

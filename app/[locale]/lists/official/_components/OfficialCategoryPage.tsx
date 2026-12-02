@@ -9,6 +9,7 @@ import { getStaticAppMetadata } from '@app/utils/appPage';
 import { routing } from '@utils/locales';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
 import { needsPageviews, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
+import { SITE_URL } from '@utils/sitemap';
 import {
   groupStampAlbums,
   isStampsCategory,
@@ -91,7 +92,14 @@ async function OfficialCategoryContent({ slug, params }: OfficialCategoryRoutePr
         mainEntity: category.faq.map((f) => ({
           '@type': 'Question',
           name: f.q,
-          acceptedAnswer: { '@type': 'Answer', text: f.a },
+          // Google allows <a> in FAQ answers, so Markdown links become absolute <a> tags.
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: f.a.replace(
+              /\[([^\]]+)\]\(([^)\s]+)\)/g,
+              (_, text, href) => `<a href="${new URL(href, SITE_URL).href}">${text}</a>`
+            ),
+          },
         })),
       }
     : null;

@@ -89,3 +89,45 @@ describe('ignored special types', () => {
     expect(dbItem.specialType).toBe('special');
   });
 });
+
+describe('description merge', () => {
+  const STORED = 'A steadfast beam cutting through rolling squalls. Guarantees delivery.';
+  const dbItem = () => ({ internal_id: 1, description: STORED }) as Items;
+
+  test('a longer description containing the stored one replaces it', () => {
+    const db = dbItem();
+    const longer = `${STORED} Extra sentence.`;
+
+    mergeItemFieldKey(db, itemProcess({ description: longer }), 'description');
+
+    expect(db.description).toBe(longer);
+  });
+
+  test('a shorter description that is part of the stored one keeps the stored text', () => {
+    const db = dbItem();
+
+    mergeItemFieldKey(db, itemProcess({ description: 'A steadfast beam' }), 'description');
+
+    expect(db.description).toBe(STORED);
+  });
+
+  const mergeError = (description: string) => {
+    try {
+      mergeItemFieldKey(dbItem(), itemProcess({ description }), 'description');
+    } catch (e) {
+      return e;
+    }
+  };
+
+  test('a shorter, unrelated description is a merge conflict', () => {
+    expect(mergeError('This stamp is absolutely gourdgeous!')).toBe(
+      "'description' Merge Conflict with (1)"
+    );
+  });
+
+  test('a longer, unrelated description is a merge conflict', () => {
+    expect(mergeError(`Something else entirely, and longer. ${'x'.repeat(80)}`)).toBe(
+      "'description' Merge Conflict with (1)"
+    );
+  });
+});

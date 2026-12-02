@@ -12,6 +12,8 @@ import { CtxTrigger } from '@components/Menus/ItemCtxTrigger';
 import { useClientNow } from '@utils/useClientNow';
 
 const ItemCtxMenuV2 = dynamic(() => import('@components/Menus/ItemCtxMenuV2'), { ssr: false });
+// Outside the component: an import() inside it makes the React Compiler skip the whole card.
+const preloadItemCtxMenu = () => void import('@components/Menus/ItemCtxMenuV2');
 
 export type ItemCardV2Props = {
   item?: ItemV2For<'card'>;
@@ -20,7 +22,8 @@ export type ItemCardV2Props = {
   disableLink?: boolean;
   capValue?: number | null;
   quantity?: number;
-  onSelect?: () => void;
+  /** Gets the card's item, so a parent can pass one stable callback to every card. */
+  onSelect?: (item: ItemV2For<'card'>) => void;
   onListAction?: (item: ItemV2For<'card'>, action: 'move' | 'delete') => unknown;
   style?: React.CSSProperties;
   small?: boolean;
@@ -46,6 +49,7 @@ const ItemCardV2 = (props: ItemCardV2Props) => {
     disableLink,
     quantity,
     small,
+    onSelect,
     onListAction,
     sortType,
     disablePrefetch,
@@ -55,7 +59,9 @@ const ItemCardV2 = (props: ItemCardV2Props) => {
   } = props;
   const [isMobile] = useMediaQuery(['(hover: none)'], { fallback: [false] });
   const [isContextMenuLoaded, setIsContextMenuLoaded] = useState(false);
-  const now = useClientNow();
+  // Not live: the restock profit only changes with the NST day, so the cards don't need to
+  // re-render on every minute tick.
+  const now = useClientNow({ live: false });
 
   if (!item || isLoading) {
     return (
@@ -95,9 +101,11 @@ const ItemCardV2 = (props: ItemCardV2Props) => {
   const ccPoints = rarityToCCPointsV2(item);
   const menuId = item.internal_id.toString() + '-' + uniqueID;
 
+  const handleSelect = onSelect ? () => onSelect(item) : undefined;
+
   const loadContextMenu = () => {
     if (!isMobile) {
-      void import('@components/Menus/ItemCtxMenuV2');
+      preloadItemCtxMenu();
       setIsContextMenuLoaded(true);
     }
   };
@@ -169,7 +177,7 @@ const ItemCardV2 = (props: ItemCardV2Props) => {
         <ItemCtxMenuV2
           menuId={menuId}
           item={item}
-          onSelect={props.onSelect}
+          onSelect={handleSelect}
           onListAction={onListAction}
         />
       )}

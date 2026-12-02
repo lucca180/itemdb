@@ -5,7 +5,11 @@ import { getTrendingLists } from '@pages/api/v1/beta/trending';
 import { ItemService } from '@services/ItemService';
 import { loadRecentlyReleasedCombos } from '@app/server/rainbowPool';
 import { HomeCard } from '@components/Card/HomeCard';
-import { BirthdayHomeCard, HorizontalHomeCard } from '@components/Card/HorizontalHomeCard';
+import {
+  BirthdayHomeCard,
+  HorizontalHomeCard,
+  WinterStarlightHomeCard,
+} from '@components/Card/HorizontalHomeCard';
 import { FeaturedListsGrid } from '@components/Home/FeaturedListsGrid';
 import { ComboTile } from '@app/[locale]/rainbow-pool/components/ComboTile';
 import type { UserList } from '@types';
@@ -46,6 +50,8 @@ async function getCachedTrendingItems() {
 
 const BIRTHDAY_CATEGORY = 'neopets-anniversary';
 const BIRTHDAY_YEAR = 2026;
+const WINTER_STARLIGHT_CATEGORY = 'winter-starlight-celebration';
+const WINTER_STARLIGHT_YEAR = 2026;
 
 async function getCachedFeaturedLists() {
   'use cache';
@@ -55,23 +61,24 @@ async function getCachedFeaturedLists() {
 }
 
 /**
- * This year's Birthday Celebration lists, most viewed first (Umami, last 30 days). Built from
- * the category page data, so lists created today show up before they have pageviews.
+ * An event category's lists for `year`, most viewed first (Umami, last 30 days). Built from the
+ * category page data, so lists created today show up before they have pageviews. Empty until the
+ * category has a list for `year`.
  */
-async function getCachedBirthdayLists() {
+async function getCachedEventEditionLists(categorySlug: string, year: number) {
   'use cache';
   cacheTag('home-event-card-lists');
   cacheLife('homeSlow');
 
   try {
-    const category = getOfficialCategory(BIRTHDAY_CATEGORY);
+    const category = getOfficialCategory(categorySlug);
     if (!category) return [];
     const [lists, pageviews] = await Promise.all([
-      loadOfficialCategoryLists(BIRTHDAY_CATEGORY),
+      loadOfficialCategoryLists(categorySlug),
       loadOfficialListPageviews(),
     ]);
     const resolved = resolveCategory(category, lists, pageviews);
-    if (resolved.type !== 'editions' || resolved.latest?.year !== BIRTHDAY_YEAR) return [];
+    if (resolved.type !== 'editions' || resolved.latest?.year !== year) return [];
     const views = (l: UserList) => pageviews[(l.slug ?? '').toLowerCase()] ?? 0;
     // Stable sort: lists without views keep the category's edition order.
     return [...resolved.latest.lists].sort((a, b) => views(b) - views(a));
@@ -192,13 +199,32 @@ export function BirthdayCelebrationHomeCard() {
 }
 
 async function BirthdayCelebrationHomeCardContent() {
-  const lists = await getCachedBirthdayLists();
+  const lists = await getCachedEventEditionLists(BIRTHDAY_CATEGORY, BIRTHDAY_YEAR);
   if (!lists.length) return null;
 
   return (
     <BirthdayHomeCard>
       <FeaturedListsGrid lists={lists.slice(0, 3)} utmContent="birthday-lists" isSmall />
     </BirthdayHomeCard>
+  );
+}
+
+export function WinterStarlightCelebrationHomeCard() {
+  return (
+    <Suspense fallback={<WinterStarlightHomeCard>{null}</WinterStarlightHomeCard>}>
+      <WinterStarlightCelebrationHomeCardContent />
+    </Suspense>
+  );
+}
+
+async function WinterStarlightCelebrationHomeCardContent() {
+  const lists = await getCachedEventEditionLists(WINTER_STARLIGHT_CATEGORY, WINTER_STARLIGHT_YEAR);
+  if (!lists.length) return null;
+
+  return (
+    <WinterStarlightHomeCard>
+      <FeaturedListsGrid lists={lists.slice(0, 3)} utmContent="winter-lists" isSmall />
+    </WinterStarlightHomeCard>
   );
 }
 

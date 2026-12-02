@@ -298,25 +298,11 @@ const RestockDashboard = (props: RestockDashboardProps) => {
     applyFilter(nextFilter);
   };
 
-  const track = async () => {
-    if (!window.umami || !user) return;
-
-    const umami = window.umami;
-
-    // session data only: an `id` key would set a Distinct ID and de-anonymize the session
-    await umami.identify({
-      restockScript:
-        window.itemdb_restock?.versionCode ?? window.itemdb_restock?.scriptVersion ?? null,
-      itemdbScript: window.itemdb_script?.version ?? null,
-    });
-  };
-
   useEffect(() => {
     if (!user) return;
 
     setTimeout(() => {
       handleImport();
-      track();
     }, 2000);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect

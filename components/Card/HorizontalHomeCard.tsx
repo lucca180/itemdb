@@ -246,28 +246,29 @@ export async function BirthdayHomeCard({ children }: { children: ReactNode }) {
   );
 }
 
-export async function WinterStarlightCard({ children }: { children: ReactNode }) {
+export async function WinterStarlightHomeCard({ children }: { children: ReactNode }) {
   const t = await getTranslations();
   return (
     <HorizontalHomeCard
       color="#54ACB4"
+      bgOpacity="0.4"
       h={50}
       w={50}
       image="https://images.neopets.com/themes/h5/basic/images/advent-icon.png"
-      viewAllLink="/lists/official?cat=Winter%20Starlight%202025"
+      viewAllLink="/lists/official/winter-starlight-celebration"
       title={'Winter Starlight Celebration'}
       isSmall
       utm_content="winter-lists"
-      viewAllText={t('HomePage.more-guides-and-tools')}
+      viewAllText={t('General.view-all')}
       css={{
         position: 'relative',
         isolation: 'isolate',
         overflow: 'hidden',
-        '& img': {
-          filter: 'drop-shadow(0 0 5px #b45454ff)',
+        '& .card-icon': {
+          filter: 'drop-shadow(0 0 5px #54ACB4)',
         },
         '& h2': {
-          textShadow: '0 0 10px #b45454ff',
+          textShadow: '0 0 10px #54ACB4',
         },
         '&::before': {
           content: "''",
@@ -285,7 +286,7 @@ export async function WinterStarlightCard({ children }: { children: ReactNode })
         },
       }}
       innerStyle={{
-        border: '2px solid #54b491ff',
+        border: `2px solid ${Color('#fff').alpha(0.1).hexa()}`,
       }}
     >
       {children}

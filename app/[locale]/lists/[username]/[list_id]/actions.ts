@@ -6,7 +6,6 @@ import { getClientIp } from '@utils/api/clientIp';
 import type { SearchFilters, SearchStats, UserList } from '@types';
 import { defaultFilters, getFiltersDiff } from '@utils/parseFilters';
 import { listMutationCacheTags } from '@utils/appCacheTags';
-import { ListService } from '@services/ListService';
 import {
   submitListSuggestion,
   SuggestionInputError,
@@ -16,7 +15,13 @@ import {
 import type { ListSuggestionSource } from '@utils/list/listSuggestionsConstants';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { normalizeIP } from '@utils/api/api-utils';
-import { getFilteredListItems, getListCore, getListFullItems, getListStats } from './loadListPage';
+import {
+  getFilteredListItems,
+  getListCore,
+  getListCoreById,
+  getListFullItems,
+  getListStats,
+} from './loadListPage';
 import type { ListCore, ListItemsData } from './listPage';
 
 function invalidateListMutationCaches(core: ListCore) {
@@ -61,24 +66,21 @@ export async function applyListFilters(
   return getFilteredListItems(core, { ...defaultFilters, ...diff });
 }
 
+/**
+ * Re-reads the list after a save. Takes the `internal_id` (not the URL slug): renaming
+ * the list changes its slug, and the old one no longer resolves.
+ */
 export async function refreshListData(
-  locale: string,
   username: string,
-  list_id: string
+  listInternalId: number
 ): Promise<{ list: UserList; items: ListItemsData }> {
-  const core = await getListCore(locale, username, list_id);
+  const core = await getListCoreById(username, listInternalId);
+  if (!core) throw new Error('List not found');
+
   invalidateListMutationCaches(core);
+  const items = await getListFullItems(core);
 
-  const listService = ListService.initUser(core.viewer);
-  const list =
-    (await listService.getList({
-      username,
-      list_id_or_slug: list_id,
-      isOfficial: username === 'official',
-    })) ?? core.list;
-  const items = await getListFullItems({ ...core, list });
-
-  return { list, items };
+  return { list: core.list, items };
 }
 
 /**

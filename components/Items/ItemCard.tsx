@@ -7,6 +7,8 @@ import { ItemData } from '../../types';
 import { CtxTrigger } from '@components/Menus/ItemCtxTrigger';
 
 const ItemCtxMenu = dynamic(() => import('@components/Menus/ItemCtxMenu'), { ssr: false });
+// Outside the component: an import() inside it makes the React Compiler skip the whole card.
+const preloadItemCtxMenu = () => void import('@components/Menus/ItemCtxMenu');
 import { getRestockProfit, rarityToCCPoints } from '../../utils/utils';
 import { useFormatter } from 'next-intl';
 import MainLink from '../Utils/MainLink';
@@ -89,7 +91,7 @@ const ItemCardBase = (props: ItemProps) => {
   const profit = getRestockProfit(item);
   const loadContextMenu = () => {
     if (!isMobile) {
-      void import('@components/Menus/ItemCtxMenu');
+      preloadItemCtxMenu();
       setIsContextMenuLoaded(true);
     }
   };

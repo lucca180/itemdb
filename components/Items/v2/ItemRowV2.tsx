@@ -10,6 +10,8 @@ import { ItemImageV2 } from '@components/Items/v2/ItemImageV2';
 import { CtxTrigger } from '@components/Menus/ItemCtxTrigger';
 
 const ItemCtxMenuV2 = dynamic(() => import('@components/Menus/ItemCtxMenuV2'), { ssr: false });
+// Outside the component: an import() inside it makes the React Compiler skip the whole row.
+const preloadItemCtxMenu = () => void import('@components/Menus/ItemCtxMenuV2');
 
 export type ItemRowV2Props = {
   item: ItemV2For<'card'>;
@@ -26,7 +28,7 @@ const ItemRowV2 = ({ item, uniqueID, disablePrefetch, utm_content }: ItemRowV2Pr
 
   const loadContextMenu = () => {
     if (!isMobile) {
-      void import('@components/Menus/ItemCtxMenuV2');
+      preloadItemCtxMenu();
       setIsContextMenuLoaded(true);
     }
   };

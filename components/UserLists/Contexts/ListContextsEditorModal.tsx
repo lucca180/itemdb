@@ -228,27 +228,29 @@ export default function ListContextsEditorModal({
       description: fields.description || null,
       seriesDates: datesState.change ?? undefined,
     };
+    const request = id
+      ? axios.patch<ListContextSaveResponse>(`${apiBase}/${id}`, body)
+      : axios.post<ListContextSaveResponse>(apiBase, body);
 
+    // React Compiler skips the whole component on try/finally, try without catch, or
+    // conditionals/??/?. inside a try: keep only the awaited request in it.
+    let saved: ListContextSaveResponse | null = null;
     try {
-      const res = id
-        ? await axios.patch<ListContextSaveResponse>(`${apiBase}/${id}`, body)
-        : await axios.post<ListContextSaveResponse>(apiBase, body);
-      const { itemDates, ...context } = res.data;
-
-      onContextsChange(
-        id
-          ? contexts.map((ctx) => (ctx.internal_id === id ? context : ctx))
-          : [...contexts, context]
-      );
-      onItemDatesChange(itemDates);
-
-      toast({ id: 'list-contexts-saved', title: t('Lists.contexts-saved'), status: 'success' });
-      openForm(emptyForm());
+      saved = (await request).data;
     } catch (err) {
       showError(err);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
+    if (!saved) return;
+
+    const { itemDates, ...context } = saved;
+    onContextsChange(
+      id ? contexts.map((ctx) => (ctx.internal_id === id ? context : ctx)) : [...contexts, context]
+    );
+    onItemDatesChange(itemDates);
+
+    toast({ id: 'list-contexts-saved', title: t('Lists.contexts-saved'), status: 'success' });
+    openForm(emptyForm());
   };
 
   const remove = async (context: ListContext) => {
@@ -258,17 +260,20 @@ export default function ListContextsEditorModal({
     }
 
     setSaving(true);
+    let deleted = false;
     try {
       await axios.delete(`${apiBase}/${context.internal_id}`);
-      onContextsChange(contexts.filter((ctx) => ctx.internal_id !== context.internal_id));
-      if (form.id === context.internal_id) openForm(emptyForm());
-      toast({ id: 'list-contexts-deleted', title: t('Lists.contexts-deleted'), status: 'success' });
+      deleted = true;
     } catch (err) {
       showError(err);
-    } finally {
-      setConfirmDelete(null);
-      setSaving(false);
     }
+    setConfirmDelete(null);
+    setSaving(false);
+    if (!deleted) return;
+
+    onContextsChange(contexts.filter((ctx) => ctx.internal_id !== context.internal_id));
+    if (form.id === context.internal_id) openForm(emptyForm());
+    toast({ id: 'list-contexts-deleted', title: t('Lists.contexts-deleted'), status: 'success' });
   };
 
   // saved right away; the order also decides which context leads an item's corner
@@ -284,22 +289,28 @@ export default function ListContextsEditorModal({
     onContextsChange(next);
 
     setSaving(true);
+    const request = axios.patch<ListContext[]>(apiBase, {
+      contextIds: next.map((ctx) => ctx.internal_id),
+    });
+    let saved: ListContext[] | null = null;
     try {
-      const res = await axios.patch<ListContext[]>(apiBase, {
-        contextIds: next.map((ctx) => ctx.internal_id),
-      });
-      onContextsChange(res.data);
-      toast({
-        id: 'list-contexts-order-saved',
-        title: t('Lists.contexts-order-saved'),
-        status: 'success',
-      });
+      saved = (await request).data;
     } catch (err) {
-      onContextsChange(previous);
       showError(err);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
+
+    if (!saved) {
+      onContextsChange(previous);
+      return;
+    }
+
+    onContextsChange(saved);
+    toast({
+      id: 'list-contexts-order-saved',
+      title: t('Lists.contexts-order-saved'),
+      status: 'success',
+    });
   };
 
   const validColor = LIST_CONTEXT_COLOR_PATTERN.test(form.color.trim());
