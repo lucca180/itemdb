@@ -52,9 +52,11 @@ export const withType = (data: RestockReviewData, type: RestockerType): RestockR
 type ReviewStoriesProps = {
   data: RestockReviewData;
   onExit?: () => void;
+  /** Shows the demo debug toolbar & top notice (default true for /demo). */
+  demo?: boolean;
 };
 
-export const ReviewStories = ({ data, onExit }: ReviewStoriesProps) => {
+export const ReviewStories = ({ data, onExit, demo = true }: ReviewStoriesProps) => {
   const t = useTranslations('RestockReview');
   // demo only: remounts the player on the type slide with another restocker type
   const [debugType, setDebugType] = useState<{ key: number; type: RestockerType } | null>(null);
@@ -82,6 +84,7 @@ export const ReviewStories = ({ data, onExit }: ReviewStoriesProps) => {
       initialIndex={debugType ? TYPE_INDEX : undefined}
       brand={t('brand', { year: shown.year })}
       handle={`@${shown.username}`}
+      notice={demo ? undefined : null}
       onExit={onExit}
       stories={RESTOCK_SLIDES.map(({ theme, Slide }) => ({
         theme,
@@ -94,7 +97,7 @@ export const ReviewStories = ({ data, onExit }: ReviewStoriesProps) => {
         title: t('seo-title', { year: shown.year }),
         text: t('share-text', { year: shown.year }),
       }}
-      toolbar={debugButtons}
+      toolbar={demo ? debugButtons : undefined}
     />
   );
 };

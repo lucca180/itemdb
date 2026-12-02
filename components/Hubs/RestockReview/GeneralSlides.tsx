@@ -1034,12 +1034,15 @@ type GeneralStoriesProps = {
   data?: GeneralReviewData;
   onExit?: () => void;
   onNextChapter?: () => void;
+  /** Shows the demo debug toolbar & top notice (default true for /demo). */
+  demo?: boolean;
 };
 
 export const GeneralStories = ({
   data = GENERAL_REVIEW,
   onExit,
   onNextChapter,
+  demo = true,
 }: GeneralStoriesProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useReviewFormat();
@@ -1122,10 +1125,10 @@ export const GeneralStories = ({
       key={debugJump?.key ?? 0}
       initialIndex={debugJump?.index}
       brand={t('brand', { year: data.year })}
-      notice={t('demo-notice', { date: f.day(data.dataUntil) })}
+      notice={demo ? t('demo-notice', { date: f.day(data.dataUntil) }) : null}
       onExit={onExit}
       stories={stories}
-      toolbar={debugButtons}
+      toolbar={demo ? debugButtons : undefined}
       share={{
         fileName: `itemdb-review-${data.year}`,
         title: t('seo-title', { year: data.year }),

@@ -45,8 +45,8 @@ type StoriesPlayerProps = {
   handle?: string;
   /** Adds a button to go back to the chapter list. */
   onExit?: () => void;
-  /** Line above the slides, defaults to the sample data notice. */
-  notice?: string;
+  /** Line above the slides, defaults to the sample data notice; pass null to hide. */
+  notice?: string | null;
   /** Slide to open on (read on mount only). */
   initialIndex?: number;
   /** Demo controls shown outside the slide, e.g. debug shortcuts. */
@@ -217,7 +217,7 @@ export const StoriesPlayer = ({
     >
       {/* dims the slide color behind the slide */}
       <Box position="absolute" inset={0} bg="rgba(5, 10, 8, 0.82)" />
-      {!isNarrow && (
+      {!isNarrow && notice !== null && (
         <Text
           position="absolute"
           top={`${(TOP_GAP - 20) / 2}px`}
