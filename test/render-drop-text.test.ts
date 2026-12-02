@@ -92,10 +92,61 @@ describe('renderDropText message selection', () => {
   });
 
   test('pools with random drops keep the single/multiple messages', () => {
-    const random = openable({ 1: 50, 2: 50 });
+    const random = openable({ 1: 50, 2: 50, 3: 50 });
+    const items = [1, 2, 3];
 
-    expect(render(pool({ minDrop: 2, maxDrop: 2 }), random).key).toBe('Drops.single');
-    expect(render(pool({ minDrop: 2, maxDrop: 3 }), random).key).toBe('Drops.multiple');
+    expect(render(pool({ items, minDrop: 2, maxDrop: 2 }), random).key).toBe('Drops.single');
+    expect(render(pool({ items, minDrop: 2, maxDrop: 3 }), random).key).toBe('Drops.multiple');
+  });
+
+  test('pools that drop more than their distinct items are random draws', () => {
+    const random = openable({ 1: 50, 2: 50, 3: 50 });
+    const items = [1, 2, 3];
+    const declared = { openings: 1, name: 'c-normal-7-7' };
+
+    const fixed = render(pool({ ...declared, items, minDrop: 7, maxDrop: 7 }), random, false);
+    expect(fixed.key).toBe('Drops.random-single');
+    expect(fixed.values).toMatchObject({ count: 7, isFirst: 'false' });
+
+    const range = render(pool({ ...declared, items, minDrop: 1, maxDrop: 5 }), random);
+    expect(range.key).toBe('Drops.random-multiple');
+    expect(range.values).toMatchObject({ min: 1, max: 5 });
+
+    // items without drop data don't count as distinct items
+    const partial = openable({ 1: 50, 2: 50 });
+    expect(render(pool({ ...declared, items, minDrop: 3, maxDrop: 3 }), partial).key).toBe(
+      'Drops.random-single'
+    );
+  });
+
+  test('single-item pools with more drops repeat that item', () => {
+    const one = openable({ 1: 100 });
+    const declared = { openings: 1, name: 'b-normal-2-2', items: [1] };
+
+    expect(render(pool({ ...declared, minDrop: 2, maxDrop: 2 }), one).key).toBe(
+      'Drops.repeat-single'
+    );
+    expect(render(pool({ ...declared, minDrop: 1, maxDrop: 3 }), one).key).toBe(
+      'Drops.repeat-multiple'
+    );
+  });
+
+  test('pools whose drop count matches their items stay guaranteed', () => {
+    const declared = openable({ 1: 0, 2: 0, 3: 0 }, { openings: 1 });
+    const result = render(
+      pool({ name: 'normal-3-3', items: [1, 2, 3], openings: 1, minDrop: 3, maxDrop: 3 }),
+      declared
+    );
+
+    expect(result.key).toBe('Drops.guaranteed');
+  });
+
+  test('gram pools stay a choice even with more drops than items', () => {
+    const gram = openable({ 1: 0, 2: 0 }, { isGram: true });
+
+    expect(render(pool({ name: 'gram-3-3', minDrop: 3, maxDrop: 3 }), gram).key).toBe(
+      'Drops.gram-single'
+    );
   });
 
   test('gram LE pools show the offer chance; other gram pools stay a choice', () => {
@@ -106,8 +157,8 @@ describe('renderDropText message selection', () => {
       pool({ ...single, name: 'le', isLE: true, offerChance: 21.9, openings: 3 }),
       gram
     );
-    expect(le.key).toBe('Drops.chance-single');
-    expect(le.values).toMatchObject({ chance: 21.9, isGram: 'true', type: 'le' });
+    expect(le.key).toBe('Drops.gram-chance');
+    expect(le.values).toMatchObject({ chance: 21.9, type: 'le' });
 
     expect(render(pool({ ...single, name: 'gram-1-1' }), gram).key).toBe('Drops.gram-single');
   });
@@ -130,7 +181,7 @@ describe('Drops messages', () => {
     return renderToStaticMarkup(createElement('p', null, node as never)).replace(/<\/?[^>]+>/g, '');
   };
 
-  const base = { isFirst: 'true', isGram: 'false', chance: 40, type: 'unknown' };
+  const base = { isFirst: 'true', chance: 40, type: 'unknown' };
   const scenarios = {
     guaranteed: [{ count: 1 }, { count: 2 }, { count: 5 }],
     single: [{ min: 0 }, { min: 1 }, { min: 2 }],
@@ -143,8 +194,19 @@ describe('Drops messages', () => {
       { min: 0, max: 3 },
       { min: 1, max: 3 },
     ],
-    'gram-single': [{ min: 1 }, { min: 2 }],
+    'gram-single': [{ min: 1 }, { min: 2 }, { min: 1, isFirst: 'false' }],
+    'gram-chance': [{ chance: 0 }, { chance: 16.23 }],
     'gram-multiple': [
+      { min: 0, max: 3 },
+      { min: 1, max: 3 },
+    ],
+    'random-single': [{ count: 7 }],
+    'random-multiple': [
+      { min: 0, max: 5 },
+      { min: 1, max: 5 },
+    ],
+    'repeat-single': [{ count: 2 }],
+    'repeat-multiple': [
       { min: 0, max: 3 },
       { min: 1, max: 3 },
     ],
@@ -165,7 +227,7 @@ describe('Drops messages', () => {
   test.each(locales)(
     '%s: range messages do not start with a conjunction when min is 0',
     (locale) => {
-      for (const key of ['multiple', 'chance-multiple', 'gram-multiple']) {
+      for (const key of ['multiple', 'chance-multiple', 'gram-multiple', 'random-multiple']) {
         const output = rich(locale, key, { ...base, min: 0, max: 3 });
         expect(output, key).not.toMatch(/\b(and|e)\s+(up to|até)(?!\p{L})/iu);
       }

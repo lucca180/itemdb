@@ -44,6 +44,22 @@ export function renderDropText(
     const openable = pool ?? itemOpenable;
     const poolName = pool ? (pool.isLE ? 'le' : pool.name) : 'unknown';
 
+    // more drops than distinct items: the drops are random draws that repeat items
+    const itemCount = pool?.items.filter((id) => itemOpenable.drops[id]).length ?? 0;
+    if (pool && !isGram && itemCount > 0 && pool.maxDrop > itemCount) {
+      const isRange = pool.minDrop !== pool.maxDrop;
+      const key = itemCount === 1 ? 'repeat' : 'random';
+
+      return t.rich(`Drops.${key}-${isRange ? 'multiple' : 'single'}`, {
+        b: (text) => <b>{text}</b>,
+        isFirst: Boolean(isFirst).toString(),
+        type: poolName,
+        min: pool.minDrop,
+        max: pool.maxDrop,
+        count: pool.maxDrop,
+      });
+    }
+
     if (openable.maxDrop > 1 && openable.maxDrop !== openable.minDrop) {
       return t.rich(isGram ? 'Drops.gram-multiple' : 'Drops.multiple', {
         b: (text) => <b>{text}</b>,
@@ -66,6 +82,15 @@ export function renderDropText(
     const chance =
       pool.offerChance ?? (pool.openings ? getChance(pool.openings, itemOpenable.openings) : 0);
 
+    // a gram's chance is how often the pool shows up among its options
+    if (isGram) {
+      return t.rich('Drops.gram-chance', {
+        b: (text) => <b>{text}</b>,
+        type: pool.isLE ? 'le' : pool.name,
+        chance,
+      });
+    }
+
     if (pool.maxDrop > 1 && pool.maxDrop !== pool.minDrop) {
       return t.rich('Drops.chance-multiple', {
         b: (text) => <b>{text}</b>,
@@ -73,7 +98,6 @@ export function renderDropText(
         min: pool.minDrop,
         max: pool.maxDrop,
         type: pool.isLE ? 'le' : pool.name,
-        isGram: Boolean(isGram).toString(),
         chance,
       });
     }
@@ -83,7 +107,6 @@ export function renderDropText(
       isFirst: Boolean(isFirst).toString(),
       min: pool.minDrop || pool.maxDrop,
       type: pool.isLE ? 'le' : pool.name,
-      isGram: Boolean(isGram).toString(),
       chance,
     });
   }
