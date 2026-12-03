@@ -9,11 +9,19 @@
  * The `has` trap must not construct the handler — `'prop' in proxy` would
  * otherwise open Redis (and reconnect forever if Redis is down).
  *
+ * In practice the first use is the load itself: Next loads this module with
+ * `import(path).then((mod) => mod.default || mod)`, and resolving that Promise with the Proxy
+ * reads `proxy.then`, which constructs the handler at server start. That is
+ * what installs the tag mirror (tags-manifest-mirror.cjs) before any page is served, so a worker
+ * serving only stored pages still sees revalidations from other workers. If the Proxy ever skips
+ * `then` / `default`, construct the handler eagerly at runtime instead.
+ *
  * Handler calls are counted into aggregated Sentry metrics (see cache-metrics.cjs).
  */
 const { getRedisCacheComponentsHandler } = require('@trieb.work/nextjs-turbo-redis-cache');
 const { MAX_EXPIRE_SECONDS, getRedisCacheHandlerOptions } = require('./redis-cache-options.cjs');
 const { instrument, measureReady } = require('./cache-metrics.cjs');
+const { mirrorRevalidatedTags } = require('./tags-manifest-mirror.cjs');
 
 const options = getRedisCacheHandlerOptions();
 
@@ -27,6 +35,7 @@ function getHandler() {
   if (!handler) {
     handler = getRedisCacheComponentsHandler(options);
     if (metricsEnabled) measureReady(handler);
+    mirrorRevalidatedTags(handler);
   }
   return handler;
 }
