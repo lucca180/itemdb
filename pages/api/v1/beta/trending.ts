@@ -25,16 +25,15 @@ async function GET(req: NextApiRequest, res: NextApiResponse<any>) {
   return res.status(200).json(sorted);
 }
 
+// Static env names: dynamic `process.env[...]` access opts 'use cache' callers out of cross-deploy cache reuse.
 export const getUmamiEnv = () => {
-  const suffix = '_2';
-
   return {
-    url: process.env[`NEXT_PUBLIC_UMAMI_URL${suffix}`] || '',
-    site_id: process.env[`NEXT_PUBLIC_UMAMI_ID${suffix}`] || '',
-    user_id: process.env[`UMAMI_API_CLIENT_USER_ID${suffix}`] || '',
-    secret: process.env[`UMAMI_API_CLIENT_SECRET${suffix}`] || '',
-    endpoint: process.env[`UMAMI_API_CLIENT_ENDPOINT${suffix}`] || '',
-    type: !suffix ? 'url' : 'path',
+    url: process.env.NEXT_PUBLIC_UMAMI_URL_2 || '',
+    site_id: process.env.NEXT_PUBLIC_UMAMI_ID_2 || '',
+    user_id: process.env.UMAMI_API_CLIENT_USER_ID_2 || '',
+    secret: process.env.UMAMI_API_CLIENT_SECRET_2 || '',
+    endpoint: process.env.UMAMI_API_CLIENT_ENDPOINT_2 || '',
+    type: 'path',
   };
 };
 

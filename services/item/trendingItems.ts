@@ -4,15 +4,14 @@ import type { ItemV2For } from '@types';
 
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
+// Static env names: dynamic `process.env[...]` access opts 'use cache' callers out of cross-deploy cache reuse.
 const getUmamiEnv = () => {
-  const suffix = '_2';
-
   return {
-    site_id: process.env[`NEXT_PUBLIC_UMAMI_ID${suffix}`] || '',
-    user_id: process.env[`UMAMI_API_CLIENT_USER_ID${suffix}`] || '',
-    secret: process.env[`UMAMI_API_CLIENT_SECRET${suffix}`] || '',
-    endpoint: process.env[`UMAMI_API_CLIENT_ENDPOINT${suffix}`] || '',
-    type: !suffix ? 'url' : 'path',
+    site_id: process.env.NEXT_PUBLIC_UMAMI_ID_2 || '',
+    user_id: process.env.UMAMI_API_CLIENT_USER_ID_2 || '',
+    secret: process.env.UMAMI_API_CLIENT_SECRET_2 || '',
+    endpoint: process.env.UMAMI_API_CLIENT_ENDPOINT_2 || '',
+    type: 'path',
   };
 };
 
