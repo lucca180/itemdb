@@ -61,7 +61,7 @@ async function getCachedFeaturedLists() {
 }
 
 /**
- * An event category's lists for `year`, most viewed first (Umami, last 30 days). Built from the
+ * An event category's lists for `year`, most viewed first (Umami, last 5 days). Built from the
  * category page data, so lists created today show up before they have pageviews. Empty until the
  * category has a list for `year`.
  */
