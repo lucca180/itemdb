@@ -28,13 +28,31 @@ const options = getRedisCacheHandlerOptions();
 /** The handler skips Redis during `next build`: nothing worth measuring there. */
 const metricsEnabled = process.env.NEXT_PHASE !== 'phase-production-build';
 
+const CACHE_READY_SYMBOL = Symbol.for('itemdb.cacheComponentsReady');
+
+/**
+ * Checks whether both tag SyncedMaps finished their initial Redis sync + pub/sub setup.
+ * Fails open if a future library version renames the internal maps.
+ *
+ * @param {any} current
+ * @returns {boolean}
+ */
+function isHandlerReady(current) {
+  const maps = [current?.revalidatedTagsMap, current?.sharedTagsMap];
+  if (maps.some((map) => !map || typeof map.isSetUp !== 'boolean')) return true;
+  return maps.every((map) => map.isSetUp);
+}
+
 /** @type {ReturnType<typeof getRedisCacheComponentsHandler> | undefined} */
 let handler;
 
 function getHandler() {
   if (!handler) {
     handler = getRedisCacheComponentsHandler(options);
-    if (metricsEnabled) measureReady(handler);
+    if (metricsEnabled) {
+      measureReady(handler);
+      globalThis[CACHE_READY_SYMBOL] = () => isHandlerReady(handler);
+    }
     mirrorRevalidatedTags(handler);
   }
   return handler;

@@ -143,6 +143,11 @@ jobs:
               exit 1
             fi
 
+            # Wait for all PM2 workers' Redis Cache Components maps to finish initial sync and
+            # warm the Home cache (en + pt) before switching Nginx. Non-fatal on timeout/errors.
+            node scripts/warmup-deploy.cjs --port "$TARGET_PORT" --workers 5 || \
+              echo "Warmup step failed; continuing with Nginx switch"
+
             echo "proxy_pass http://127.0.0.1:$TARGET_PORT;" | sudo tee "$ACTIVE_CONF" > /dev/null
 
             sudo nginx -t
