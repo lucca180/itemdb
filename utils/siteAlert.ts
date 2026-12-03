@@ -128,8 +128,9 @@ export const siteAlerts = {
   },
 } as const;
 
-export function getCurrentSiteAlert() {
-  const todayNST = getDateNST();
+/** Alert for the NST day of `now`: it only changes at NST midnight. */
+export function getCurrentSiteAlert(now = Date.now()) {
+  const todayNST = getDateNST(now);
   // until the start of Thursday 2026-10-15 (NST)
   if (todayNST.getTime() < 1792022400000) return siteAlerts.goalCounters;
   // one-off joke message on 2026-10-21 (NST)

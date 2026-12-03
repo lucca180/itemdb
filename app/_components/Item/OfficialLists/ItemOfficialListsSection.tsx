@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import ItemOfficialLists from '@components/Items/ItemOfficialList';
 import { getOfficialItemLists, loadItemListContexts } from '@app/_components/Item/loadUtils';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import { DeferredItemSection } from '@app/_components/Item/page/DeferredItemSection';
 import type { ItemData } from '@types';
@@ -21,7 +21,7 @@ export function ItemOfficialListsSection({ item }: Props) {
 async function ItemOfficialListsSectionContent({ item }: Props) {
   const lists = await getOfficialItemLists(
     item.internal_id,
-    shouldShowTradeLists(item, await getCachedNow())
+    shouldShowTradeLists(item, await getCachedTodayNST())
   );
   const contexts = lists.length
     ? await loadItemListContexts(

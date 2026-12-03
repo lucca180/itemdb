@@ -10,7 +10,7 @@ import { needsNPPrices } from '@app/_components/Item/itemPageGates';
 import { truncateItemOgDescription } from '@app/_components/Item/seo/buildItemMetaDescription';
 import { loadNCMallData } from '@app/_components/Item/loadUtils';
 import { isMallDiscounted } from '@components/Items/NCMallCard';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { capitalizeWords } from '@utils/item/itemInfo';
 import { getRestockPrice } from '@utils/utils';
 
@@ -51,7 +51,11 @@ type PriceLines = { price: string | null; ncEstimate: string | null };
  */
 async function buildPriceLines(item: ItemData): Promise<PriceLines> {
   if (item.isNC) {
-    const [ncMallData, now] = await Promise.all([loadNCMallData(item.internal_id), getCachedNow()]);
+    // Mall sales and discounts end at 23:59 NST: the NST day is enough to tell if they are on.
+    const [ncMallData, now] = await Promise.all([
+      loadNCMallData(item.internal_id),
+      getCachedTodayNST(),
+    ]);
     const isBuyable =
       !!ncMallData?.active && (!ncMallData.saleEnd || new Date(ncMallData.saleEnd).getTime() > now);
 
@@ -141,7 +145,11 @@ export async function buildItemDiscordEmbed({
   canonical,
 }: BuildItemDiscordEmbedInput): Promise<DiscordComponentEmbedPayload> {
   const accent_color = hexToDiscordColor(item.color.hex);
-  const [{ price, ncEstimate }, now] = await Promise.all([buildPriceLines(item), getCachedNow()]);
+  // Runs on every item page: a precise clock here would cap every item shell's lifetime.
+  const [{ price, ncEstimate }, now] = await Promise.all([
+    buildPriceLines(item),
+    getCachedTodayNST(),
+  ]);
   const descriptionLine = truncateItemOgDescription(item.description);
   const saleStatus = saleStatusLine(item);
   const restockPrice = restockPriceLine(item, now);

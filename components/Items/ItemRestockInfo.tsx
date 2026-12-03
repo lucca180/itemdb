@@ -3,7 +3,7 @@ import { MdHelp } from 'react-icons/md';
 import Tooltip from '@components/Utils/Tooltip';
 import { ItemData } from '@types';
 import { loadLastSeen } from '@app/_components/Item/loadUtils';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import {
   categoryToShopID,
   faerielandShops,
@@ -35,7 +35,8 @@ export default async function ItemRestock(props: Props) {
   const isHT = item.findAt.restockShop?.includes('hiddentower938');
 
   const lastSeen = !isHT ? await loadLastSeen(item.internal_id) : null;
-  const now = await getCachedNow();
+  // Special days and restock prices only depend on the NST date
+  const now = await getCachedTodayNST();
   const todayNST = getDateNST(now);
   const specialDay = getRestockSpecialDay(item, isHT, todayNST);
 

@@ -22,7 +22,7 @@ import {
   toPricingInfo,
 } from '@pages/api/v1/prices/[iid]/status';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedNow, getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import type { ItemData, PriceData } from '@types';
 import {
@@ -168,8 +168,12 @@ function ItemPriceModalShell({
 }
 
 async function ItemPriceTradeableCard({ item, prices, hasMore }: ItemPriceShellProps) {
-  const [t, format, now] = await Promise.all([getTranslations(), getFormatter(), getCachedNow()]);
-  const shouldShowLists = shouldShowTradeLists(item, now);
+  const [t, format, todayNST] = await Promise.all([
+    getTranslations(),
+    getFormatter(),
+    getCachedTodayNST(),
+  ]);
+  const shouldShowLists = shouldShowTradeLists(item, todayNST);
   const price = getLatestPrice(prices);
   const previousPrice = getPreviousPrice(prices);
   const priceDiff = getPriceDiff(prices);

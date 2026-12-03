@@ -43,6 +43,8 @@ import {
   loadMMEData,
 } from '@app/_components/Item/relatedItemsLoaders';
 import { loadSimilarItemData } from '@app/_components/Item/SimilarItems/loadSimilarItems';
+import { getTradeInsightTransitions } from '@app/_components/Item/NCTrade/ncTradeInsightsUtils';
+import { getCachedNowUntil } from '@utils/getCachedNow';
 import pMap from 'p-map';
 
 const ITEM_PAGE_PRELOAD_CONCURRENCY = 3;
@@ -78,7 +80,11 @@ export async function preloadItemPageData(item: ItemData): Promise<void> {
   preload(() => loadSimilarItemData(item.internal_id, item.name));
 
   if (needsNCTrade(item)) {
-    preload(() => loadNCTradeInsights(item.internal_id));
+    preload(async () => {
+      const insights = await loadNCTradeInsights(item.internal_id);
+      // TradeInsights reads this clock after the insights; warm the same key here.
+      if (insights) await getCachedNowUntil(getTradeInsightTransitions(insights));
+    });
     preload(() => loadPetStyleForItem(item.internal_id));
     if (includeTrade) preload(() => loadTradeLists(item.internal_id));
     if (needsLebronTradeHistory(item)) {

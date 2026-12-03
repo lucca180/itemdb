@@ -23,10 +23,16 @@ export function isBuyable(release: NCMallData, now: number) {
   return release.active && (!release.saleEnd || new Date(release.saleEnd).getTime() > now);
 }
 
-export function isEventActive(release: UserList, now: number) {
+function getEventWindow(release: UserList) {
   const item = release.itemInfo?.[0];
-  const seriesStart = item?.seriesStart || release.seriesStart;
-  const seriesEnd = item?.seriesEnd || release.seriesEnd;
+  return {
+    seriesStart: item?.seriesStart || release.seriesStart,
+    seriesEnd: item?.seriesEnd || release.seriesEnd,
+  };
+}
+
+export function isEventActive(release: UserList, now: number) {
+  const { seriesStart, seriesEnd } = getEventWindow(release);
 
   return (
     !!seriesStart &&
@@ -76,4 +82,24 @@ export function sortTradeInsightReleases(insights: InsightsResponse, now: number
 
     return getReleaseSortDate(b).getTime() - getReleaseSortDate(a).getTime();
   });
+}
+
+/**
+ * Every instant where a trade insights check against `now` can flip: mall sale and discount ends,
+ * event starts and ends, Styling Studio ends. Sorted and deduped, as the cache key of
+ * `getCachedNowUntil`. Keep in sync with the checks above and `isMallDiscounted`.
+ */
+export function getTradeInsightTransitions(insights: InsightsResponse): number[] {
+  const dates: (string | null | undefined)[] = [];
+  for (const release of insights.releases) dates.push(release.saleEnd, release.discountEnd);
+  for (const event of insights.ncEvents) {
+    const { seriesStart, seriesEnd } = getEventWindow(event);
+    dates.push(seriesStart, seriesEnd);
+  }
+  for (const avail of insights.petStyleAvailability ?? []) dates.push(avail.availableEnd);
+
+  const times = dates
+    .map((date) => (date ? new Date(date).getTime() : NaN))
+    .filter((time) => Number.isFinite(time));
+  return [...new Set(times)].sort((a, b) => a - b);
 }

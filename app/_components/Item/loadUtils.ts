@@ -11,7 +11,7 @@ import { getNCTradeInsights } from '@pages/api/v1/mall/[iid]/insights';
 import { getItemNCMall } from '@pages/api/v1/items/[id_name]/ncmall';
 import { getLastSeen } from '@pages/api/v1/prices/stats';
 import { applyItemSectionCacheTags } from '@utils/item/applyItemCacheTags';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import { getManualPriceMarkers, resolveOfficialListMarkers } from '@app/server/items/priceMarkers';
 import type {
@@ -202,7 +202,7 @@ export const loadLastSeen = cache(async (internalId: number) => {
 export const loadTradeLists = cache(async (internalId: number) => {
   'use cache';
   const item = await getCachedItem(internalId);
-  if (!item || !shouldShowTradeLists(item, await getCachedNow())) {
+  if (!item || !shouldShowTradeLists(item, await getCachedTodayNST())) {
     cacheLife('itemMedium');
     return [];
   }
