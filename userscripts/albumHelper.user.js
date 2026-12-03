@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Stamp Album Helper
-// @version      2.1.1
+// @version      2.1.2
 // @author       itemdb
 // @namespace    itemdb
 // @description  Shows the price of your missing stamps, your album progress and imports it to your itemdb checklist
@@ -49,7 +49,6 @@ const hasPremium = !!$("#sswmenu .imgmenu").length;
 const $youHave = $(".content center").filter(function () {
   return /You have \d+ stamps?/.test($(this).text());
 }).last();
-const isOwnAlbum = $youHave.length > 0;
 
 const fmt = new Intl.NumberFormat().format;
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format;
@@ -360,9 +359,7 @@ function progressBar() {
     : st.unreleased
       ? `<b style="color:${ACCENT}">All released stamps!</b>`
       : `<b style="color:${ACCENT}">Complete!</b>`;
-  const importButton = isOwnAlbum
-    ? `<button class="idb-btn primary idb-import" title="Import to my itemdb checklist"><img src="${LOGO}" width="16"> Import</button>`
-    : "";
+  const importButton = `<button class="idb-btn primary idb-import" title="Import to my itemdb checklist"><img src="${LOGO}" width="16"> Import</button>`;
 
   return `<div class="idb idb-bar">
     <img src="${LOGO}" width="22" height="22">
