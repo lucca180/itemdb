@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { ItemData, User } from '../../../../../types';
-import { getItemFindAtLinks, isMissingInfo, slugify } from '../../../../../utils/utils';
+import { getItemFindAtLinks, isMissingInfo } from '../../../../../utils/utils';
 import prisma from '../../../../../utils/prisma';
 import { Items, Prisma } from '@prisma/generated/client';
 import { CheckAuth } from '../../../../../utils/googleCloud';
@@ -16,6 +16,7 @@ import { LogService } from '@services/ActionLogService';
 import { ITEM_COLOR_SOURCE, ITEM_COLOR_TYPE } from '@utils/item/itemColorSource';
 import { getOrCreateColorThiefColors } from '@utils/item/itemColorThief';
 import { getImageId } from '@utils/item/imageId';
+import { createItemSlug } from '@utils/item/itemSlug';
 
 const DISABLE_SALE_STATS = process.env.DISABLE_SALE_STATS === 'true';
 // const NC_VALUES_TYPE = process.env.NC_VALUES_TYPE; // 'itemdb' or 'lebron'
@@ -106,28 +107,7 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
   let itemSlug: string | undefined = undefined;
 
   if (originalItem && itemData.name !== originalItem.name) {
-    itemSlug = slugify(itemData.name);
-
-    const dbSlugItems = await prisma.items.findMany({
-      where: {
-        slug: {
-          startsWith: itemSlug,
-        },
-        NOT: {
-          internal_id: internal_id,
-        },
-      },
-    });
-
-    if (dbSlugItems.length > 0) {
-      const regex = new RegExp(`^${itemSlug}(-\\d+)?$`);
-
-      const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-
-      if (sameSlug.length > 0) {
-        itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-      }
-    }
+    itemSlug = await createItemSlug(itemData.name, { excludeId: internal_id });
   }
 
   let addedAt: Date | undefined = undefined;

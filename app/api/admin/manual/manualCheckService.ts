@@ -11,7 +11,7 @@ import {
 } from '@utils/manualCheck/itemProcessDiff';
 import prisma from '@utils/prisma';
 import { revalidateItemPriceCaches } from '@utils/revalidateAppCacheTags';
-import { slugify } from '@utils/utils';
+import { createItemSlug } from '@utils/item/itemSlug';
 import { decodeItemTextFields } from '@utils/item/itemFieldMerge';
 import { buildNewItemFields, mergeItemProcessRows } from '@utils/item/processItemQueue';
 import { detectWearable } from '@utils/item/detectWearable';
@@ -289,28 +289,7 @@ async function handleItemUpdate(id: number, field: string, value: unknown, user:
   let image_id = '';
 
   if (field === 'name') {
-    itemSlug = slugify(String(value));
-
-    const dbSlugItems = await prisma.items.findMany({
-      where: {
-        slug: {
-          startsWith: itemSlug,
-        },
-        NOT: {
-          internal_id: Number(id),
-        },
-      },
-    });
-
-    if (dbSlugItems.length > 0) {
-      const regex = new RegExp(`^${itemSlug}-\\d+$`);
-
-      const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-
-      if (sameSlug.length > 0) {
-        itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-      }
-    }
+    itemSlug = await createItemSlug(String(value), { excludeId: Number(id) });
   }
 
   if (field === 'image') {
@@ -372,17 +351,7 @@ async function handleForceCreate(targetId: number, checkID: number, user: User, 
     process.isWearable = await detectWearable(process.image ?? '').catch(() => false);
   }
 
-  let itemSlug = slugify(process.name);
-  const dbSlugItems = await prisma.items.findMany({
-    where: { slug: { startsWith: itemSlug } },
-    select: { slug: true },
-  });
-
-  if (dbSlugItems.length > 0) {
-    const regex = new RegExp(`^${itemSlug}(-\\d+)?$`);
-    const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-    if (sameSlug.length > 0) itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-  }
+  const itemSlug = await createItemSlug(process.name);
 
   const fields = buildNewItemFields(process, itemSlug);
 

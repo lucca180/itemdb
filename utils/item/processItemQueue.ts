@@ -5,6 +5,7 @@ import { allBooksCats, allFoodsCats, allPlayCats, genItemKey, slugify } from '@u
 import { revalidateAppCache, HomeRevalidateTags } from '@utils/item/revalidateItem';
 import { getColorThiefItemColors } from '@utils/item/itemColorThief';
 import { detectWearable } from '@utils/item/detectWearable';
+import { createItemSlug } from '@utils/item/itemSlug';
 import { processOpenableItems } from '@pages/api/v1/items/open';
 import { sendNewItemsHook } from '@utils/discord-hooks';
 import { syncAllDynamicLists } from '@pages/api/v1/lists/sync';
@@ -269,8 +270,7 @@ export async function updateOrAddDB(
   try {
     if (!item.image_id || !item.image || !item.name) throw 'invalid data';
 
-    let itemSlug = slugify(item.name);
-    if (!itemSlug) throw 'invalid data';
+    if (!slugify(item.name)) throw 'invalid data';
 
     const manualCheck = await prisma.itemProcess.findFirst({
       where: {
@@ -301,27 +301,9 @@ export async function updateOrAddDB(
       },
     });
 
-    const dbSlugItemsPromise = prisma.items.findMany({
-      where: {
-        slug: {
-          startsWith: itemSlug,
-        },
-      },
-    });
+    const itemSlugPromise = createItemSlug(item.name, { reserved: ctx.usedSlugs });
 
-    const [dbItemList, dbSlugItems] = await Promise.all([dbItemListPromise, dbSlugItemsPromise]);
-
-    if (dbSlugItems.length > 0 || ctx.usedSlugs.has(itemSlug)) {
-      const regex = new RegExp(`^${itemSlug}(-\\d+)?$`);
-
-      const allSlugs = [...dbSlugItems.map((x) => x.slug), ...ctx.usedSlugs.values()];
-
-      const sameSlug = allSlugs.filter((x) => regex.test(x ?? ''));
-
-      if (sameSlug.length > 0) {
-        itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-      }
-    }
+    const [dbItemList, itemSlug] = await Promise.all([dbItemListPromise, itemSlugPromise]);
 
     const noMatchAtAll = dbItemList.length === 0;
     const itemIdVariation =
