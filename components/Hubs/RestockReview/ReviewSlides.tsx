@@ -384,6 +384,8 @@ export const TopBoughtSlide = ({ data, theme }: SlideProps) => {
 export const FastestSlide = ({ data, theme }: SlideProps) => {
   const t = useTranslations('RestockReview');
   const f = useFormatter();
+  // users without a trusted buy don't get this slide (getRestockSlides)
+  if (!data.fastest) return null;
   const { item, shopId, seconds } = data.fastest;
   const formatSeconds = (value: number) => f.number(value, { maximumFractionDigits: 1 });
 
@@ -550,9 +552,10 @@ export const HeatmapSlide = ({ data, theme }: SlideProps) => {
   const format = useFormatter();
   const months = buildMonths(data);
   const streak = getLongestStreak(data.daily);
-  const bestIndex = Math.round(
-    (Date.parse(data.bestDay.date) - Date.parse(data.periodStart)) / 86400000
-  );
+  // no day with a profit: no highlighted day and no best day tile
+  const bestIndex = data.bestDay
+    ? Math.round((Date.parse(data.bestDay.date) - Date.parse(data.periodStart)) / 86400000)
+    : -1;
   const active = data.daily.filter(Boolean).length;
 
   return (
@@ -594,7 +597,7 @@ export const HeatmapSlide = ({ data, theme }: SlideProps) => {
         ))}
         <Text>{t('more')}</Text>
       </Flex>
-      <Grid templateColumns="repeat(2, minmax(0, 1fr))" gap="8px">
+      <Grid templateColumns={data.bestDay ? 'repeat(2, minmax(0, 1fr))' : '1fr'} gap="8px">
         <Flex direction="column" gap="4px" p="12px" borderRadius="12px" bg={COLORS.panel}>
           <Text fontSize="12px" color={theme.muted}>
             {t('streak-label')}
@@ -607,15 +610,17 @@ export const HeatmapSlide = ({ data, theme }: SlideProps) => {
             })}
           </Text>
         </Flex>
-        <Flex direction="column" gap="4px" p="12px" borderRadius="12px" bg={COLORS.panel}>
-          <Text fontSize="12px" color={theme.muted}>
-            {t('best-day-label')}
-          </Text>
-          <Display size="24px">{f.longDay(data.bestDay.date)}</Display>
-          <Text fontSize="12px" color={theme.muted}>
-            {t('best-day-text', { value: f.number(data.bestDay.value) })}
-          </Text>
-        </Flex>
+        {data.bestDay && (
+          <Flex direction="column" gap="4px" p="12px" borderRadius="12px" bg={COLORS.panel}>
+            <Text fontSize="12px" color={theme.muted}>
+              {t('best-day-label')}
+            </Text>
+            <Display size="24px">{f.longDay(data.bestDay.date)}</Display>
+            <Text fontSize="12px" color={theme.muted}>
+              {t('best-day-text', { value: f.number(data.bestDay.value) })}
+            </Text>
+          </Flex>
+        )}
       </Grid>
     </>
   );
@@ -919,7 +924,7 @@ export const useTypeContent = (data: RestockReviewData): TypeContent => {
           seconds: f.number(data.avgReactionSeconds),
           pct: f.percent(data.percentiles.reaction),
         }),
-        item: data.fastest.item,
+        item: data.fastest?.item,
       };
     case 'marathoner':
       return {

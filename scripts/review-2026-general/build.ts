@@ -6,11 +6,15 @@
  *   yarn tsx scripts/review-2026-general/build.ts [--until=2026-12-06] [--umami=file.json] [--out=file.json]
  *
  * --until   last NST day of data (inclusive), the final cutoff by default
- * --umami   page views and searches come from Umami, not from the database: the searches and the
- *           top /item/ paths by views since VIEWS_SINCE (up to 500, the most the Umami API gives):
- *           { "searches": 1339883, "itemViews": [{ "slug": "hungry-fungus", "views": 7107 }] }
- *           the most viewed items and the most viewed new items come from `itemViews`; the views
- *           are only printed, the JSON keeps the order. Without it, the JSON values are kept
+ * --umami   page views and searches come from Umami, not from the database:
+ *           { "searches": 1339883, "pages": [...] }
+ *           `searches` is the count of the omni-search event; `pages` is the response of
+ *           GET /api/websites/{id}/metrics/expanded?type=path&search=/item/&limit=5000
+ *           &startAt=<VIEWS_SINCE>&endAt=<cutoff>, rows of { name, pageviews, visitors, visits }.
+ *           The most viewed items are ranked by pageviews (the plain /metrics endpoint counts
+ *           visitors). That endpoint sorts by visitors, so keep the limit high: a page with many
+ *           views and few visitors could fall past it. The views are only printed, the JSON keeps
+ *           the order. Without --umami, the JSON values are kept
  * --out     writes somewhere else, e.g. to compare a test run with the current JSON
  *
  * The editorial picks (trivia options, examples, type symbols) are listed in EDITORIAL below: the
@@ -331,37 +335,78 @@ const getNcTraded = async () =>
 const SOLD_AUCTION = `type = 'auction' AND addedAt >= ? AND addedAt < ?
   AND otherInfo NOT LIKE '%nobody%' AND (otherInfo LIKE '%Closed%' OR otherInfo LIKE '%< 30 min%')`;
 
-const getAuctions = async () => {
-  const [totals] = await query<{ sold: number; np: number; items: number }>(
-    `SELECT COUNT(*) sold, SUM(price) np, COUNT(DISTINCT item_iid) items
-     FROM RestockAuctionHistory WHERE ${SOLD_AUCTION}`,
-    START,
-    END
-  );
-  const top = await query<{ iid: number; value: number; count: number }>(
-    `SELECT item_iid iid, SUM(price) value, COUNT(*) count
-     FROM RestockAuctionHistory WHERE ${SOLD_AUCTION}
-     GROUP BY item_iid ORDER BY value DESC LIMIT 3`,
-    START,
-    END
-  );
-  const capped = await query<{ iid: number; n: number }>(
-    `SELECT item_iid iid, COUNT(*) n FROM RestockAuctionHistory
-     WHERE ${SOLD_AUCTION} AND price >= ${AUCTION_CAP}
-     GROUP BY item_iid ORDER BY MIN(addedAt)`,
-    START,
-    END
-  );
-  await loadItems(capped.map((row) => row.iid));
+/**
+ * One pass per NST month: otherInfo isn't in any index, so every auction row of the range is read,
+ * and the whole year in one query goes past the 60s limit (a month takes about 6s).
+ */
+const monthRanges = () => {
+  const ranges: [Date, Date][] = [];
+  let from = START.getTime();
+  for (let month = 2; from < END.getTime(); month++) {
+    const next = nstMs(
+      `${month > 12 ? YEAR + 1 : YEAR}-${String(((month - 1) % 12) + 1).padStart(2, '0')}-01`
+    );
+    const to = Math.min(next, END.getTime());
+    ranges.push([new Date(from), new Date(to)]);
+    from = to;
+  }
+  return ranges;
+};
 
-  return {
-    sold: totals.sold,
-    np: num(totals.np),
-    items: totals.items,
-    top: await ranked(top.map((row) => ({ ...row, value: num(row.value) }))),
-    cappedCount: capped.reduce((sum, row) => sum + row.n, 0),
-    capped: capped.map((row) => toItem(row.iid)),
+const getAuctions = async () => {
+  const byItem = new Map<
+    number,
+    { count: number; np: number; capped: number; firstCapped: number }
+  >();
+
+  for (const [from, to] of monthRanges()) {
+    const rows = await query<{
+      iid: number;
+      count: number;
+      np: unknown;
+      capped: unknown;
+      firstCapped: Date | null;
+    }>(
+      `SELECT item_iid iid, COUNT(*) count, SUM(price) np, SUM(price >= ${AUCTION_CAP}) capped,
+         MIN(CASE WHEN price >= ${AUCTION_CAP} THEN addedAt END) firstCapped
+       FROM RestockAuctionHistory WHERE ${SOLD_AUCTION}
+       GROUP BY item_iid`,
+      from,
+      to
+    );
+    for (const row of rows) {
+      const item = byItem.get(row.iid) ?? { count: 0, np: 0, capped: 0, firstCapped: Infinity };
+      item.count += row.count;
+      item.np += num(row.np);
+      item.capped += num(row.capped);
+      if (row.firstCapped) item.firstCapped = Math.min(item.firstCapped, row.firstCapped.getTime());
+      byItem.set(row.iid, item);
+    }
+    log(`auctions: ${from.toISOString().slice(0, 10)}, ${rows.length} items`);
+  }
+
+  const items = [...byItem.entries()].map(([iid, item]) => ({ iid, ...item }));
+  const top = [...items].sort((a, b) => b.np - a.np).slice(0, 3);
+  // in the order they first hit the cap
+  const capped = items
+    .filter((item) => item.capped > 0)
+    .sort((a, b) => a.firstCapped - b.firstCapped);
+  await loadItems(capped.map((item) => item.iid));
+
+  const result = {
+    sold: items.reduce((sum, item) => sum + item.count, 0),
+    np: items.reduce((sum, item) => sum + item.np, 0),
+    items: items.length,
+    top: await ranked(top.map((item) => ({ iid: item.iid, value: item.np, count: item.count }))),
+    cappedCount: capped.reduce((sum, item) => sum + item.capped, 0),
+    capped: capped.map((item) => toItem(item.iid)),
   };
+  log(
+    `auctions: ${result.sold} sold, ${result.np} NP, ${result.items} items, ${result.cappedCount} capped`,
+    `(${result.capped.map((item) => item.name).join(', ')}); top:`,
+    result.top.map((row) => `${row.item.name} ${row.value} (${row.count})`).join(' | ')
+  );
+  return result;
 };
 
 const listItemIds = async ({ ids, tag }: { ids?: number[]; tag?: string }) => {
@@ -674,27 +719,43 @@ const getUmami = async (previous: GeneralReviewData | null) => {
     return {
       searches: previous.totals.searches,
       mostViewed: previous.mostViewed,
-      newPopular: previous.newPopular,
     };
   }
 
   const data = JSON.parse(readFileSync(UMAMI, 'utf8')) as {
     searches: number;
-    itemViews: { slug: string; views: number }[];
+    pages: { name: string; pageviews: number; visitors: number }[];
   };
-  const slugs = data.itemViews.map((row) => row.slug);
-  const rows = await query<ItemRow & { slug: string; isNew: number }>(
-    `SELECT i.internal_id, i.name, i.image, i.isNC, i.slug, (${NEW}) isNew
+
+  // /item/<slug> and /<locale>/item/<slug> add up; query strings and other paths are left out
+  const pageviews = new Map<string, number>();
+  for (const page of data.pages) {
+    const slug = page.name.match(/^(?:\/[a-z]{2})?\/item\/([^/?#]+)\/?$/)?.[1];
+    if (!slug) continue;
+    const key = decodeURIComponent(slug);
+    pageviews.set(key, (pageviews.get(key) ?? 0) + num(page.pageviews));
+  }
+  const fewestVisitors = Math.min(...data.pages.map((page) => num(page.visitors)));
+  log(
+    `umami: ${data.pages.length} paths, ${pageviews.size} items; the cut is at ${fewestVisitors} visitors, check no item past it could rank`
+  );
+
+  // more candidates than the ranking needs, since some paths don't match an item
+  const itemViews = [...pageviews.entries()]
+    .map(([slug, views]) => ({ slug, views }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, RANKING_SIZE * 10);
+  const slugs = itemViews.map((row) => row.slug);
+  const rows = await query<ItemRow & { slug: string }>(
+    `SELECT i.internal_id, i.name, i.image, i.isNC, i.slug
      FROM Items i WHERE i.slug IN (${slugs.map(() => '?').join(',')})`,
-    START,
-    END,
     ...slugs
   );
   const bySlug = new Map(rows.map((row) => [row.slug, row]));
   // paths of renamed items or of item ids don't match a slug: listed so a person can check them
   const unknown = slugs.filter((slug) => !bySlug.has(slug));
   if (unknown.length) log(`umami: ${unknown.length} paths without an item:`, unknown.join(', '));
-  const viewed = data.itemViews.flatMap(({ slug, views }) => {
+  const viewed = itemViews.flatMap(({ slug, views }) => {
     const row = bySlug.get(slug);
     return row ? [{ row, views }] : [];
   });
@@ -710,10 +771,6 @@ const getUmami = async (previous: GeneralReviewData | null) => {
   return {
     searches: data.searches,
     mostViewed: pick(viewed, 'most viewed'),
-    newPopular: pick(
-      viewed.filter(({ row }) => num(row.isNew) === 1),
-      'most viewed new items'
-    ),
   };
 };
 
@@ -741,7 +798,6 @@ const main = async () => {
     mostViewed: umami.mostViewed,
     openables: await getOpenables(),
     ncTraded: await getNcTraded(),
-    newPopular: umami.newPopular,
     auctions: await getAuctions(),
     inflation: await getInflation(),
     stampAlbum: await getStampAlbum(),
@@ -770,7 +826,6 @@ const main = async () => {
     mostViewed: data.mostViewed,
     openables: data.openables,
     ncTraded: data.ncTraded,
-    newPopular: data.newPopular,
     auctions: data.auctions,
     inflation: data.inflation,
     stampAlbum: data.stampAlbum,

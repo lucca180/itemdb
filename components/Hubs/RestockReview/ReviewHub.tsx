@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { GENERAL_SLIDE_COUNT, GeneralStories } from './GeneralSlides';
 import { RestockReviewData } from './mockData';
-import { RESTOCK_SLIDES, ReviewStories } from './ReviewStories';
+import { ReviewStories, getRestockSlides } from './ReviewStories';
 import { COLORS, bodyFont, displayFont, pixelFont } from './reviewTheme';
 
 type Chapter = 'general' | 'restock';
@@ -48,7 +48,7 @@ export const ReviewHub = ({ year, restock }: ReviewHubProps) => {
       number: 2,
       title: tRestock('intro-title', { year }),
       text: t('hub-restock-text'),
-      slides: RESTOCK_SLIDES.length,
+      slides: getRestockSlides(restock).length,
       bg: COLORS.ink,
       fg: COLORS.cream,
       accent: COLORS.lime,

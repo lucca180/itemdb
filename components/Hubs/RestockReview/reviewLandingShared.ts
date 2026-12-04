@@ -16,7 +16,7 @@ export const REVIEW_TYPE_ART_STRIP = [
 
 export const REVIEW_RELIC_ITEMS = [
   GENERAL_REVIEW.auctions.top[0].item,
-  GENERAL_REVIEW.newPopular[0],
+  GENERAL_REVIEW.mostViewed[0],
   GENERAL_REVIEW.openables[0].item,
 ];
 

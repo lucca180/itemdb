@@ -124,33 +124,6 @@
       "value": 128
     }
   ],
-  "newPopular": [
-    {
-      "name": "Drakaras Wand",
-      "image": "https://images.neopets.com/items/4fd30e1604fb56.gif",
-      "price": 0
-    },
-    {
-      "name": "Corrupted Staff of the Void",
-      "image": "https://images.neopets.com/items/bd_staff_void_corrupt.gif",
-      "price": 0
-    },
-    {
-      "name": "Spring Y28 Premium Goodie Bag",
-      "image": "https://images.neopets.com/items/np_prem_goodiebag_springy27.gif",
-      "price": 0
-    },
-    {
-      "name": "Void Quantum Blaster",
-      "image": "https://images.neopets.com/items/bd_vqb.gif",
-      "price": 0
-    },
-    {
-      "name": "Keep Warm While Questing",
-      "image": "https://images.neopets.com/items/g2cbhc464a.gif",
-      "price": 0
-    }
-  ],
   "auctions": {
     "sold": 291466,
     "np": 9122960967490,

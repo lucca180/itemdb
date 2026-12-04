@@ -164,7 +164,7 @@ export const GeneralIntroSlide = ({ data }: GeneralSlideProps) => {
   const [a, b, c, d, e] = [
     data.trivia.drop.options[0].item,
     data.bookRush.examples[0].item,
-    data.newPopular[0],
+    data.mostViewed[0],
     data.trivia.rise.options[0].item,
     data.openables[0].item,
   ];
@@ -286,22 +286,6 @@ export const GeneralNcSlide = ({ data, theme }: GeneralSlideProps) => {
       />
       <Text fontSize="13px" color={theme.muted}>
         {t('nc-note', { year: data.year })}
-      </Text>
-    </>
-  );
-};
-
-export const GeneralNewPopularSlide = ({ data, theme }: GeneralSlideProps) => {
-  const t = useTranslations('ReviewGeneral');
-  const f = useGeneralFormat();
-
-  return (
-    <>
-      <Eyebrow color={theme.accent}>{t('new-popular-eyebrow')}</Eyebrow>
-      <Display size="34px">{t('new-popular-title')}</Display>
-      <RankList items={toRows(data.newPopular)} theme={theme} rowBg={COLORS.panel} />
-      <Text fontSize="13px" color={theme.muted}>
-        {t('new-popular-note', { year: data.year, date: f.longDay(data.viewsSince) })}
       </Text>
     </>
   );
@@ -1006,7 +990,6 @@ const STEPS: Step[] = [
   { kind: 'slide', theme: 'cream', Slide: GeneralOpenablesSlide },
   { kind: 'question', theme: 'lime', id: 'trade-offer' },
   { kind: 'slide', theme: 'dark', Slide: GeneralNcSlide },
-  { kind: 'slide', theme: 'dark', Slide: GeneralNewPopularSlide },
   { kind: 'question', theme: 'cream', id: 'dream-item' },
   { kind: 'slide', theme: 'dark', Slide: GeneralAuctionsSlide },
   { kind: 'question', theme: 'lime', id: 'jackpot' },

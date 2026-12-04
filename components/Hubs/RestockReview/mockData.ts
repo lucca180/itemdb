@@ -33,7 +33,8 @@ export type RestockReviewData = {
   /** Most valuable purchases, price at the time of the purchase. */
   topBought: ReviewItem[];
   totalBoughtValue: number;
-  fastest: { item: ReviewItem; shopId: number; seconds: number };
+  /** Fastest buy after the restock; null without a buy with a trusted restock time (no slide). */
+  fastest: { item: ReviewItem; shopId: number; seconds: number } | null;
   avgReactionSeconds: number;
   /** Priciest item that sold out on the user; null when nothing did. Price 0 = no price known. */
   biggestLoss: ReviewItem | null;
@@ -47,8 +48,8 @@ export type RestockReviewData = {
   smallProfitShare: number;
   /** Profit level per day (0 = no restock, 1-4 = quartiles of the day profit), periodStart to periodEnd. */
   daily: number[];
-  /** Day with the highest estimated profit (NP). */
-  bestDay: { date: string; value: number };
+  /** Day with the highest estimated profit (NP); null when no day had a profit. */
+  bestDay: { date: string; value: number } | null;
   /** Share of the community this user beats (0-100). */
   percentiles: { reaction: number; hours: number; shops: number };
   communitySize: number;

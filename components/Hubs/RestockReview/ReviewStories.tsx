@@ -22,13 +22,20 @@ import { ShareSlide } from './ReviewShare';
 import { SlideTheme } from './reviewTheme';
 import { StoriesPlayer } from './StoriesPlayer';
 
-export const RESTOCK_SLIDES: { theme: SlideTheme; Slide: ComponentType<SlideProps> }[] = [
+type RestockSlide = {
+  theme: SlideTheme;
+  Slide: ComponentType<SlideProps>;
+  /** Leaves the slide out for users without data for it. */
+  skip?: (data: RestockReviewData) => boolean;
+};
+
+const RESTOCK_SLIDES: RestockSlide[] = [
   { theme: 'lime', Slide: IntroSlide },
   { theme: 'dark', Slide: HoursSlide },
   { theme: 'dark', Slide: ShopSlide },
   { theme: 'dark', Slide: FavoriteSlide },
   { theme: 'dark', Slide: TopBoughtSlide },
-  { theme: 'cream', Slide: FastestSlide },
+  { theme: 'cream', Slide: FastestSlide, skip: (data) => !data.fastest },
   { theme: 'loss', Slide: LossSlide },
   { theme: 'dark', Slide: HeatmapSlide },
   { theme: 'dark', Slide: CommunitySlide },
@@ -36,7 +43,9 @@ export const RESTOCK_SLIDES: { theme: SlideTheme; Slide: ComponentType<SlideProp
   { theme: 'dark', Slide: ShareSlide },
 ];
 
-const TYPE_INDEX = RESTOCK_SLIDES.findIndex(({ Slide }) => Slide === TypeSlide);
+/** The slides of one user: no fastest buy slide without a buy with a trusted restock time. */
+export const getRestockSlides = (data: RestockReviewData) =>
+  RESTOCK_SLIDES.filter(({ skip }) => !skip?.(data));
 
 /** Demo only: the data with another type, its score swapped with the highest one. */
 export const withType = (data: RestockReviewData, type: RestockerType): RestockReviewData => {
@@ -64,9 +73,11 @@ export const ReviewStories = ({ data, onExit, demo = true }: ReviewStoriesProps)
   const shown = debugType ? withType(data, debugType.type) : data;
   const track = useMemo(() => reviewTracker(demo ? null : 'restock'), [demo]);
   const loggedResult = useRef(false);
+  const slides = getRestockSlides(shown);
+  const typeIndex = slides.findIndex(({ Slide }) => Slide === TypeSlide);
 
   const handleSlideChange = (index: number) => {
-    if (index !== TYPE_INDEX || loggedResult.current) return;
+    if (index !== typeIndex || loggedResult.current) return;
     loggedResult.current = true;
     track('review-result', { type: shown.type });
   };
@@ -91,12 +102,12 @@ export const ReviewStories = ({ data, onExit, demo = true }: ReviewStoriesProps)
     <ReviewTrackContext value={track}>
       <StoriesPlayer
         key={debugType?.key ?? 0}
-        initialIndex={debugType ? TYPE_INDEX : undefined}
+        initialIndex={debugType ? typeIndex : undefined}
         brand={t('brand', { year: shown.year })}
         handle={`@${shown.username}`}
         notice={demo ? undefined : null}
         onExit={onExit}
-        stories={RESTOCK_SLIDES.map(({ theme, Slide }) => ({
+        stories={slides.map(({ theme, Slide }) => ({
           theme,
           render: (colors) => <Slide data={shown} theme={colors} />,
           // the last slide has its own story image
