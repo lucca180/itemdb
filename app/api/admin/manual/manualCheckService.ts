@@ -150,6 +150,28 @@ export async function resolveManualCheck(
   body: ResolveManualCheckRequest,
   user: User
 ): Promise<{ success: true; createdId?: number }> {
+  const result = await applyManualCheckAction(itemId, body, user);
+
+  await LogService.createLog(
+    'manualCheck',
+    {
+      type: String(body.type),
+      action: String(body.action),
+      checkID: Number(body.checkID),
+      field: body.type === 'info' ? String(body.correctInfo?.field ?? '') || null : null,
+    },
+    itemId.toString(),
+    user.id
+  );
+
+  return result;
+}
+
+async function applyManualCheckAction(
+  itemId: number,
+  body: ResolveManualCheckRequest,
+  user: User
+): Promise<{ success: true; createdId?: number }> {
   const { type, action, checkID, correctInfo } = body;
 
   if (type === 'inflation') {
