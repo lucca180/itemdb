@@ -44,7 +44,11 @@ export const FILES = {
   extract: resolve(OUT_DIR, 'extract.jsonl'),
   lookup: resolve(OUT_DIR, 'lookup.json'),
   reviews: resolve(OUT_DIR, 'reviews.jsonl'),
-  community: resolve(OUT_DIR, 'community.json'),
+  // the community summary is read by the /review page, so it lives next to it (in OUT_DIR when a
+  // test run passes --out)
+  community: outArg
+    ? resolve(OUT_DIR, 'community.json')
+    : resolve(__dirname, '../../app/[locale]/review/restock-community-2026.json'),
 };
 
 export const getArg = (name: string) => {

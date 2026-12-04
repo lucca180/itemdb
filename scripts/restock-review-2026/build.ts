@@ -1,7 +1,8 @@
 /**
  * Restock Review 2026, stage 3 (offline, no DB): builds each user's review from extract.jsonl and
- * lookup.json, then the community percentiles and restocker types. Writes reviews.jsonl and
- * community.json. Safe to rerun as often as needed.
+ * lookup.json, then the community percentiles and restocker types. Writes reviews.jsonl and the
+ * community summary (app/[locale]/review/restock-community-2026.json, or community.json in --out).
+ * Safe to rerun as often as needed.
  *
  *   yarn tsx scripts/restock-review-2026/build.ts [--out=dir]
  */
@@ -287,7 +288,7 @@ for (const user of users) {
 
 writeFileSync(FILES.reviews, lines.join('\n') + '\n');
 
-// community summary (public page) and the cuts used, for the record
+// community summary (read by the /review page) and the cuts used, for the record
 const itemCounts = new Map<number, number>();
 const shopTime = new Map<string, number>();
 let totalBuys = 0;

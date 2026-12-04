@@ -2,7 +2,8 @@
 
 import { Box, Button, Flex, Grid, Image, Text } from '@chakra-ui/react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { ComponentType, ReactNode, Ref, useState } from 'react';
+import { ComponentType, ReactNode, Ref, useMemo, useRef, useState } from 'react';
+import { ReviewTrackContext, reviewTracker } from '@components/Hubs/RestockReview/reviewAnalytics';
 import {
   GENERAL_REVIEW,
   GeneralReviewData,
@@ -11,13 +12,13 @@ import {
   PERSONALITY_QUESTIONS,
   PersonalityAnswers,
   QuestionId,
-  RankedItem,
   TRIVIA_ORDER,
   TriviaId,
   TriviaOption,
   answersFor,
   getNeopianType,
 } from './generalData';
+import type { ReviewItem } from '@components/Hubs/RestockReview/mockData';
 import {
   ShareFooter,
   ShareHeader,
@@ -114,16 +115,16 @@ const ItemThumb = ({ src, alt, size = 40 }: { src: string; alt: string; size?: n
   />
 );
 
-/** Ranked list with rank, image, name and a value label. */
-const RankList = ({
+/** Ranked list with rank, image, name and, when `label` is given, a value label. */
+const RankList = <T extends { item: ReviewItem }>({
   items,
   theme,
   label,
   rowBg,
 }: {
-  items: RankedItem[];
+  items: T[];
   theme: SlideThemeColors;
-  label: (row: RankedItem) => string;
+  label?: (row: T) => string;
   rowBg: string;
 }) => (
   <Flex direction="column" gap="7px">
@@ -145,9 +146,11 @@ const RankList = ({
         <Text flex="1" fontSize="13px" fontWeight={500} lineHeight="1.2">
           {row.item.name}
         </Text>
-        <Text fontSize="12px" fontWeight={700} whiteSpace="nowrap">
-          {label(row)}
-        </Text>
+        {label && (
+          <Text fontSize="12px" fontWeight={700} whiteSpace="nowrap">
+            {label(row)}
+          </Text>
+        )}
       </Flex>
     ))}
   </Flex>
@@ -161,7 +164,7 @@ export const GeneralIntroSlide = ({ data }: GeneralSlideProps) => {
   const [a, b, c, d, e] = [
     data.trivia.drop.options[0].item,
     data.bookRush.examples[0].item,
-    data.mostWanted[0].item,
+    data.newPopular[0],
     data.trivia.rise.options[0].item,
     data.openables[0].item,
   ];
@@ -224,6 +227,9 @@ export const GeneralNumbersSlide = ({ data, theme }: GeneralSlideProps) => {
   );
 };
 
+// the view counts stay private: the rankings only show the order
+const toRows = (items: ReviewItem[]) => items.map((item) => ({ item }));
+
 export const GeneralViewedSlide = ({ data, theme }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
@@ -232,12 +238,7 @@ export const GeneralViewedSlide = ({ data, theme }: GeneralSlideProps) => {
     <>
       <Eyebrow color={theme.accent}>{t('viewed-eyebrow')}</Eyebrow>
       <Display size="34px">{t('viewed-title')}</Display>
-      <RankList
-        items={data.mostViewed}
-        theme={theme}
-        rowBg={COLORS.panel}
-        label={(row) => t('viewed-value', { count: f.number(row.value) })}
-      />
+      <RankList items={toRows(data.mostViewed)} theme={theme} rowBg={COLORS.panel} />
       <Text fontSize="13px" color={theme.muted}>
         {t('viewed-note', { date: f.longDay(data.viewsSince) })}
       </Text>
@@ -290,22 +291,17 @@ export const GeneralNcSlide = ({ data, theme }: GeneralSlideProps) => {
   );
 };
 
-export const GeneralWantedSlide = ({ data, theme }: GeneralSlideProps) => {
+export const GeneralNewPopularSlide = ({ data, theme }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
 
   return (
     <>
-      <Eyebrow color={theme.accent}>{t('wanted-eyebrow')}</Eyebrow>
-      <Display size="34px">{t('wanted-title')}</Display>
-      <RankList
-        items={data.mostWanted}
-        theme={theme}
-        rowBg={COLORS.panel}
-        label={(row) => t('wanted-value', { count: f.number(row.value) })}
-      />
+      <Eyebrow color={theme.accent}>{t('new-popular-eyebrow')}</Eyebrow>
+      <Display size="34px">{t('new-popular-title')}</Display>
+      <RankList items={toRows(data.newPopular)} theme={theme} rowBg={COLORS.panel} />
       <Text fontSize="13px" color={theme.muted}>
-        {t('wanted-note', { lists: f.number(data.totals.lists), year: data.year })}
+        {t('new-popular-note', { year: data.year, date: f.longDay(data.viewsSince) })}
       </Text>
     </>
   );
@@ -955,6 +951,7 @@ export const GeneralShareSlide = ({
     fileName: `itemdb-review-${data.year}.png`,
     title: t('seo-title', { year: data.year }),
     text: t('share-text', { year: data.year }),
+    trackData: { image: 'card' },
   });
 
   return (
@@ -1009,7 +1006,7 @@ const STEPS: Step[] = [
   { kind: 'slide', theme: 'cream', Slide: GeneralOpenablesSlide },
   { kind: 'question', theme: 'lime', id: 'trade-offer' },
   { kind: 'slide', theme: 'dark', Slide: GeneralNcSlide },
-  { kind: 'slide', theme: 'dark', Slide: GeneralWantedSlide },
+  { kind: 'slide', theme: 'dark', Slide: GeneralNewPopularSlide },
   { kind: 'question', theme: 'cream', id: 'dream-item' },
   { kind: 'slide', theme: 'dark', Slide: GeneralAuctionsSlide },
   { kind: 'question', theme: 'lime', id: 'jackpot' },
@@ -1050,6 +1047,17 @@ export const GeneralStories = ({
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
   // demo only: remounts the player on the result slide with the answers of one type
   const [debugJump, setDebugJump] = useState<{ key: number; index: number } | null>(null);
+  const track = useMemo(() => reviewTracker(demo ? null : 'general'), [demo]);
+  // the result is logged again only if the answers changed it
+  const loggedResult = useRef<string | null>(null);
+
+  const handleSlideChange = (index: number) => {
+    if (index !== RESULT_INDEX) return;
+    const type = getNeopianType(answers.personality) ?? 'generic';
+    if (loggedResult.current === type) return;
+    loggedResult.current = type;
+    track('review-result', { type, answered: Object.keys(answers.personality).length });
+  };
 
   const jumpToResult = (type: NeopianType | null) => {
     setAnswers({ personality: type ? answersFor(type) : {}, trivia: {} });
@@ -1084,12 +1092,13 @@ export const GeneralStories = ({
             theme={colors}
             id={step.id}
             picked={answers.personality[step.id]}
-            onPick={(type) =>
+            onPick={(type) => {
+              track('review-answer', { question: step.id, answer: type });
               setAnswers((prev) => ({
                 ...prev,
                 personality: { ...prev.personality, [step.id]: type },
-              }))
-            }
+              }));
+            }}
           />
         );
       if (step.kind === 'trivia')
@@ -1099,9 +1108,11 @@ export const GeneralStories = ({
             theme={colors}
             id={step.id}
             picked={answers.trivia[step.id]}
-            onPick={(index) =>
-              setAnswers((prev) => ({ ...prev, trivia: { ...prev.trivia, [step.id]: index } }))
-            }
+            onPick={(index) => {
+              // the first option is always the right answer
+              track('review-trivia', { question: step.id, correct: index === 0 });
+              setAnswers((prev) => ({ ...prev, trivia: { ...prev.trivia, [step.id]: index } }));
+            }}
           />
         );
       if (step.kind === 'result')
@@ -1121,19 +1132,22 @@ export const GeneralStories = ({
   }));
 
   return (
-    <StoriesPlayer
-      key={debugJump?.key ?? 0}
-      initialIndex={debugJump?.index}
-      brand={t('brand', { year: data.year })}
-      notice={demo ? t('demo-notice', { date: f.day(data.dataUntil) }) : null}
-      onExit={onExit}
-      stories={stories}
-      toolbar={demo ? debugButtons : undefined}
-      share={{
-        fileName: `itemdb-review-${data.year}`,
-        title: t('seo-title', { year: data.year }),
-        text: t('slide-share-text', { year: data.year }),
-      }}
-    />
+    <ReviewTrackContext value={track}>
+      <StoriesPlayer
+        key={debugJump?.key ?? 0}
+        initialIndex={debugJump?.index}
+        brand={t('brand', { year: data.year })}
+        notice={demo ? t('demo-notice', { date: f.day(data.dataUntil) }) : null}
+        onExit={onExit}
+        stories={stories}
+        toolbar={demo ? debugButtons : undefined}
+        onSlideChange={handleSlideChange}
+        share={{
+          fileName: `itemdb-review-${data.year}`,
+          title: t('seo-title', { year: data.year }),
+          text: t('slide-share-text', { year: data.year }),
+        }}
+      />
+    </ReviewTrackContext>
   );
 };

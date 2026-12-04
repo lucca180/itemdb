@@ -7,11 +7,13 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { FaCopy, FaDownload, FaShareAlt, FaTimes } from 'react-icons/fa';
+import { useReviewTrack } from '@components/Hubs/RestockReview/reviewAnalytics';
 import { useShareImage } from './ReviewShare';
 import {
   SLIDE_HEIGHT,
@@ -53,6 +55,8 @@ type StoriesPlayerProps = {
   toolbar?: ReactNode;
   /** Adds a button to download, copy or share the current slide as an image. */
   share?: StoryShareOptions;
+  /** Called with the index of each slide shown, including the first one. */
+  onSlideChange?: (index: number) => void;
 };
 
 const SHARE_ACTIONS = [
@@ -128,8 +132,10 @@ export const StoriesPlayer = ({
   initialIndex = 0,
   toolbar,
   share,
+  onSlideChange,
 }: StoriesPlayerProps) => {
   const t = useTranslations('RestockReview');
+  const track = useReviewTrack();
   const [index, setIndex] = useState(initialIndex);
   // the share buttons belong to one slide and close when the slide changes
   const [shareIndex, setShareIndex] = useState<number | null>(null);
@@ -143,6 +149,7 @@ export const StoriesPlayer = ({
     title: share?.title ?? '',
     text: share?.text ?? '',
     imageOptions: shareImageOptions,
+    trackData: { image: 'slide', slide: index + 1 },
   });
   const [scale, setScale] = useState(1);
   const [isNarrow, setIsNarrow] = useState(false);
@@ -177,6 +184,13 @@ export const StoriesPlayer = ({
       document.body.style.overflow = previous;
     };
   }, []);
+
+  const handleSlideShown = useEffectEvent((current: number) => {
+    track('review-slide', { slide: current + 1, total: stories.length });
+    onSlideChange?.(current);
+  });
+
+  useEffect(() => handleSlideShown(index), [index]);
 
   // functional update so quick taps or held arrow keys don't read a stale index
   const step = useCallback(

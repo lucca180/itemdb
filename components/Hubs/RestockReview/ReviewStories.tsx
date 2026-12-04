@@ -2,7 +2,8 @@
 
 import { Button, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { ComponentType, useState } from 'react';
+import { ComponentType, useMemo, useRef, useState } from 'react';
+import { ReviewTrackContext, reviewTracker } from '@components/Hubs/RestockReview/reviewAnalytics';
 import { RESTOCKER_TYPES, RestockReviewData, RestockerType } from './mockData';
 import {
   CommunitySlide,
@@ -61,6 +62,14 @@ export const ReviewStories = ({ data, onExit, demo = true }: ReviewStoriesProps)
   // demo only: remounts the player on the type slide with another restocker type
   const [debugType, setDebugType] = useState<{ key: number; type: RestockerType } | null>(null);
   const shown = debugType ? withType(data, debugType.type) : data;
+  const track = useMemo(() => reviewTracker(demo ? null : 'restock'), [demo]);
+  const loggedResult = useRef(false);
+
+  const handleSlideChange = (index: number) => {
+    if (index !== TYPE_INDEX || loggedResult.current) return;
+    loggedResult.current = true;
+    track('review-result', { type: shown.type });
+  };
 
   const jumpToType = (type: RestockerType) =>
     setDebugType((prev) => ({ key: (prev?.key ?? 0) + 1, type }));
@@ -79,25 +88,28 @@ export const ReviewStories = ({ data, onExit, demo = true }: ReviewStoriesProps)
   );
 
   return (
-    <StoriesPlayer
-      key={debugType?.key ?? 0}
-      initialIndex={debugType ? TYPE_INDEX : undefined}
-      brand={t('brand', { year: shown.year })}
-      handle={`@${shown.username}`}
-      notice={demo ? undefined : null}
-      onExit={onExit}
-      stories={RESTOCK_SLIDES.map(({ theme, Slide }) => ({
-        theme,
-        render: (colors) => <Slide data={shown} theme={colors} />,
-        // the last slide has its own story image
-        shareable: Slide !== ShareSlide,
-      }))}
-      share={{
-        fileName: `itemdb-restock-review-${shown.year}`,
-        title: t('seo-title', { year: shown.year }),
-        text: t('share-text', { year: shown.year }),
-      }}
-      toolbar={demo ? debugButtons : undefined}
-    />
+    <ReviewTrackContext value={track}>
+      <StoriesPlayer
+        key={debugType?.key ?? 0}
+        initialIndex={debugType ? TYPE_INDEX : undefined}
+        brand={t('brand', { year: shown.year })}
+        handle={`@${shown.username}`}
+        notice={demo ? undefined : null}
+        onExit={onExit}
+        stories={RESTOCK_SLIDES.map(({ theme, Slide }) => ({
+          theme,
+          render: (colors) => <Slide data={shown} theme={colors} />,
+          // the last slide has its own story image
+          shareable: Slide !== ShareSlide,
+        }))}
+        share={{
+          fileName: `itemdb-restock-review-${shown.year}`,
+          title: t('seo-title', { year: shown.year }),
+          text: t('share-text', { year: shown.year }),
+        }}
+        toolbar={demo ? debugButtons : undefined}
+        onSlideChange={handleSlideChange}
+      />
+    </ReviewTrackContext>
   );
 };

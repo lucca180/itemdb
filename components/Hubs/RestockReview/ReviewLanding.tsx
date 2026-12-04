@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { FaArrowRight, FaLock, FaPlay } from 'react-icons/fa';
 import { Link, useRouter } from '@i18n/navigation';
+import { NEOPIAN_TYPES } from '@components/Hubs/RestockReview/generalData';
 import { GeneralStories } from '@components/Hubs/RestockReview/GeneralSlides';
 import type { RestockReviewData } from '@components/Hubs/RestockReview/mockData';
 import { ReviewStories } from '@components/Hubs/RestockReview/ReviewStories';
@@ -50,6 +51,7 @@ const PreviewCard = ({
 }) => {
   const t = useTranslations('ReviewLanding');
   const tRestock = useTranslations('RestockReview');
+  const tGeneral = useTranslations('ReviewGeneral');
   const format = useFormatter();
 
   const isGeneral = mode === 'general';
@@ -126,7 +128,7 @@ const PreviewCard = ({
               fontSize="11px"
               color={isGeneral ? COLORS.ink : COLORS.lime}
             >
-              {isGeneral ? `NEOPIA ${year}` : `RESTOCK ${year}`}
+              {isGeneral ? t('card-general-brand', { year }) : t('card-restock-brand', { year })}
             </Text>
           </Flex>
           <Text fontSize="12px" fontWeight={700} opacity={0.78}>
@@ -170,7 +172,7 @@ const PreviewCard = ({
             </Grid>
 
             <Text fontSize="13px" fontWeight={700} opacity={0.84}>
-              {t('quiz-teaser-types')}
+              {NEOPIAN_TYPES.map((type) => tGeneral(`type-${type}`)).join(' · ')}
             </Text>
 
             <Box flex="1" />
@@ -495,7 +497,7 @@ export const ReviewLanding = ({
                   lineHeight="0.86"
                   letterSpacing="-0.045em"
                 >
-                  REVIEW
+                  {t('hero-title')}
                 </Text>
                 <Flex align="center" gap={{ base: '12px', lg: '18px' }} wrap="wrap">
                   <Box

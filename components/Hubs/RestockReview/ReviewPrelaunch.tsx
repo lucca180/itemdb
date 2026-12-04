@@ -4,6 +4,7 @@ import { Box, Flex, Grid, Image, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { FaCheck, FaChevronRight, FaLock } from 'react-icons/fa';
+import { useRouter } from '@i18n/navigation';
 import {
   COLORS,
   bodyFont,
@@ -26,6 +27,8 @@ import {
 
 const LOGO = '/logo_icon.svg';
 const POLL_STORAGE_KEY = 'itemdb-review-2026-auction-poll';
+/** Waits a bit past zero before reloading, in case the server clock is slightly behind. */
+const LAUNCH_REFRESH_DELAY_MS = 2000;
 
 const pad2 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
 
@@ -285,14 +288,24 @@ export const ReviewPrelaunch = ({
   launchAtMs = REVIEW_LAUNCH_AT_MS,
 }: ReviewPrelaunchProps) => {
   const t = useTranslations('ReviewLanding');
+  const router = useRouter();
   const [nowMs, setNowMs] = useState(initialNowMs);
 
   useEffect(() => {
+    // ticks on the server clock, since the server decides when the Review goes live
+    const offset = initialNowMs - Date.now();
     const timer = window.setInterval(() => {
-      setNowMs(Date.now());
+      const now = Date.now() + offset;
+      setNowMs(now);
+      // reloads the page once the countdown is over, so the server renders the live Review; not
+      // when it was rendered after the launch (admin preview), or it would reload forever
+      if (initialNowMs < launchAtMs && now >= launchAtMs + LAUNCH_REFRESH_DELAY_MS) {
+        window.clearInterval(timer);
+        router.refresh();
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [initialNowMs, launchAtMs, router]);
 
   const countdown = computeCountdown(launchAtMs, nowMs);
 
@@ -440,7 +453,7 @@ export const ReviewPrelaunch = ({
                   lineHeight="0.86"
                   letterSpacing="-0.045em"
                 >
-                  REVIEW
+                  {t('hero-title')}
                 </Text>
                 <Flex align="center" gap="14px" wrap="wrap">
                   <Box
@@ -609,11 +622,11 @@ export const ReviewPrelaunch = ({
                     <Flex align="center" gap="8px">
                       <Image src={LOGO} alt="" w="20px" h="20px" />
                       <Text className={pixelFont.className} fontSize="11px" color={COLORS.lime}>
-                        REVIEW {year}
+                        {t('card-locked-brand', { year })}
                       </Text>
                     </Flex>
                     <Text className={pixelFont.className} fontSize="10px" color={COLORS.muted}>
-                      LOCKED
+                      {t('card-locked')}
                     </Text>
                   </Flex>
 

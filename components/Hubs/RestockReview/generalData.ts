@@ -67,11 +67,12 @@ export type GeneralReviewData = {
     lists: number;
     newAccounts: number;
   };
-  mostViewed: RankedItem[];
+  /** Item pages with the most views since `viewsSince`, in order. The views stay private. */
+  mostViewed: ReviewItem[];
   openables: RankedItem[];
   ncTraded: RankedItem[];
-  /** Items in the most lists of different people (no imported items, no dynamic lists). */
-  mostWanted: RankedItem[];
+  /** New items of the year (item page "first seen" rule) with the most page views, in order. */
+  newPopular: ReviewItem[];
   /** Sold auctions: with a buyer, closed or under 30 minutes left. `value` is NP, `count` auctions. */
   auctions: {
     sold: number;
@@ -124,6 +125,9 @@ const ITEMS = {
   coolNegg: item('Cool Negg', 'food_coolnegg.gif'),
   drakarasWand: item('Drakaras Wand', '4fd30e1604fb56.gif'),
   corruptedStaff: item('Corrupted Staff of the Void', 'bd_staff_void_corrupt.gif'),
+  springGoodieBag: item('Spring Y28 Premium Goodie Bag', 'np_prem_goodiebag_springy27.gif'),
+  voidQuantumBlaster: item('Void Quantum Blaster', 'bd_vqb.gif'),
+  keepWarmQuesting: item('Keep Warm While Questing', 'g2cbhc464a.gif'),
   donationCapsule: item('Faerie Donation Capsule', 'np_mc_ffdonation.gif'),
   kougraGbmc: item('26th Anniversary Kougra Black Friday GBMC', '1ic83mm2ih.gif'),
   sleepoverCapsule: item('NC Mall 19th Sleepover Birthday Mystery Capsule', '21c2bc16c87cca.gif'),
@@ -133,9 +137,6 @@ const ITEMS = {
   prismaticBrush: item('Styling Studio Prismatic Brush', 'h2bb8ihj4c.gif'),
   hueBrew: item('Dyeworks Hue Brew Potion', 'mall_80x80_cleaning.gif'),
   deluxeSupplies: item('Deluxe Styling Studio Supplies', 'mall_ss_deluxesupplies.gif'),
-  coltzan: item('Coltzan Stamp', 'stamp_desert_coltzan.gif'),
-  midnightJelly: item('Midnight Jelly World Stamp', 'stamp_jelly_night.gif'),
-  fyora: item('Queen Fyora Stamp', 'sta_queen_fyora.gif'),
   garoo: item('Commander Garoo Stamp', 'stamp_space_garoo.gif'),
   muffinBook: item('Muffin Baking Book', 'boo_muffin_making.gif'),
   baconGuide: item('Bacon Guide to Bacon', 'boo_bacon_bacon_guide.gif'),
@@ -179,11 +180,11 @@ export const GENERAL_REVIEW: GeneralReviewData = {
     newAccounts: 2680,
   },
   mostViewed: [
-    { item: ITEMS.hungryFungus, value: 6865 },
-    { item: ITEMS.donna, value: 5748 },
-    { item: ITEMS.coolNegg, value: 5043 },
-    { item: ITEMS.drakarasWand, value: 4163 },
-    { item: ITEMS.corruptedStaff, value: 3548 },
+    ITEMS.hungryFungus,
+    ITEMS.donna,
+    ITEMS.coolNegg,
+    ITEMS.drakarasWand,
+    ITEMS.corruptedStaff,
   ],
   openables: [
     { item: ITEMS.donationCapsule, value: 10622 },
@@ -199,12 +200,13 @@ export const GENERAL_REVIEW: GeneralReviewData = {
     { item: ITEMS.hueBrew, value: 146 },
     { item: ITEMS.deluxeSupplies, value: 128 },
   ],
-  mostWanted: [
-    { item: ITEMS.donna, value: 59 },
-    { item: ITEMS.coltzan, value: 57 },
-    { item: ITEMS.midnightJelly, value: 57 },
-    { item: ITEMS.fyora, value: 57 },
-    { item: ITEMS.garoo, value: 56 },
+  // Umami page views from Mar 9 to Dec 2, 2026
+  newPopular: [
+    ITEMS.drakarasWand,
+    ITEMS.corruptedStaff,
+    ITEMS.springGoodieBag,
+    ITEMS.voidQuantumBlaster,
+    ITEMS.keepWarmQuesting,
   ],
   auctions: {
     sold: 291466,

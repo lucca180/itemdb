@@ -1,0 +1,792 @@
+/* eslint-disable no-console */
+/**
+ * Review 2026, chapter 1 ("Neopia in 2026"): recomputes every number of the general chapter from
+ * the database, read-only, and writes app/[locale]/review/general-2026.json, which the page reads.
+ *
+ *   yarn tsx scripts/review-2026-general/build.ts [--until=2026-12-06] [--umami=file.json] [--out=file.json]
+ *
+ * --until   last NST day of data (inclusive), the final cutoff by default
+ * --umami   page views and searches come from Umami, not from the database: the searches and the
+ *           top /item/ paths by views since VIEWS_SINCE (up to 500, the most the Umami API gives):
+ *           { "searches": 1339883, "itemViews": [{ "slug": "hungry-fungus", "views": 7107 }] }
+ *           the most viewed items and the most viewed new items come from `itemViews`; the views
+ *           are only printed, the JSON keeps the order. Without it, the JSON values are kept
+ * --out     writes somewhere else, e.g. to compare a test run with the current JSON
+ *
+ * The editorial picks (trivia options, examples, type symbols) are listed in EDITORIAL below: the
+ * script recomputes their numbers and prints the top candidates, so a person can check the picks
+ * still hold before the JSON is committed.
+ */
+import 'dotenv/config';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { TZDate } from '@date-fns/tz';
+import { PrismaClient } from '@prisma/generated/client';
+import { createPrismaAdapter } from '@utils/mariadbAdapter';
+import type {
+  GeneralReviewData,
+  InflationCategory,
+  RankedItem,
+  TriviaOption,
+} from '@components/Hubs/RestockReview/generalData';
+import type { ReviewItem } from '@components/Hubs/RestockReview/mockData';
+
+const YEAR = 2026;
+const NST_TZ = 'America/Los_Angeles';
+const FINAL_CUTOFF = '2026-12-06';
+const VIEWS_SINCE = '2026-03-09';
+const DAY_MS = 86_400_000;
+
+const getArg = (name: string) =>
+  process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+const UNTIL = getArg('until') ?? FINAL_CUTOFF;
+const DEFAULT_OUT = resolve(__dirname, '../../app/[locale]/review/general-2026.json');
+const OUT = resolve(getArg('out') ?? DEFAULT_OUT);
+const UMAMI = getArg('umami');
+
+const nstMs = (iso: string, addDays = 0) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new TZDate(y, m - 1, d + addDays, NST_TZ).getTime();
+};
+
+const START = new Date(nstMs(`${YEAR}-01-01`));
+/** Exclusive end: the day after the cutoff, 00:00 NST. */
+const END = new Date(nstMs(UNTIL, 1));
+/** Price window: from December of the year before (the "start of the year" prices) to the end. */
+const PRICES_FROM = new Date(nstMs(`${YEAR - 1}-12-01`));
+
+/** Official checklists of the inflation slide (NP items only). */
+const INFLATION_LISTS: Record<InflationCategory, { ids?: number[]; tag?: string }> = {
+  books: { ids: [664] },
+  booktastic: { ids: [663] },
+  gourmet: { ids: [72] },
+  stamps: { tag: 'Stamps' },
+  questlog: { tag: 'Quest Log' },
+};
+/** The book rush of Nov/2026 makes the Sep-Nov median meaningless: books use the cutoff price. */
+const CUTOFF_PRICE_CATEGORIES: InflationCategory[] = ['books', 'booktastic'];
+const STAMP_ALBUM_LIST = 9882;
+/** Neopets update that gave more prizes for reading. */
+const BOOK_RUSH_DATE = '2026-11-02';
+const BOOK_RUSH_MULTIPLIER = 5;
+/** "New" items follow the item page "first seen" rule. */
+const NEW_ITEM_MIN_ID = 85020;
+const RANKING_SIZE = 5;
+const AUCTION_CAP = 2_147_483_647;
+
+/** Items picked by hand; `image` (file name) only disambiguates items with the same name. */
+type ItemRef = { name: string; image?: string };
+
+const EDITORIAL = {
+  triviaRise: [
+    { name: 'Day and Night Collectable Scarab' },
+    { name: 'Bank Manager Stamp' },
+    { name: 'Wise Gnorbu Stamp' },
+    { name: 'Toothygrin' },
+  ],
+  triviaRiseOrder: [2, 0, 3, 1],
+  triviaDrop: [
+    { name: 'The Darkest Faerie Stamp' },
+    { name: 'Igneot Stamp' },
+    { name: 'Jorett Stamp' },
+    { name: 'Faerie Slingshot' },
+  ],
+  triviaDropOrder: [1, 3, 0, 2],
+  questLogExamples: [
+    { name: 'Zafara Double Agent' },
+    { name: 'Toothbrush Sword' },
+    { name: 'Small Fyora Spring Gift Boxes' },
+  ],
+  bookRushExamples: [
+    { name: 'Muffin Baking Book' },
+    { name: 'Bacon Guide to Bacon' },
+    { name: 'The Bruce and The Darblat' },
+  ],
+  speculator: { name: 'Love Bomb' },
+  collector: { name: 'Oscar Stamp' },
+  fashionista: { name: 'Styling Studio Supplies' },
+  oldschool: { name: 'Sunset Journal' },
+} satisfies Record<string, ItemRef | ItemRef[] | number[]>;
+
+// no query may run past 60s on the real database: it fails instead of loading the server
+const prisma = new PrismaClient({
+  adapter: createPrismaAdapter(process.env.DATABASE_URL || '', { statementTimeout: 60 }),
+});
+
+const log = (...args: unknown[]) =>
+  console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...args);
+
+const num = (value: unknown) => Number(value ?? 0);
+
+const query = async <T>(sql: string, ...params: unknown[]) => {
+  const rows = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(sql, ...params);
+  return rows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [
+        key,
+        typeof value === 'bigint' ? Number(value) : value,
+      ])
+    )
+  ) as T[];
+};
+
+const median = (values: number[]) => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+const pctChange = (start: number, end: number) => (end / start - 1) * 100;
+
+// ---------------------------------------------------------------------------------------------
+// items and prices
+
+type ItemRow = { internal_id: number; name: string; image: string | null; isNC: number };
+
+const itemCache = new Map<number, ItemRow>();
+
+const loadItems = async (ids: number[]) => {
+  const missing = [...new Set(ids)].filter((id) => !itemCache.has(id));
+  for (let i = 0; i < missing.length; i += 1000) {
+    const chunk = missing.slice(i, i + 1000);
+    const rows = await query<ItemRow>(
+      `SELECT internal_id, name, image, isNC FROM Items WHERE internal_id IN (${chunk.map(() => '?').join(',')})`,
+      ...chunk
+    );
+    rows.forEach((row) => itemCache.set(row.internal_id, row));
+  }
+};
+
+const toItem = (iid: number): ReviewItem => {
+  const row = itemCache.get(iid);
+  if (!row) throw new Error(`item ${iid} not loaded`);
+  return { name: row.name, image: row.image ?? '', price: 0 };
+};
+
+const resolveRef = async (ref: ItemRef) => {
+  const rows = await query<ItemRow>(
+    `SELECT internal_id, name, image, isNC FROM Items WHERE name = ? AND canonical_id IS NULL`,
+    ref.name
+  );
+  const matches = ref.image ? rows.filter((row) => row.image?.endsWith(ref.image!)) : rows;
+  if (matches.length !== 1)
+    throw new Error(`"${ref.name}": ${matches.length} items match, add the image file name`);
+  itemCache.set(matches[0].internal_id, matches[0]);
+  return matches[0].internal_id;
+};
+
+/** Confirmed prices from PRICES_FROM to END, oldest first, by item. */
+const prices = new Map<number, [number, number][]>();
+/** Last confirmed price before PRICES_FROM, for items that need it. */
+const pricesBefore = new Map<number, number>();
+
+const loadPrices = async () => {
+  const rows = await query<{ item_iid: number; price: unknown; addedAt: Date }>(
+    `SELECT item_iid, price, addedAt FROM ItemPrices
+     WHERE manual_check IS NULL AND addedAt >= ? AND addedAt < ? AND item_iid IS NOT NULL
+     ORDER BY item_iid, addedAt`,
+    PRICES_FROM,
+    END
+  );
+  for (const row of rows) {
+    const list = prices.get(row.item_iid) ?? [];
+    list.push([row.addedAt.getTime(), num(row.price)]);
+    prices.set(row.item_iid, list);
+  }
+  log(
+    `prices: ${rows.length} confirmed rows of ${prices.size} items since ${PRICES_FROM.toISOString()}`
+  );
+};
+
+const loadPricesBefore = async (ids: number[]) => {
+  const missing = [...new Set(ids)].filter((id) => !pricesBefore.has(id));
+  for (let i = 0; i < missing.length; i += 500) {
+    const chunk = missing.slice(i, i + 500);
+    const rows = await query<{ item_iid: number; price: unknown }>(
+      `SELECT p.item_iid, p.price FROM ItemPrices p
+       JOIN (SELECT item_iid, MAX(addedAt) a FROM ItemPrices
+             WHERE manual_check IS NULL AND addedAt < ? AND item_iid IN (${chunk.map(() => '?').join(',')})
+             GROUP BY item_iid) last
+         ON last.item_iid = p.item_iid AND last.a = p.addedAt
+       WHERE p.manual_check IS NULL`,
+      PRICES_FROM,
+      ...chunk
+    );
+    rows.forEach((row) => pricesBefore.set(row.item_iid, num(row.price)));
+  }
+};
+
+/** Last confirmed price at or before `ms` (needs loadPricesBefore for items older than the window). */
+const priceAt = (iid: number, ms: number) => {
+  const list = prices.get(iid) ?? [];
+  let found: number | null = null;
+  for (const [at, price] of list) {
+    if (at > ms) break;
+    found = price;
+  }
+  return found ?? pricesBefore.get(iid) ?? null;
+};
+
+const pricesBetween = (iid: number, from: number, to: number) =>
+  (prices.get(iid) ?? []).filter(([at]) => at >= from && at < to).map(([, price]) => price);
+
+const medianBetween = (iid: number, from: number, to: number) =>
+  median(pricesBetween(iid, from, to));
+
+// ---------------------------------------------------------------------------------------------
+// sections
+
+const getTotals = async () => {
+  const [priceUpdates] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM ItemPrices WHERE addedAt >= ? AND addedAt < ?`,
+    START,
+    END
+  );
+  const [auctionsSeen] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM RestockAuctionHistory WHERE type = 'auction' AND addedAt >= ? AND addedAt < ?`,
+    START,
+    END
+  );
+  const [trades] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM Trades WHERE addedAt >= ? AND addedAt < ?`,
+    START,
+    END
+  );
+  const [openings] = await query<{ n: number }>(
+    `SELECT COUNT(DISTINCT opening_id) n FROM OpenableItems WHERE addedAt >= ? AND addedAt < ?`,
+    START,
+    END
+  );
+  // lists made by people: no official lists
+  const [listItems] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM ListItems li JOIN UserList l ON l.internal_id = li.list_id
+     WHERE l.official = 0 AND li.addedAt >= ? AND li.addedAt < ?`,
+    START,
+    END
+  );
+  const [lists] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM UserList WHERE official = 0 AND createdAt >= ? AND createdAt < ?`,
+    START,
+    END
+  );
+  const [newAccounts] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM User WHERE createdAt >= ? AND createdAt < ?`,
+    START,
+    END
+  );
+
+  return {
+    priceUpdates: priceUpdates.n,
+    auctionsSeen: auctionsSeen.n,
+    trades: trades.n,
+    openings: openings.n,
+    listItems: listItems.n,
+    lists: lists.n,
+    newAccounts: newAccounts.n,
+  };
+};
+
+const ranked = async (rows: { iid: number; value: number; count?: number }[]) => {
+  await loadItems(rows.map((row) => row.iid));
+  return rows.map((row): RankedItem => ({
+    item: toItem(row.iid),
+    value: row.value,
+    ...(row.count != null ? { count: row.count } : {}),
+  }));
+};
+
+/** Most reported openables: distinct openings per parent item. */
+const getOpenables = async () =>
+  ranked(
+    await query<{ iid: number; value: number }>(
+      `SELECT parent_iid iid, COUNT(DISTINCT opening_id) value FROM OpenableItems
+       WHERE parent_iid IS NOT NULL AND addedAt >= ? AND addedAt < ?
+       GROUP BY parent_iid ORDER BY value DESC LIMIT 5`,
+      START,
+      END
+    )
+  );
+
+/** Most traded NC items: reported NC trades with the item on either side. */
+const getNcTraded = async () =>
+  ranked(
+    await query<{ iid: number; value: number }>(
+      `SELECT ti.item_iid iid, COUNT(DISTINCT t.trade_id) value
+       FROM NCTrade t JOIN NCTradeItems ti ON ti.trade_id = t.trade_id
+       WHERE ti.item_iid IS NOT NULL AND t.addedAt >= ? AND t.addedAt < ?
+       GROUP BY ti.item_iid ORDER BY value DESC LIMIT 5`,
+      START,
+      END
+    )
+  );
+
+/**
+ * Sold auctions: with a buyer (not "nobody") and closed or under 30 minutes left. The price is
+ * the last bid itemdb saw, a floor for the ones still running.
+ */
+const SOLD_AUCTION = `type = 'auction' AND addedAt >= ? AND addedAt < ?
+  AND otherInfo NOT LIKE '%nobody%' AND (otherInfo LIKE '%Closed%' OR otherInfo LIKE '%< 30 min%')`;
+
+const getAuctions = async () => {
+  const [totals] = await query<{ sold: number; np: number; items: number }>(
+    `SELECT COUNT(*) sold, SUM(price) np, COUNT(DISTINCT item_iid) items
+     FROM RestockAuctionHistory WHERE ${SOLD_AUCTION}`,
+    START,
+    END
+  );
+  const top = await query<{ iid: number; value: number; count: number }>(
+    `SELECT item_iid iid, SUM(price) value, COUNT(*) count
+     FROM RestockAuctionHistory WHERE ${SOLD_AUCTION}
+     GROUP BY item_iid ORDER BY value DESC LIMIT 3`,
+    START,
+    END
+  );
+  const capped = await query<{ iid: number; n: number }>(
+    `SELECT item_iid iid, COUNT(*) n FROM RestockAuctionHistory
+     WHERE ${SOLD_AUCTION} AND price >= ${AUCTION_CAP}
+     GROUP BY item_iid ORDER BY MIN(addedAt)`,
+    START,
+    END
+  );
+  await loadItems(capped.map((row) => row.iid));
+
+  return {
+    sold: totals.sold,
+    np: num(totals.np),
+    items: totals.items,
+    top: await ranked(top.map((row) => ({ ...row, value: num(row.value) }))),
+    cappedCount: capped.reduce((sum, row) => sum + row.n, 0),
+    capped: capped.map((row) => toItem(row.iid)),
+  };
+};
+
+const listItemIds = async ({ ids, tag }: { ids?: number[]; tag?: string }) => {
+  const rows = ids
+    ? await query<{ iid: number }>(
+        `SELECT DISTINCT li.item_iid iid FROM ListItems li JOIN Items i ON i.internal_id = li.item_iid
+         WHERE i.isNC = 0 AND li.list_id IN (${ids.map(() => '?').join(',')})`,
+        ...ids
+      )
+    : await query<{ iid: number }>(
+        `SELECT DISTINCT li.item_iid iid FROM ListItems li
+         JOIN UserList l ON l.internal_id = li.list_id JOIN Items i ON i.internal_id = li.item_iid
+         WHERE l.official = 1 AND l.official_tag = ? AND i.isNC = 0`,
+        tag
+      );
+  return rows.map((row) => row.iid);
+};
+
+/**
+ * Median price change of the checklist items worth at least 1,000 NP at the start (typical) and
+ * at least 1M NP (expensive). Start: median of Dec-Jan; end: median from September to the cutoff,
+ * or the price at the cutoff for books.
+ */
+const getInflation = async () => {
+  const janEnd = nstMs(`${YEAR}-02-01`);
+  const sepStart = nstMs(`${YEAR}-09-01`);
+  const result: GeneralReviewData['inflation'] = [];
+
+  for (const [category, source] of Object.entries(INFLATION_LISTS) as [
+    InflationCategory,
+    (typeof INFLATION_LISTS)[InflationCategory],
+  ][]) {
+    const ids = await listItemIds(source);
+    const atCutoff = CUTOFF_PRICE_CATEGORIES.includes(category);
+    const changes = ids
+      .map((iid) => {
+        const start = medianBetween(iid, PRICES_FROM.getTime(), janEnd);
+        const end = atCutoff
+          ? priceAt(iid, END.getTime() - 1)
+          : medianBetween(iid, sepStart, END.getTime());
+        return start && end ? { start, change: pctChange(start, end) } : null;
+      })
+      .filter((row) => row !== null);
+
+    const typical = median(changes.filter((row) => row.start >= 1000).map((row) => row.change));
+    const expensive = median(
+      changes.filter((row) => row.start >= 1_000_000).map((row) => row.change)
+    );
+    log(`inflation ${category}: ${ids.length} items, ${changes.length} priced`);
+    result.push({ category, typical: round1(typical ?? 0), expensive: round1(expensive ?? 0) });
+  }
+
+  return result;
+};
+
+/** "All Collectibles": the price on Jan 1 (last before the year) against the price at the cutoff. */
+const getStampAlbum = async () => {
+  const ids = (
+    await query<{ iid: number }>(
+      `SELECT item_iid iid FROM ListItems WHERE list_id = ?`,
+      STAMP_ALBUM_LIST
+    )
+  ).map((row) => row.iid);
+  await loadPricesBefore(ids);
+
+  let start = 0;
+  let end = 0;
+  let priced = 0;
+  const unpricedIds: number[] = [];
+  for (const iid of ids) {
+    const first = priceAt(iid, START.getTime() - 1);
+    const last = priceAt(iid, END.getTime() - 1);
+    if (first && last) {
+      priced++;
+      start += first;
+      end += last;
+    }
+    if (!last && !(prices.get(iid)?.length || pricesBefore.has(iid))) unpricedIds.push(iid);
+  }
+
+  // the unpriced item with the highest sold auction, to show that "no price" isn't "worthless"
+  const auctions = unpricedIds.length
+    ? await query<{ iid: number; price: number }>(
+        `SELECT item_iid iid, MAX(price) price FROM RestockAuctionHistory
+         WHERE type = 'auction' AND item_iid IN (${unpricedIds.map(() => '?').join(',')})
+         GROUP BY item_iid ORDER BY price DESC LIMIT 1`,
+        ...unpricedIds
+      )
+    : [];
+  if (!auctions.length) throw new Error('stamp album: no unpriced item with an auction');
+  await loadItems([auctions[0].iid]);
+
+  return {
+    items: ids.length,
+    priced,
+    unpriced: unpricedIds.length,
+    unpricedExample: toItem(auctions[0].iid),
+    unpricedExampleAuction: auctions[0].price,
+    start,
+    end,
+  };
+};
+
+/**
+ * Quest log pools of the year that ended by the cutoff: median price of the last 3 weeks of the
+ * pool against the month before it started.
+ */
+const getQuestLog = async () => {
+  const pools = await query<{ id: number; seriesStart: Date; seriesEnd: Date }>(
+    `SELECT internal_id id, seriesStart, seriesEnd FROM UserList
+     WHERE official = 1 AND official_tag = 'Quest Log' AND name LIKE '%Pool%'
+       AND seriesStart >= ? AND seriesEnd IS NOT NULL AND seriesEnd < ?`,
+    START,
+    END
+  );
+  const periods = new Set(pools.map((pool) => pool.seriesStart.getTime()));
+  const entries: { iid: number; start: number; end: number; change: number }[] = [];
+
+  for (const pool of pools) {
+    const items = await query<{ iid: number }>(
+      `SELECT item_iid iid FROM ListItems WHERE list_id = ?`,
+      pool.id
+    );
+    const from = pool.seriesStart.getTime();
+    const to = pool.seriesEnd.getTime();
+    for (const { iid } of items) {
+      const start = medianBetween(iid, from - 30 * DAY_MS, from);
+      const end = medianBetween(iid, to - 21 * DAY_MS, to);
+      if (start && end) entries.push({ iid, start, end, change: pctChange(start, end) });
+    }
+  }
+
+  const examples = await Promise.all(
+    EDITORIAL.questLogExamples.map(async (ref) => {
+      const iid = await resolveRef(ref);
+      const entry = entries.find((row) => row.iid === iid);
+      if (!entry) throw new Error(`quest log example "${ref.name}" isn't in a finished pool`);
+      return { item: toItem(iid), start: entry.start, end: entry.end };
+    })
+  );
+  const biggest = [...entries].sort((a, b) => b.start - a.start).slice(0, 5);
+  await loadItems(biggest.map((row) => row.iid));
+  log(
+    'quest log, most expensive entries:',
+    biggest.map((row) => `${toItem(row.iid).name} ${row.start} -> ${row.end}`).join(' | ')
+  );
+
+  return {
+    medianChange: round1(median(entries.map((row) => row.change)) ?? 0),
+    entries: entries.length,
+    pools: periods.size,
+    notDropped: entries.filter((row) => row.change >= 0).length,
+    examples,
+  };
+};
+
+/** Books worth more than 5x their October median at the cutoff. */
+const getBookRush = async () => {
+  const books = (
+    await query<{ iid: number }>(
+      `SELECT internal_id iid FROM Items WHERE canRead = 'true' AND isNC = 0`
+    )
+  ).map((row) => row.iid);
+  const octStart = nstMs(`${YEAR}-10-01`);
+  const octEnd = nstMs(`${YEAR}-11-01`);
+  const rushed = books.filter((iid) => {
+    const before = medianBetween(iid, octStart, octEnd);
+    const now = priceAt(iid, END.getTime() - 1);
+    return before && now && now > before * BOOK_RUSH_MULTIPLIER;
+  });
+
+  const examples = await Promise.all(
+    EDITORIAL.bookRushExamples.map(async (ref) => {
+      const iid = await resolveRef(ref);
+      return {
+        item: toItem(iid),
+        start: medianBetween(iid, octStart, octEnd) ?? 0,
+        end: priceAt(iid, END.getTime() - 1) ?? 0,
+      };
+    })
+  );
+
+  return { updateDate: BOOK_RUSH_DATE, books: rushed.length, examples };
+};
+
+/**
+ * Trivia: the highest of the first 3 prices of Dec-Jan against the lowest of the last 3 from
+ * September (the other way around for drops), with at least 5 price updates in the year.
+ */
+const MIN_TRIVIA_UPDATES = 5;
+
+const triviaValues = (iid: number, kind: 'rise' | 'drop') => {
+  const yearCount = pricesBetween(iid, START.getTime(), END.getTime()).length;
+  const first = pricesBetween(iid, PRICES_FROM.getTime(), nstMs(`${YEAR}-02-01`)).slice(0, 3);
+  const last = pricesBetween(iid, nstMs(`${YEAR}-09-01`), END.getTime()).slice(-3);
+  if (yearCount < MIN_TRIVIA_UPDATES || !first.length || !last.length) return null;
+  return kind === 'rise'
+    ? { start: Math.max(...first), end: Math.min(...last), updates: yearCount }
+    : { start: Math.min(...first), end: Math.max(...last), updates: yearCount };
+};
+
+const getTrivia = async (): Promise<GeneralReviewData['trivia']> => {
+  const build = async (kind: 'rise' | 'drop', refs: ItemRef[], order: number[]) => {
+    const options: TriviaOption[] = [];
+    for (const ref of refs) {
+      const iid = await resolveRef(ref);
+      const values = triviaValues(iid, kind);
+      if (!values) throw new Error(`trivia "${ref.name}": not enough prices`);
+      options.push({ item: toItem(iid), start: values.start, end: values.end });
+    }
+
+    // top candidates by NP gained or lost, to check the answer still holds
+    const candidates = [...prices.keys()]
+      .map((iid) => ({ iid, values: triviaValues(iid, kind) }))
+      .filter((row) => row.values !== null)
+      .map((row) => ({ ...row, delta: row.values!.end - row.values!.start }))
+      .sort((a, b) => (kind === 'rise' ? b.delta - a.delta : a.delta - b.delta))
+      .slice(0, 5);
+    await loadItems(candidates.map((row) => row.iid));
+    log(
+      `trivia ${kind}, top candidates:`,
+      candidates
+        .map(
+          (row) =>
+            `${toItem(row.iid).name} ${row.values!.start} -> ${row.values!.end} (${row.values!.updates} updates)`
+        )
+        .join(' | ')
+    );
+
+    return { id: kind, options, order };
+  };
+
+  return {
+    rise: await build('rise', EDITORIAL.triviaRise, EDITORIAL.triviaRiseOrder),
+    drop: await build('drop', EDITORIAL.triviaDrop, EDITORIAL.triviaDropOrder),
+  };
+};
+
+/**
+ * New items of the year (item page "first seen" rule) and the facts on each type's result. NC
+ * wearables leave the Pet Styles out (they are counted apart); "no trade" is the item status.
+ */
+const NEW = `i.item_id >= ${NEW_ITEM_MIN_ID} AND i.type <> 'pb' AND i.addedAt >= ? AND i.addedAt < ?`;
+
+const getNeopianTypes = async (): Promise<GeneralReviewData['neopianTypes']> => {
+  const [counts] = await query<{
+    nc: number;
+    wearables: number;
+    petStyles: number;
+    np: number;
+    r101: number;
+    noTrade: number;
+  }>(
+    `SELECT SUM(i.type = 'nc') nc,
+       SUM(i.type = 'nc' AND i.isWearable = 1 AND s.internal_id IS NULL) wearables,
+       SUM(i.type = 'nc' AND s.internal_id IS NOT NULL) petStyles,
+       SUM(i.type = 'np') np,
+       SUM(i.type = 'np' AND i.rarity = 101) r101,
+       SUM(i.type = 'np' AND i.status = 'no trade') noTrade
+     FROM Items i LEFT JOIN PetStyle s ON s.item_iid = i.internal_id
+     WHERE ${NEW}`,
+    START,
+    END
+  );
+  const [albumItems] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM ListItems li JOIN Items i ON i.internal_id = li.item_iid
+     WHERE li.list_id = ? AND ${NEW}`,
+    STAMP_ALBUM_LIST,
+    START,
+    END
+  );
+
+  const speculator = await resolveRef(EDITORIAL.speculator);
+  const [seen] = await query<{ n: number }>(
+    `SELECT COUNT(*) n FROM RestockAuctionHistory
+     WHERE item_iid = ? AND type = 'restock' AND addedAt >= ? AND addedAt < ?`,
+    speculator,
+    START,
+    END
+  );
+  await loadPricesBefore([speculator]);
+
+  return {
+    speculator: {
+      item: toItem(speculator),
+      price: priceAt(speculator, END.getTime() - 1) ?? 0,
+      seen: seen.n,
+    },
+    collector: { item: toItem(await resolveRef(EDITORIAL.collector)), albumItems: albumItems.n },
+    fashionista: {
+      item: toItem(await resolveRef(EDITORIAL.fashionista)),
+      nc: num(counts.nc),
+      wearables: num(counts.wearables),
+      petStyles: num(counts.petStyles),
+    },
+    oldschool: {
+      item: toItem(await resolveRef(EDITORIAL.oldschool)),
+      np: num(counts.np),
+      r101: num(counts.r101),
+      noTrade: num(counts.noTrade),
+    },
+  };
+};
+
+/** Umami numbers: from --umami, or the ones already in the JSON. */
+const getUmami = async (previous: GeneralReviewData | null) => {
+  if (!UMAMI) {
+    if (!previous) throw new Error('no --umami file and no previous JSON to keep the views from');
+    log('umami: no --umami file, keeping the searches and the view rankings of the JSON');
+    return {
+      searches: previous.totals.searches,
+      mostViewed: previous.mostViewed,
+      newPopular: previous.newPopular,
+    };
+  }
+
+  const data = JSON.parse(readFileSync(UMAMI, 'utf8')) as {
+    searches: number;
+    itemViews: { slug: string; views: number }[];
+  };
+  const slugs = data.itemViews.map((row) => row.slug);
+  const rows = await query<ItemRow & { slug: string; isNew: number }>(
+    `SELECT i.internal_id, i.name, i.image, i.isNC, i.slug, (${NEW}) isNew
+     FROM Items i WHERE i.slug IN (${slugs.map(() => '?').join(',')})`,
+    START,
+    END,
+    ...slugs
+  );
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  // paths of renamed items or of item ids don't match a slug: listed so a person can check them
+  const unknown = slugs.filter((slug) => !bySlug.has(slug));
+  if (unknown.length) log(`umami: ${unknown.length} paths without an item:`, unknown.join(', '));
+  const viewed = data.itemViews.flatMap(({ slug, views }) => {
+    const row = bySlug.get(slug);
+    return row ? [{ row, views }] : [];
+  });
+
+  const pick = (list: typeof viewed, label: string) => {
+    const top = list.slice(0, RANKING_SIZE);
+    if (top.length < RANKING_SIZE)
+      throw new Error(`umami: only ${top.length} ${label}, add more paths`);
+    log(`umami ${label}:`, top.map(({ row, views }) => `${row.name} (${views})`).join(' | '));
+    return top.map(({ row }) => ({ name: row.name, image: row.image ?? '', price: 0 }));
+  };
+
+  return {
+    searches: data.searches,
+    mostViewed: pick(viewed, 'most viewed'),
+    newPopular: pick(
+      viewed.filter(({ row }) => num(row.isNew) === 1),
+      'most viewed new items'
+    ),
+  };
+};
+
+// ---------------------------------------------------------------------------------------------
+
+const main = async () => {
+  log(
+    `general review ${YEAR}: ${START.toISOString()} to ${END.toISOString()} (until ${UNTIL} NST)`
+  );
+  const previous = existsSync(DEFAULT_OUT)
+    ? (JSON.parse(readFileSync(DEFAULT_OUT, 'utf8')) as GeneralReviewData)
+    : null;
+
+  await loadPrices();
+  const totals = await getTotals();
+  log('totals', totals);
+  const umami = await getUmami(previous);
+
+  const data: GeneralReviewData = {
+    year: YEAR,
+    dataUntil: UNTIL,
+    finalCutoff: FINAL_CUTOFF,
+    viewsSince: VIEWS_SINCE,
+    totals: { ...totals, searches: umami.searches },
+    mostViewed: umami.mostViewed,
+    openables: await getOpenables(),
+    ncTraded: await getNcTraded(),
+    newPopular: umami.newPopular,
+    auctions: await getAuctions(),
+    inflation: await getInflation(),
+    stampAlbum: await getStampAlbum(),
+    questLog: await getQuestLog(),
+    bookRush: await getBookRush(),
+    trivia: await getTrivia(),
+    neopianTypes: await getNeopianTypes(),
+  };
+
+  // same key order as the type, so diffs between runs stay readable
+  const ordered: GeneralReviewData = {
+    year: data.year,
+    dataUntil: data.dataUntil,
+    finalCutoff: data.finalCutoff,
+    viewsSince: data.viewsSince,
+    totals: {
+      priceUpdates: data.totals.priceUpdates,
+      auctionsSeen: data.totals.auctionsSeen,
+      trades: data.totals.trades,
+      searches: data.totals.searches,
+      openings: data.totals.openings,
+      listItems: data.totals.listItems,
+      lists: data.totals.lists,
+      newAccounts: data.totals.newAccounts,
+    },
+    mostViewed: data.mostViewed,
+    openables: data.openables,
+    ncTraded: data.ncTraded,
+    newPopular: data.newPopular,
+    auctions: data.auctions,
+    inflation: data.inflation,
+    stampAlbum: data.stampAlbum,
+    questLog: data.questLog,
+    bookRush: data.bookRush,
+    trivia: data.trivia,
+    neopianTypes: data.neopianTypes,
+  };
+
+  writeFileSync(OUT, JSON.stringify(ordered, null, 2) + '\n');
+  log(`written to ${OUT}`);
+};
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

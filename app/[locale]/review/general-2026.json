@@ -1,0 +1,459 @@
+{
+  "year": 2026,
+  "dataUntil": "2026-11-13",
+  "finalCutoff": "2026-12-06",
+  "viewsSince": "2026-03-09",
+  "totals": {
+    "priceUpdates": 1097824,
+    "auctionsSeen": 984168,
+    "trades": 1693282,
+    "searches": 1339883,
+    "openings": 205011,
+    "listItems": 4907089,
+    "lists": 10436,
+    "newAccounts": 2680
+  },
+  "mostViewed": [
+    {
+      "name": "Hungry Fungus",
+      "image": "https://images.neopets.com/items/spookyfoo_hungryfungus.gif",
+      "price": 0
+    },
+    {
+      "name": "ARGH!!!! DONNA STAMP",
+      "image": "https://images.neopets.com/items/stamp_hal_scary.gif",
+      "price": 0
+    },
+    {
+      "name": "Cool Negg",
+      "image": "https://images.neopets.com/items/food_coolnegg.gif",
+      "price": 0
+    },
+    {
+      "name": "Drakaras Wand",
+      "image": "https://images.neopets.com/items/4fd30e1604fb56.gif",
+      "price": 0
+    },
+    {
+      "name": "Corrupted Staff of the Void",
+      "image": "https://images.neopets.com/items/bd_staff_void_corrupt.gif",
+      "price": 0
+    }
+  ],
+  "openables": [
+    {
+      "item": {
+        "name": "Faerie Donation Capsule",
+        "image": "https://images.neopets.com/items/np_mc_ffdonation.gif",
+        "price": 0
+      },
+      "value": 10622
+    },
+    {
+      "item": {
+        "name": "26th Anniversary Kougra Black Friday GBMC",
+        "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
+        "price": 0
+      },
+      "value": 5420
+    },
+    {
+      "item": {
+        "name": "NC Mall 19th Sleepover Birthday Mystery Capsule",
+        "image": "https://images.neopets.com/items/21c2bc16c87cca.gif",
+        "price": 0
+      },
+      "value": 4192
+    },
+    {
+      "item": {
+        "name": "Doctors Bag",
+        "image": "https://images.neopets.com/items/med_doctorsbag.gif",
+        "price": 0
+      },
+      "value": 3850
+    },
+    {
+      "item": {
+        "name": "Retired GBMC 2026 Mystery Capsule",
+        "image": "https://images.neopets.com/items/ac682ef617c39b.gif",
+        "price": 0
+      },
+      "value": 3826
+    }
+  ],
+  "ncTraded": [
+    {
+      "item": {
+        "name": "26th Anniversary Kougra Black Friday GBMC",
+        "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
+        "price": 0
+      },
+      "value": 382
+    },
+    {
+      "item": {
+        "name": "Styling Studio Supplies",
+        "image": "https://images.neopets.com/items/mall_ss_supplies.gif",
+        "price": 0
+      },
+      "value": 297
+    },
+    {
+      "item": {
+        "name": "Styling Studio Prismatic Brush",
+        "image": "https://images.neopets.com/items/h2bb8ihj4c.gif",
+        "price": 0
+      },
+      "value": 204
+    },
+    {
+      "item": {
+        "name": "Dyeworks Hue Brew Potion",
+        "image": "https://images.neopets.com/items/mall_80x80_cleaning.gif",
+        "price": 0
+      },
+      "value": 146
+    },
+    {
+      "item": {
+        "name": "Deluxe Styling Studio Supplies",
+        "image": "https://images.neopets.com/items/mall_ss_deluxesupplies.gif",
+        "price": 0
+      },
+      "value": 128
+    }
+  ],
+  "newPopular": [
+    {
+      "name": "Drakaras Wand",
+      "image": "https://images.neopets.com/items/4fd30e1604fb56.gif",
+      "price": 0
+    },
+    {
+      "name": "Corrupted Staff of the Void",
+      "image": "https://images.neopets.com/items/bd_staff_void_corrupt.gif",
+      "price": 0
+    },
+    {
+      "name": "Spring Y28 Premium Goodie Bag",
+      "image": "https://images.neopets.com/items/np_prem_goodiebag_springy27.gif",
+      "price": 0
+    },
+    {
+      "name": "Void Quantum Blaster",
+      "image": "https://images.neopets.com/items/bd_vqb.gif",
+      "price": 0
+    },
+    {
+      "name": "Keep Warm While Questing",
+      "image": "https://images.neopets.com/items/g2cbhc464a.gif",
+      "price": 0
+    }
+  ],
+  "auctions": {
+    "sold": 291466,
+    "np": 9122960967490,
+    "items": 19967,
+    "top": [
+      {
+        "item": {
+          "name": "Seasonal Attack Pea",
+          "image": "https://images.neopets.com/items/seasonal_pea.gif",
+          "price": 0
+        },
+        "value": 218606050814,
+        "count": 3580
+      },
+      {
+        "item": {
+          "name": "Coffee and Marshmallows",
+          "image": "https://images.neopets.com/items/coffeandmarsh.gif",
+          "price": 0
+        },
+        "value": 188343370895,
+        "count": 1646
+      },
+      {
+        "item": {
+          "name": "Cool Negg",
+          "image": "https://images.neopets.com/items/food_coolnegg.gif",
+          "price": 0
+        },
+        "value": 173807964942,
+        "count": 29903
+      }
+    ],
+    "cappedCount": 6,
+    "capped": [
+      {
+        "name": "Mystery Island Kiko Stamp",
+        "image": "https://images.neopets.com/items/stamp_island_kiko.gif",
+        "price": 0
+      },
+      {
+        "name": "Eraser of the Dark Faerie",
+        "image": "https://images.neopets.com/items/artifact_darkfaerie_eraser.gif",
+        "price": 0
+      },
+      {
+        "name": "Super Attack Pea",
+        "image": "https://images.neopets.com/items/bd_superpea.gif",
+        "price": 0
+      },
+      {
+        "name": "Fashionista Stamp",
+        "image": "https://images.neopets.com/items/stamp_neo_shoes.gif",
+        "price": 0
+      },
+      {
+        "name": "Commander Garoo Stamp",
+        "image": "https://images.neopets.com/items/stamp_space_garoo.gif",
+        "price": 0
+      }
+    ]
+  },
+  "inflation": [
+    {
+      "category": "books",
+      "typical": 3.8,
+      "expensive": -2.5
+    },
+    {
+      "category": "booktastic",
+      "typical": -15.6,
+      "expensive": -30.6
+    },
+    {
+      "category": "gourmet",
+      "typical": -13.1,
+      "expensive": -38
+    },
+    {
+      "category": "stamps",
+      "typical": -17.4,
+      "expensive": -34
+    },
+    {
+      "category": "questlog",
+      "typical": -33.8,
+      "expensive": -71.7
+    }
+  ],
+  "stampAlbum": {
+    "items": 984,
+    "priced": 903,
+    "unpriced": 7,
+    "unpricedExample": {
+      "name": "Fashionista Stamp",
+      "image": "https://images.neopets.com/items/stamp_neo_shoes.gif",
+      "price": 0
+    },
+    "unpricedExampleAuction": 2147483647,
+    "start": 51378091888,
+    "end": 28030842677
+  },
+  "questLog": {
+    "medianChange": -98.6,
+    "entries": 687,
+    "pools": 5,
+    "notDropped": 4,
+    "examples": [
+      {
+        "item": {
+          "name": "Zafara Double Agent",
+          "image": "https://images.neopets.com/items/goldtradingcardback.gif",
+          "price": 0
+        },
+        "start": 62600000,
+        "end": 410000
+      },
+      {
+        "item": {
+          "name": "Toothbrush Sword",
+          "image": "https://images.neopets.com/items/bd_toothbrush_sword.gif",
+          "price": 0
+        },
+        "start": 14000000,
+        "end": 120000
+      },
+      {
+        "item": {
+          "name": "Small Fyora Spring Gift Boxes",
+          "image": "https://images.neopets.com/items/gif_fyora_smallboxes.gif",
+          "price": 0
+        },
+        "start": 12000000,
+        "end": 60250
+      }
+    ]
+  },
+  "bookRush": {
+    "updateDate": "2026-11-02",
+    "books": 900,
+    "examples": [
+      {
+        "item": {
+          "name": "Muffin Baking Book",
+          "image": "https://images.neopets.com/items/boo_muffin_making.gif",
+          "price": 0
+        },
+        "start": 3700,
+        "end": 650000
+      },
+      {
+        "item": {
+          "name": "Bacon Guide to Bacon",
+          "image": "https://images.neopets.com/items/boo_bacon_bacon_guide.gif",
+          "price": 0
+        },
+        "start": 15100,
+        "end": 790000
+      },
+      {
+        "item": {
+          "name": "The Bruce and The Darblat",
+          "image": "https://images.neopets.com/items/boo_bruce_darblat.gif",
+          "price": 0
+        },
+        "start": 12000,
+        "end": 520000
+      }
+    ]
+  },
+  "trivia": {
+    "rise": {
+      "id": "rise",
+      "options": [
+        {
+          "item": {
+            "name": "Day and Night Collectable Scarab",
+            "image": "https://images.neopets.com/items/coi_gmc2013_daynightscar.gif",
+            "price": 0
+          },
+          "start": 20600000,
+          "end": 135000000
+        },
+        {
+          "item": {
+            "name": "Bank Manager Stamp",
+            "image": "https://images.neopets.com/items/stamp_mono.gif",
+            "price": 0
+          },
+          "start": 294000000,
+          "end": 335000000
+        },
+        {
+          "item": {
+            "name": "Wise Gnorbu Stamp",
+            "image": "https://images.neopets.com/items/sta_shen_wisegnorbu.gif",
+            "price": 0
+          },
+          "start": 41800000,
+          "end": 81000000
+        },
+        {
+          "item": {
+            "name": "Toothygrin",
+            "image": "https://images.neopets.com/items/d814ck47e8.gif",
+            "price": 0
+          },
+          "start": 48400000,
+          "end": 84000000
+        }
+      ],
+      "order": [
+        2,
+        0,
+        3,
+        1
+      ]
+    },
+    "drop": {
+      "id": "drop",
+      "options": [
+        {
+          "item": {
+            "name": "The Darkest Faerie Stamp",
+            "image": "https://images.neopets.com/items/stamp_386.gif",
+            "price": 0
+          },
+          "start": 600000000,
+          "end": 3350000
+        },
+        {
+          "item": {
+            "name": "Igneot Stamp",
+            "image": "https://images.neopets.com/items/sta_igneot.gif",
+            "price": 0
+          },
+          "start": 140000000,
+          "end": 26000000
+        },
+        {
+          "item": {
+            "name": "Jorett Stamp",
+            "image": "https://images.neopets.com/items/5k309e7a39.gif",
+            "price": 0
+          },
+          "start": 133000000,
+          "end": 22000000
+        },
+        {
+          "item": {
+            "name": "Faerie Slingshot",
+            "image": "https://images.neopets.com/items/bd_faerieacornslingshot.gif",
+            "price": 0
+          },
+          "start": 373000000,
+          "end": 285000000
+        }
+      ],
+      "order": [
+        1,
+        3,
+        0,
+        2
+      ]
+    }
+  },
+  "neopianTypes": {
+    "speculator": {
+      "item": {
+        "name": "Love Bomb",
+        "image": "https://images.neopets.com/items/bd_lovebomb.gif",
+        "price": 0
+      },
+      "price": 290000000,
+      "seen": 13
+    },
+    "collector": {
+      "item": {
+        "name": "Oscar Stamp",
+        "image": "https://images.neopets.com/items/st_oscar.gif",
+        "price": 0
+      },
+      "albumItems": 73
+    },
+    "fashionista": {
+      "item": {
+        "name": "Styling Studio Supplies",
+        "image": "https://images.neopets.com/items/mall_ss_supplies.gif",
+        "price": 0
+      },
+      "nc": 4365,
+      "wearables": 1713,
+      "petStyles": 2048
+    },
+    "oldschool": {
+      "item": {
+        "name": "Sunset Journal",
+        "image": "https://images.neopets.com/items/boo_sunset_journal.gif",
+        "price": 0
+      },
+      "np": 1268,
+      "r101": 828,
+      "noTrade": 10
+    }
+  }
+}

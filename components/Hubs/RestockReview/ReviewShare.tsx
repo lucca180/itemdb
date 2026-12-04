@@ -6,6 +6,7 @@ import type { Options as ImageOptions } from 'html-to-image/lib/types';
 import { useTranslations } from 'next-intl';
 import { ReactNode, Ref, useRef, useState } from 'react';
 import { FaCopy, FaDownload, FaShareAlt } from 'react-icons/fa';
+import { useReviewTrack } from '@components/Hubs/RestockReview/reviewAnalytics';
 import { useToast } from '@utils/theme/toast';
 import { RestockReviewData } from './mockData';
 import {
@@ -245,11 +246,20 @@ type ShareImageOptions = {
   text: string;
   /** Extra html-to-image options, e.g. to leave buttons out of the image. */
   imageOptions?: ImageOptions;
+  /** Sent with the `review-share` event: which image (slide or story card) and slide number. */
+  trackData: { image: 'slide' | 'card'; slide?: number };
 };
 
 /** Renders the element behind `cardRef` to a 1080px wide PNG and downloads, copies or shares it. */
-export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImageOptions) => {
+export const useShareImage = ({
+  fileName,
+  title,
+  text,
+  imageOptions,
+  trackData,
+}: ShareImageOptions) => {
   const t = useTranslations();
+  const track = useReviewTrack();
   const toast = useToast();
   const action = useRef<ShareAction>('download');
   const [pending, setPending] = useState<ShareAction | null>(null);
@@ -273,6 +283,9 @@ export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImag
       duration: 5000,
     });
 
+  // only once the image really left: a cancelled share sheet doesn't count
+  const trackShared = () => track('review-share', { action: action.current, ...trackData });
+
   const handleImage = async (dataUrl: string) => {
     try {
       if (action.current === 'download') {
@@ -280,6 +293,7 @@ export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImag
         link.download = fileName;
         link.href = dataUrl;
         link.click();
+        trackShared();
         return;
       }
 
@@ -287,6 +301,7 @@ export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImag
 
       if (action.current === 'copy') {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        trackShared();
         toast({
           id: 'restock-review-copied',
           title: t('General.success'),
@@ -304,6 +319,7 @@ export const useShareImage = ({ fileName, title, text, imageOptions }: ShareImag
       };
       if (!navigator.canShare?.(shareData)) throw new Error('Web Share API not supported');
       await navigator.share(shareData);
+      trackShared();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       console.error(err);
@@ -398,6 +414,7 @@ export const ShareSlide = ({ data }: SlideProps) => {
     fileName: `itemdb-restock-review-${data.year}.png`,
     title: t('RestockReview.seo-title', { year: data.year }),
     text: t('RestockReview.share-text', { year: data.year }),
+    trackData: { image: 'card' },
   });
 
   return (
