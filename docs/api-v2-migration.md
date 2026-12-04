@@ -307,7 +307,7 @@ Takeaway: `minimal` is clearly cheaper; `card` payload is ~3× smaller than v1 e
 
 **Out of scope (stay on v1):** facets/stats (`onlyStats`, `search/stats`) and `search/omni`; no search cache this phase.
 
-**Done when:** ~~parity on critical filters; smaller payload in the simple case~~ — `test/search-v2.test.ts` asserts v1↔v2 item/order parity + ItemV2 card shape across the critical filter cases.
+**Done when:** ~~parity on critical filters; smaller payload in the simple case~~ — `tests/search/search-v2.test.ts` asserts v1↔v2 item/order parity + ItemV2 card shape across the critical filter cases.
 
 ---
 

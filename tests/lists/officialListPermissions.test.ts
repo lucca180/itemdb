@@ -30,9 +30,9 @@ vi.mock('@services/OfficialListLogService', () => ({
 
 import { canDeleteList, canEditListInfo } from '@utils/list/listPermissions';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
-import listHandle from '../pages/api/v1/lists/[username]/[list_id]/index';
-import listsHandle from '../pages/api/v1/lists/[username]/index';
-import dynamicHandle from '../pages/api/v1/lists/[username]/[list_id]/dynamic';
+import listHandle from '@pages/api/v1/lists/[username]/[list_id]/index';
+import listsHandle from '@pages/api/v1/lists/[username]/index';
+import dynamicHandle from '@pages/api/v1/lists/[username]/[list_id]/dynamic';
 
 const CURATOR = { id: 'curator-id', username: 'curator', isAdmin: false, banned: false };
 const ADMIN = { id: 'admin-id', username: 'admin', isAdmin: true, banned: false };

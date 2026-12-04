@@ -129,7 +129,7 @@ export const getBanTTL = async (ip: string) => {
  * Increments the per-IP item quota (may ban the IP).
  * Routes that call this MUST match ITEM_QUOTA_ROUTES in
  * `@utils/api/itemQuotaRoutes` so proxy.ts can early-reject banned IPs.
- * Coverage is enforced by test/item-quota-routes.guard.test.ts.
+ * Coverage is enforced by tests/api/item-quota-routes.guard.test.ts.
  */
 export const redis_setDataCount = async (count: number, req: NextApiRequest) => {
   return redis_setItemCount(getClientIp(req), count, req);
@@ -140,7 +140,7 @@ export const redis_setDataCount = async (count: number, req: NextApiRequest) => 
  * Call only for Prisma-backed items — cache hits should pass count=0 / skip.
  * Routes that call this MUST match ITEM_QUOTA_ROUTES in
  * `@utils/api/itemQuotaRoutes` so proxy.ts can early-reject banned IPs.
- * Coverage is enforced by test/item-quota-routes.guard.test.ts.
+ * Coverage is enforced by tests/api/item-quota-routes.guard.test.ts.
  */
 export async function trackItemQuota(count: number, request: NextRequest): Promise<void> {
   return redis_setItemCount(getClientIp(request), count, request);

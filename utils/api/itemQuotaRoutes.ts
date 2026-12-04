@@ -2,7 +2,7 @@
  * Blocklist of API routes that feed the per-IP item quota.
  * Only these routes run Redis.checkBan in proxy.ts early-reject.
  * Routes that call redis_setDataCount / trackItemQuota MUST match here
- * (enforced by test/item-quota-routes.guard.test.ts).
+ * (enforced by tests/api/item-quota-routes.guard.test.ts).
  */
 export const ITEM_QUOTA_ROUTES = {
   GET: [

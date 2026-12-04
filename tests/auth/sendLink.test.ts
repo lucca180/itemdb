@@ -20,7 +20,7 @@ vi.mock('resend', () => ({
 }));
 vi.mock('@utils/api/clientIp', () => ({ getClientIp: () => '1.2.3.4' }));
 
-import handle from '../pages/api/auth/sendLink';
+import handle from '@pages/api/auth/sendLink';
 
 function mockRes() {
   const res = {

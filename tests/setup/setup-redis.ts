@@ -1,5 +1,5 @@
 import { beforeAll, vi } from 'vitest';
-import { TEST_REDIS, flushRedisMock } from './mocks/redis';
+import { TEST_REDIS, flushRedisMock } from '../mocks/redis';
 
 // Point the app at a local dummy host so a missing mock fails fast instead of reaching a real server
 process.env.REDIS_HOST = TEST_REDIS.host;

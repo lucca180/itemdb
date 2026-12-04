@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import readyHandler from '@pages/api/health/ready';
 
 const require = createRequire(import.meta.url);
-const warmup = require('../scripts/warmup-deploy.cjs') as {
+const warmup = require('../../scripts/warmup-deploy.cjs') as {
   DEFAULT_ROUTES: Array<{ path: string; acceptLanguage: string }>;
   httpGetOnce: (opts: {
     port: number;

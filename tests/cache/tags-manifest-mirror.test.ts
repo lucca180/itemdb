@@ -22,7 +22,7 @@ type Mirror = {
 };
 
 const next = require(TAGS_MANIFEST_MODULE) as NextTagsManifest;
-const mirror = require('../cache/tags-manifest-mirror.cjs') as Mirror;
+const mirror = require('../../cache/tags-manifest-mirror.cjs') as Mirror;
 
 const YEAR_MS = 60 * 60 * 24 * 365 * 1000;
 /** Next's clock: what pages are stamped with and what `areTagsExpired` compares against. */
@@ -224,7 +224,7 @@ describe('with the real Redis handler', () => {
     handler.revalidatedTagsMap.map.set(shared('preloaded'), before);
     expect(handler.revalidatedTagsMap.map[MIRRORED]).toBeUndefined();
 
-    const wrapper = require('../cache/components-handler.cjs');
+    const wrapper = require('../../cache/components-handler.cjs');
     expect(typeof wrapper.getExpiration).toBe('function');
 
     expect(handler.revalidatedTagsMap.map[MIRRORED]?.has(next.tagsManifest)).toBe(true);

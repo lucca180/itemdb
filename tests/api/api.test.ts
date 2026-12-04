@@ -1,9 +1,9 @@
 import { decodeSiteToken, verifySessionToken } from '@utils/api/api-utils';
 import { expect, test, describe, vi, afterEach, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { apiMiddleware } from '../proxy';
+import { apiMiddleware } from '../../proxy';
 import { createSession, redis, redis_setItemCount } from '@utils/api/redis';
-import { generateAPIToken } from '../pages/api/auth/token';
+import { generateAPIToken } from '@pages/api/auth/token';
 import { verifyTurnstileToken } from '@utils/api/turnstile';
 import * as Sentry from '@sentry/nextjs';
 

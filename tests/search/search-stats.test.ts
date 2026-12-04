@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { getSearchStats } from '../pages/api/v1/search/stats';
-import { doSearch } from '../pages/api/v1/search';
+import { getSearchStats } from '@pages/api/v1/search/stats';
+import { doSearch } from '@pages/api/v1/search';
 import { SearchStats } from '@types';
 import { asSearchFilters, searchStatsCases, sumStats } from './search-test-utils';
 

@@ -17,7 +17,7 @@ import { defaultFilters } from '@utils/parseFilters';
  * is the same function `app/server/items/v2.ts` uses to build the SQL query,
  * so it's the real contract, not a second hand-maintained list.
  */
-const openapi = JSON.parse(readFileSync(resolve(__dirname, '../openapi/v2.json'), 'utf-8')) as {
+const openapi = JSON.parse(readFileSync(resolve(__dirname, '../../openapi/v2.json'), 'utf-8')) as {
   components: {
     schemas: Record<string, { properties?: Record<string, unknown>; enum?: string[] }>;
   };

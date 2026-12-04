@@ -44,7 +44,7 @@ import {
   loadTradeHistory,
 } from '@app/server/items/seenHistoryActions';
 import { createSession, redis } from '@utils/api/redis';
-import { proxy } from '../proxy';
+import { proxy } from '../../proxy';
 
 const rows = (count: number) => Array.from({ length: count }, () => ({}));
 

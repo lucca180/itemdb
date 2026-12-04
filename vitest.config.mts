@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'node',
-    setupFiles: ['dotenv/config', 'test/setup-next-navigation.ts', 'test/setup-redis.ts'],
+    setupFiles: ['dotenv/config', 'tests/setup/setup-next-navigation.ts', 'tests/setup/setup-redis.ts'],
     retry: 3,
     maxWorkers: '60%',
     bail: 1,

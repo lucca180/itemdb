@@ -1,6 +1,6 @@
 import { expect, test, describe } from 'vitest';
 import { NextRequest } from 'next/server';
-import { apiMiddleware } from '../proxy';
+import { apiMiddleware } from '../../proxy';
 import { isItemQuotaRoute } from '@utils/api/itemQuotaRoutes';
 import { redis_setItemCount } from '@utils/api/redis';
 

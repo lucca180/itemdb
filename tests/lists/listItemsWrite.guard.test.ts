@@ -54,7 +54,7 @@ describe('listItemsWrite guard', () => {
 
   it('forbids importing @services/list outside ListService', () => {
     const root = process.cwd();
-    const scanRoots = ['pages', 'services', 'app', 'test']
+    const scanRoots = ['pages', 'services', 'app', 'tests']
       .map((dir) => join(root, dir))
       .filter((dir) => existsSync(dir));
 
@@ -65,7 +65,7 @@ describe('listItemsWrite guard', () => {
         const rel = relative(root, file).replace(/\\/g, '/');
         if (INTERNAL_IMPORT_ALLOWLIST.has(rel)) continue;
         if (rel.startsWith('services/list/')) continue;
-        if (rel.startsWith('test/list')) continue;
+        if (rel.startsWith('tests/lists/')) continue;
 
         const content = readFileSync(file, 'utf8');
         if (INTERNAL_IMPORT_PATTERN.test(content)) {

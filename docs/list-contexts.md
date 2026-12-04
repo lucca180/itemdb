@@ -78,7 +78,7 @@ change to the items of the context, hidden ones too, saved in the same transacti
 
 The logic is in `services/list/listContexts.ts`. Like every `services/list/*`
 module, it is internal: import it through `@services/ListService`. This is
-enforced by `test/listItemsWrite.guard.test.ts`.
+enforced by `tests/lists/listItemsWrite.guard.test.ts`.
 
 | Function | Use |
 | --- | --- |
@@ -246,7 +246,7 @@ without "see all".
 
 ## Tests
 
-`test/listContexts.test.ts` covers:
+`tests/lists/listContexts.test.ts` covers:
 
 - permissions;
 - validation;

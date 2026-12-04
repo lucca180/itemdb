@@ -1,6 +1,6 @@
 import RedisMock from 'ioredis-mock';
 
-/** Connection the app's Redis clients point at under test (see test/setup-redis.ts). */
+/** Connection the app's Redis clients point at under test (see tests/setup/setup-redis.ts). */
 export const TEST_REDIS = { host: 'localhost', port: 6379 } as const;
 
 /**

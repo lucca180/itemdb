@@ -34,8 +34,8 @@ vi.mock('@services/OfficialListLogService', () => ({
 }));
 
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
-import contextsHandle from '../pages/api/v1/lists/[username]/[list_id]/contexts/index';
-import contextHandle from '../pages/api/v1/lists/[username]/[list_id]/contexts/[context_id]';
+import contextsHandle from '@pages/api/v1/lists/[username]/[list_id]/contexts/index';
+import contextHandle from '@pages/api/v1/lists/[username]/[list_id]/contexts/[context_id]';
 
 const CURATOR = { id: 'curator-id', username: 'curator', isAdmin: false, banned: false };
 const ADMIN = { id: 'admin-id', username: 'admin', isAdmin: true, banned: false };

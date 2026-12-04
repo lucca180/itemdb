@@ -14,7 +14,7 @@ import {
   parseDyeworksEndDate,
 } from '@utils/dyeworks/sync';
 
-const fixtureHtml = readFileSync(join(__dirname, 'fixtures/dyeworks-categories.html'), 'utf8');
+const fixtureHtml = readFileSync(join(__dirname, '../fixtures/dyeworks-categories.html'), 'utf8');
 
 describe('parseDyeworksHtml', () => {
   test('extracts and flattens base items from categories', () => {

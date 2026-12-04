@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { doSearch } from '../pages/api/v1/search';
+import { doSearch } from '@pages/api/v1/search';
 import { ItemService } from '@services/ItemService';
 import { asSearchFilters, consistentPageCases } from './search-test-utils';
 
