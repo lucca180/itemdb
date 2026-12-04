@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
+import { HOME_TAG_DRIVEN_LIFE } from '@app/_components/Home/homeCacheLife';
 import NextImage from 'next/image';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { getTranslations } from 'next-intl/server';
@@ -9,7 +10,7 @@ import { HorizontalHomeCard } from '@components/Card/HorizontalHomeCard';
 async function getCachedNewItemsCount() {
   'use cache';
   cacheTag('home-new-item-count');
-  cacheLife('homeSection');
+  cacheLife(HOME_TAG_DRIVEN_LIFE);
   return getNewItemsInfo(7).catch(() => null);
 }
 

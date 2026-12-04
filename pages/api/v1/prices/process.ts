@@ -5,7 +5,7 @@ import { differenceInCalendarDays } from 'date-fns';
 import { processPrices3, type PriceSignals, type PriceSkipReason } from '@utils/prices/pricing3';
 import { handleInflation, PRICING, shouldUpdatePrice } from '@utils/prices/process-helpers';
 import pMap from 'p-map';
-import { ItemRevalidateTags } from '@utils/appCacheTags';
+import { HomeRevalidateTags, ItemRevalidateTags } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 
 export const MAX_DAYS = 30;
@@ -201,10 +201,15 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   // One call per run: expire the item record and price history of every item with a new price,
   // so item pages show it on the next request (admin flows revalidate their own item).
+  const pricedIDs = updatedIDs.filter((id) => id > 0);
   await triggerAppRevalidation({
-    tags: updatedIDs.filter((id) => id > 0).flatMap((id) => [...ItemRevalidateTags.prices(id)]),
+    tags: pricedIDs.flatMap((id) => [...ItemRevalidateTags.prices(id)]),
     immediate: true,
   });
+  // The home's latest prices refresh in the background (not critical enough to block the home)
+  if (pricedIDs.length > 0) {
+    await triggerAppRevalidation({ tags: [HomeRevalidateTags.latestPrices] });
+  }
 
   return res.send({
     priceUpdate,

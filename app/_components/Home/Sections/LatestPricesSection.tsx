@@ -6,6 +6,7 @@ import { HorizontalHomeCard } from '@components/Card/HorizontalHomeCard';
 import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import { ItemService } from '@services/ItemService';
 import { cacheLife, cacheTag } from 'next/cache';
+import { HOME_TAG_DRIVEN_LIFE } from '@app/_components/Home/homeCacheLife';
 
 export type LatestPricesRes = {
   count: number | null;
@@ -19,7 +20,7 @@ type LatestPricesSectionProps = {
 async function getLatestPrices(): Promise<LatestPricesRes> {
   'use cache';
   cacheTag('home-latest-prices');
-  cacheLife('homeSection');
+  cacheLife(HOME_TAG_DRIVEN_LIFE);
   try {
     const result = await ItemService.getLatestPriced(16, true);
     if (Array.isArray(result)) {
@@ -68,7 +69,7 @@ export function LatestPricesSection({ title }: LatestPricesSectionProps) {
 async function LatestPricesSectionContent() {
   'use cache';
   cacheTag('home-latest-prices');
-  cacheLife('homeSection');
+  cacheLife(HOME_TAG_DRIVEN_LIFE);
 
   const [t, formatter, latestPrices] = await Promise.all([
     getTranslations(),

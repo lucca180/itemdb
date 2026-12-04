@@ -19,7 +19,8 @@ type CachedArticle = {
 async function getCachedLatestArticles(limit: number): Promise<CachedArticle[]> {
   'use cache';
   cacheTag('home-latest-articles');
-  cacheLife('homeFast');
+  // No WordPress webhook: a new article shows up within the hour
+  cacheLife('hours');
   const posts = await wp_getLatestPosts(limit).catch(() => []);
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   return posts.map((article) => ({
