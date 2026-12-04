@@ -5,6 +5,8 @@ import { differenceInCalendarDays } from 'date-fns';
 import { processPrices3, type PriceSignals, type PriceSkipReason } from '@utils/prices/pricing3';
 import { handleInflation, PRICING, shouldUpdatePrice } from '@utils/prices/process-helpers';
 import pMap from 'p-map';
+import { ItemRevalidateTags } from '@utils/appCacheTags';
+import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 
 export const MAX_DAYS = 30;
 export const MAX_PAST_DAYS = 60;
@@ -192,7 +194,17 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     },
   });
 
-  const { priceUpdate, priceProcessed, manualCheck } = await doProcessPrices(processList, ids);
+  const { priceUpdate, priceProcessed, manualCheck, updatedIDs } = await doProcessPrices(
+    processList,
+    ids
+  );
+
+  // One call per run: expire the item record and price history of every item with a new price,
+  // so item pages show it on the next request (admin flows revalidate their own item).
+  await triggerAppRevalidation({
+    tags: updatedIDs.filter((id) => id > 0).flatMap((id) => [...ItemRevalidateTags.prices(id)]),
+    immediate: true,
+  });
 
   return res.send({
     priceUpdate,
@@ -315,6 +327,8 @@ export const doProcessPrices = async (
     priceProcessed: result[1],
     manualCheck: manualCheckList,
     priceAddList,
+    /** Items that got a new current price (manual-check prices excluded). */
+    updatedIDs,
     reasons,
   };
 };

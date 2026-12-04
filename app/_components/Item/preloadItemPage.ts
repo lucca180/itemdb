@@ -3,7 +3,6 @@ import {
   needsAuctionCard,
   needsDrops,
   needsDye,
-  needsLebronTradeHistory,
   needsMME,
   needsNCMall,
   needsNCTrade,
@@ -11,7 +10,6 @@ import {
   needsOutfitSection,
   needsPetpet,
   needsRecipes,
-  needsRestockLastSeen,
   needsTradeCard,
   needsTradeLists,
   needsWearableData,
@@ -28,8 +26,6 @@ import {
   loadItemTrades,
   loadItemPriceMarkers,
   loadItemWearableData,
-  loadLastSeen,
-  loadLebronTradeHistory,
   loadNCMallData,
   loadNCTradeInsights,
   loadNPPricesSummary,
@@ -65,10 +61,10 @@ export async function preloadItemPageData(item: ItemData): Promise<void> {
 
   if (needsNPPrices(item)) {
     preload(() => loadNPPricesSummary(item.internal_id));
-    // Read deep inside ItemPriceSection; starting them here keeps them in the prerender
+    // Read deep inside ItemPriceSection; starting it here keeps it in the prerender
     // cache warming phase (otherwise "Unexpected cache miss after cache warming phase").
+    // Not loadLastSeen: it is a dynamic hole, out of the prerender.
     preload(() => loadItemPriceMarkers(item.internal_id, item.firstSeen, includeTrade));
-    preload(() => loadLastSeen(item.internal_id));
   }
 
   if (needsNCMall(item)) {
@@ -87,9 +83,6 @@ export async function preloadItemPageData(item: ItemData): Promise<void> {
     });
     preload(() => loadPetStyleForItem(item.internal_id));
     if (includeTrade) preload(() => loadTradeLists(item.internal_id));
-    if (needsLebronTradeHistory(item)) {
-      preload(() => loadLebronTradeHistory(item.internal_id, item.name));
-    }
   }
 
   if (needsAuctionCard(item)) preload(() => loadItemAuctions(item.internal_id));
@@ -102,9 +95,6 @@ export async function preloadItemPageData(item: ItemData): Promise<void> {
   if (needsDye(item)) preload(() => loadDyeData(item.internal_id));
   if (needsMME(item)) preload(() => loadMMEData(item.internal_id));
 
-  if (!needsNPPrices(item) && needsRestockLastSeen(item)) {
-    preload(() => loadLastSeen(item.internal_id));
-  }
   if (needsWearableData(item)) preload(() => loadItemWearableData(item.internal_id));
 
   if (needsDrops(item) || needsOutfitSection(item)) {

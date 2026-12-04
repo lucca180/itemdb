@@ -55,10 +55,6 @@ export function needsTradeCard(item: ItemData) {
   return !item.isNC && item.status === 'active' && !needsAuctionCard(item);
 }
 
-export function needsRestockLastSeen(item: ItemData) {
-  return !!item.findAt.restockShop;
-}
-
 export function needsWearableData(item: ItemData) {
   return item.isWearable;
 }

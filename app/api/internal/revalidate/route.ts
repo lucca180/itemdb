@@ -31,6 +31,8 @@ function isItemScopedCacheTag(tag: AppCacheTag): tag is ItemScopedCacheTag {
 type RevalidateRequestBody = {
   tags?: unknown;
   context?: { internalId?: number; slug?: string };
+  /** `true`: expire immediately instead of stale-while-revalidate. */
+  immediate?: unknown;
 };
 
 export async function POST(request: Request) {
@@ -71,10 +73,12 @@ export async function POST(request: Request) {
     }
   }
 
-  revalidateAppCacheTags(tags);
+  const immediate = body.immediate === true;
+  revalidateAppCacheTags(tags, { immediate });
 
   return Response.json({
     revalidated: tags,
+    immediate,
     context: body.context ?? null,
     now: Date.now(),
   });

@@ -3,13 +3,14 @@ import 'server-only';
 import { revalidateTag } from 'next/cache';
 import { ItemPrices, ItemProcess, Prisma } from '@prisma/generated/client';
 import { LogService } from '@services/ActionLogService';
-import { HomeRevalidateTags, itemRootTag, itemSectionTag } from '@utils/appCacheTags';
+import { itemRootTag } from '@utils/appCacheTags';
 import {
   computeItemProcessDiff,
   ItemProcessDiffEntry,
   parseConflictField,
 } from '@utils/manualCheck/itemProcessDiff';
 import prisma from '@utils/prisma';
+import { revalidateItemPriceCaches } from '@utils/revalidateAppCacheTags';
 import { slugify } from '@utils/utils';
 import { decodeItemTextFields } from '@utils/item/itemFieldMerge';
 import { buildNewItemFields, mergeItemProcessRows } from '@utils/item/processItemQueue';
@@ -183,7 +184,7 @@ export async function resolveManualCheck(
         },
       });
 
-      if (check.item_iid) revalidateItemPrices(check.item_iid);
+      if (check.item_iid) revalidateItemPriceCaches(check.item_iid);
       return { success: true };
     }
 
@@ -207,7 +208,7 @@ export async function resolveManualCheck(
         },
       });
 
-      if (check.item_iid) revalidateItemPrices(check.item_iid);
+      if (check.item_iid) revalidateItemPriceCaches(check.item_iid);
       return { success: true };
     }
   }
@@ -414,10 +415,4 @@ async function handleForceCreate(targetId: number, checkID: number, user: User, 
   revalidateTag(itemRootTag(created.internal_id), 'max');
 
   return created;
-}
-
-function revalidateItemPrices(itemId: number): void {
-  revalidateTag(itemRootTag(itemId), 'max');
-  revalidateTag(itemSectionTag(itemId, 'np-prices'), 'max');
-  revalidateTag(HomeRevalidateTags.latestPrices, 'max');
 }

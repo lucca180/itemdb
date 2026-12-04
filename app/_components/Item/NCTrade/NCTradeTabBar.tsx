@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, ButtonGroup, Flex } from '@chakra-ui/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useNCTradeTab, type NCTradeTab } from '@app/_components/Item/NCTrade/NCTradeTabContext';
 import {
   prefetchNCOwlsTrades,
@@ -17,6 +17,7 @@ type NCTradeTabBarProps = {
     insights: string;
     seeking: string;
     trading: string;
+    /** Without the count: Owls trades come from an external API, loaded with the panel. */
     owls: string;
   };
 };
@@ -40,11 +41,18 @@ export function NCTradeTabBar({
   const { activeTab, setActiveTab } = useNCTradeTab();
   const prefetchListTable = usePrefetchNCTradeListTable();
   const prefetchTimer = useRef(0);
+  const [owlsCount, setOwlsCount] = useState<number | null>(null);
+
+  // Shares the panel's request (same prefetch cache entry); the count shows once it resolves
+  const loadOwlsTrades = () =>
+    prefetchNCOwlsTrades(itemId, itemName)
+      .then((trades) => setOwlsCount(trades.length))
+      .catch(() => {});
 
   const prefetchTab = (tab: NCTradeTab) => {
     if (ssrTabs?.includes(tab)) return;
     if (tab === 'seeking' || tab === 'trading') prefetchListTable(itemId, tab);
-    if (tab === 'ncTrading') prefetchNCOwlsTrades(itemId, itemName);
+    if (tab === 'ncTrading') loadOwlsTrades();
   };
 
   const tabButton = (tab: NCTradeTab, label: string, eventLabel: string) => (
@@ -58,7 +66,10 @@ export function NCTradeTabBar({
       }}
       onPointerLeave={() => window.clearTimeout(prefetchTimer.current)}
       onFocus={() => prefetchTab(tab)}
-      onClick={() => setActiveTab(tab)}
+      onClick={() => {
+        setActiveTab(tab);
+        if (tab === 'ncTrading') loadOwlsTrades();
+      }}
       data-umami-event="nc-trade-buttons"
       data-umami-event-label={eventLabel}
     >
@@ -79,7 +90,11 @@ export function NCTradeTabBar({
         {hasInsights && tabButton('insights', labels.insights, 'insights')}
         {tabButton('seeking', labels.seeking, 'seeking')}
         {tabButton('trading', labels.trading, 'trading')}
-        {tabButton('ncTrading', labels.owls, 'owls-trading')}
+        {tabButton(
+          'ncTrading',
+          owlsCount === null ? labels.owls : `${owlsCount} ${labels.owls}`,
+          'owls-trading'
+        )}
       </ButtonGroup>
     </Flex>
   );

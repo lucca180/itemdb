@@ -4,6 +4,7 @@ import Tooltip from '@components/Utils/Tooltip';
 import { ItemData } from '@types';
 import { loadLastSeen } from '@app/_components/Item/loadUtils';
 import { getCachedTodayNST } from '@utils/getCachedNow';
+import { Suspense } from 'react';
 import {
   categoryToShopID,
   faerielandShops,
@@ -28,13 +29,27 @@ type Props = {
   item: ItemData;
 };
 
+/** Dynamic hole (see loadLastSeen), so the rest of the card stays in the static shell. */
+async function LatestRestockDate({ itemId }: { itemId: number }) {
+  const lastSeen = await loadLastSeen(itemId);
+  if (!lastSeen?.restock) return '???';
+
+  const format = await getFormatter();
+  return format.dateTime(new Date(lastSeen.restock), {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  });
+}
+
 export default async function ItemRestock(props: Props) {
   const t = await getTranslations();
   const format = await getFormatter();
   const { item } = props;
   const isHT = item.findAt.restockShop?.includes('hiddentower938');
 
-  const lastSeen = !isHT ? await loadLastSeen(item.internal_id) : null;
   // Special days and restock prices only depend on the NST date
   const now = await getCachedTodayNST();
   const todayNST = getDateNST(now);
@@ -155,18 +170,9 @@ export default async function ItemRestock(props: Props) {
               <Tag.Label>{t('Restock.latest-restock')}</Tag.Label>
             </Tag.Root>
             <Text flex="1" fontSize="xs" textAlign="right">
-              {lastSeen?.restock && (
-                <>
-                  {format.dateTime(new Date(lastSeen.restock), {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: 'numeric',
-                  })}
-                </>
-              )}
-              {!lastSeen?.restock && '???'}
+              <Suspense fallback="???">
+                <LatestRestockDate itemId={item.internal_id} />
+              </Suspense>
             </Text>
           </HStack>
         )}

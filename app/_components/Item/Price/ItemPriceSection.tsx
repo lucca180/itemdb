@@ -143,12 +143,9 @@ async function PriceHelpBannerAsync({
 }
 
 async function LastSeenStats({ item }: ItemProps) {
-  const [lastSeen, t, format, now] = await Promise.all([
-    loadLastSeen(item.internal_id),
-    getTranslations(),
-    getFormatter(),
-    getCachedNow(),
-  ]);
+  // Dynamic hole (see loadLastSeen): the clock is read after it, so the prerender never reads it
+  const lastSeen = await loadLastSeen(item.internal_id);
+  const [t, format, now] = await Promise.all([getTranslations(), getFormatter(), getCachedNow()]);
   return <LastSeenCards cards={buildLastSeenCards(item, lastSeen, t, format, now)} />;
 }
 

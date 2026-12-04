@@ -86,7 +86,8 @@ async function resolveItemSlug(slugParam: string): Promise<ItemPageRouteMetadata
     if (!item) return notFound();
   }
 
-  cacheLife('itemFast');
+  // Inherits getCachedItem's tags (root + data), so edits and new prices reach it
+  cacheLife('itemSection');
 
   const shouldRedirect = isIdNumber ? Boolean(item.slug) : slugParam !== item.slug;
   if (shouldRedirect) {
