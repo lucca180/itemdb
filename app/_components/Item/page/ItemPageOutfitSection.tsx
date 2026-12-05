@@ -2,10 +2,9 @@
 
 import dynamic from 'next/dynamic';
 import type { ItemData, ItemOpenable } from '@types';
+import { isPetDayCapsule } from '@utils/pet-utils';
 
 const ItemOutfit = dynamic(() => import('@components/Items/ItemOutfit'));
-
-const isPetDayCapsule = (name: string) => /Day Y\d+ Mini Mystery Capsule/i.test(name);
 
 type ItemPageOutfitSectionProps = {
   item: ItemData;

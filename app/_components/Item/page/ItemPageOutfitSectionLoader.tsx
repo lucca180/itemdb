@@ -2,8 +2,7 @@ import { Suspense } from 'react';
 import { loadItemOpenableMeta } from '@app/_components/Item/Drops/loadItemDrops';
 import { ItemPageOutfitSection } from '@app/_components/Item/page/ItemPageOutfitSection';
 import type { ItemData } from '@types';
-
-const isPetDayCapsule = (name: string) => /Day Y\d+ Mini Mystery Capsule/i.test(name);
+import { isPetDayCapsule } from '@utils/pet-utils';
 
 async function ItemPageOutfitSectionContent({ item }: { item: ItemData }) {
   const itemOpenable = await loadItemOpenableMeta(item.internal_id, item.useTypes.canOpen);
