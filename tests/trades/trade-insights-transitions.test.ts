@@ -45,6 +45,26 @@ describe('getTradeInsightTransitions', () => {
     ]);
   });
 
+  it('starts itemAddition items without their own dates at addedAt', () => {
+    const dyeworks = {
+      name: 'Dyeworks',
+      slug: 'dyeworks',
+      seriesType: 'itemAddition',
+      seriesStart: null,
+      seriesEnd: null,
+      itemInfo: [{ seriesStart: null, seriesEnd: null, addedAt: '2026-12-04T19:25:50.056Z' }],
+    } as unknown as InsightsResponse['ncEvents'][number];
+
+    expect(isEventActive(dyeworks, Date.parse('2026-12-04T19:00:00.000Z'))).toBe(false);
+    expect(isEventActive(dyeworks, Date.parse('2026-12-05T00:00:00.000Z'))).toBe(true);
+    expect(
+      getTradeInsightTransitions({
+        releases: [],
+        ncEvents: [dyeworks],
+      } as unknown as InsightsResponse)
+    ).toEqual([Date.parse('2026-12-04T19:25:50.056Z')]);
+  });
+
   it('covers every flip: the checks agree anywhere between two transitions', () => {
     const [mall] = insights.releases;
     const [event] = insights.ncEvents;

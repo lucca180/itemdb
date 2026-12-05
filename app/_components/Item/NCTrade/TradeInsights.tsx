@@ -6,6 +6,7 @@ import { getNCMallLink, isMallDiscounted } from '@components/Items/NCMallCard';
 import { getNCMallDataDates } from '@app/_components/Item/NCMall/getNCMallDataDates';
 import {
   dateMax,
+  getEventItemStart,
   getTradeInsightTransitions,
   isBuyable,
   isEventActive,
@@ -266,7 +267,7 @@ async function ListReleaseCard({ release, parentData, itemData, item, now }: Lis
   const capItem = parentIid ? itemData[parentIid.toString()] : undefined;
   const isLE = parentIid ? (parentData[parentIid]?.isLE ?? false) : false;
   const seriesStart =
-    releaseItem?.seriesStart ||
+    getEventItemStart(release) ||
     dateMax(new Date(release.seriesStart || 0), new Date((capItem ?? item).firstSeen || 0));
   const seriesEnd = releaseItem?.seriesEnd || release.seriesEnd;
 

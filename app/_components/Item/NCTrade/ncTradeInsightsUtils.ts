@@ -23,10 +23,21 @@ export function isBuyable(release: NCMallData, now: number) {
   return release.active && (!release.saleEnd || new Date(release.saleEnd).getTime() > now);
 }
 
+/**
+ * Start date tied to the list item itself: its own series start or, on `itemAddition` lists,
+ * when it was added (same rule as `resolveOfficialListMarkers`).
+ */
+export function getEventItemStart(release: UserList) {
+  const item = release.itemInfo?.[0];
+  if (item?.seriesStart) return item.seriesStart;
+  if (release.seriesType === 'itemAddition') return item?.addedAt ?? null;
+  return null;
+}
+
 function getEventWindow(release: UserList) {
   const item = release.itemInfo?.[0];
   return {
-    seriesStart: item?.seriesStart || release.seriesStart,
+    seriesStart: getEventItemStart(release) || release.seriesStart,
     seriesEnd: item?.seriesEnd || release.seriesEnd,
   };
 }
@@ -56,7 +67,7 @@ export function dateMax(...dates: Date[]) {
 
 function getReleaseSortDate(release: TradeInsightRelease) {
   if (isMallRelease(release)) return new Date(release.saleBegin ?? 0);
-  if (isEventRelease(release)) return new Date(release.seriesStart ?? 0);
+  if (isEventRelease(release)) return new Date(getEventWindow(release).seriesStart ?? 0);
   return new Date(release.availableBegin ?? release.availableEnd ?? 0);
 }
 
