@@ -16,19 +16,19 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
-import { FaCog, FaFileDownload } from 'react-icons/fa';
+import { FaCog, FaShareAlt } from 'react-icons/fa';
 import type { RestockSession } from '@types';
 import { getFilterSelectValue, getPresetFilter, type PeriodFilter } from '@utils/restock';
 import { restockShopInfo } from '@utils/utils';
 import { updateRestockDashboardFilter } from './actions';
 import { showRestockScriptCtaAtom } from './scriptState';
-import type { RestockWrappedStats } from './types';
+import type { RestockSummaryStats } from './types';
 
 const ImportRestockModal = dynamic(() => import('@components/Modal/ImportRestock'), {
   ssr: false,
 });
 
-const RestockWrappedModal = dynamic(() => import('@components/Modal/RestockWrappedModal'), {
+const RestockSummaryModal = dynamic(() => import('@components/Modal/RestockSummaryModal'), {
   ssr: false,
 });
 
@@ -41,13 +41,13 @@ const MIN_SCRIPT_VERSION = 201;
 export type RestockDashboardToolbarProps = {
   filter: PeriodFilter;
   availableShopIds: number[];
-  wrappedStats: RestockWrappedStats | null;
+  summaryStats: RestockSummaryStats | null;
 };
 
 export function RestockDashboardToolbar({
   filter,
   availableShopIds,
-  wrappedStats,
+  summaryStats,
 }: RestockDashboardToolbarProps) {
   const t = useTranslations();
   const formatter = useFormatter();
@@ -55,7 +55,7 @@ export function RestockDashboardToolbar({
   const setShowScriptCTA = useSetAtom(showRestockScriptCtaAtom);
 
   const { open: isOpenOptions, onOpen: onOpenOptions, onClose: onCloseOptions } = useDisclosure();
-  const { open: isWrappedOpen, onOpen: onWrappedOpen, onClose: onWrappedClose } = useDisclosure();
+  const { open: isSummaryOpen, onOpen: onSummaryOpen, onClose: onSummaryClose } = useDisclosure();
   const [openImport, setOpenImport] = useState(false);
   const [importCount, setImportCount] = useState<number | null>(null);
   const [noScript, setNoScript] = useState<'notFound' | 'outdated' | null>(null);
@@ -186,12 +186,12 @@ export function RestockDashboardToolbar({
         <ImportRestockModal isOpen={openImport} onClose={handleClose} refresh={refresh} />
       )}
       {isOpenOptions && <DashboardOptionsModal isOpen={isOpenOptions} onClose={onCloseOptions} />}
-      {wrappedStats && isWrappedOpen && (
-        <RestockWrappedModal
-          timePeriod={optimisticFilter.timePeriod}
-          isOpen={isWrappedOpen}
-          onClose={onWrappedClose}
-          stats={wrappedStats}
+      {summaryStats && isSummaryOpen && (
+        <RestockSummaryModal
+          filter={optimisticFilter}
+          isOpen={isSummaryOpen}
+          onClose={onSummaryClose}
+          stats={summaryStats}
         />
       )}
       <Flex
@@ -272,27 +272,27 @@ export function RestockDashboardToolbar({
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
-        {wrappedStats && (
-          <>
-            <IconButton
-              bg="blackAlpha.500"
-              color="green.100"
-              aria-label="Open Dashboard Options"
-              onClick={onOpenOptions}
-              size="sm"
-            >
-              <FaCog />
-            </IconButton>
-            <IconButton
-              bg="blackAlpha.500"
-              color="green.100"
-              aria-label="Restock Wrapped Button"
-              onClick={onWrappedOpen}
-              size="sm"
-            >
-              <FaFileDownload />
-            </IconButton>
-          </>
+        <IconButton
+          bg="blackAlpha.500"
+          color="green.100"
+          aria-label="Open Dashboard Options"
+          onClick={onOpenOptions}
+          size="sm"
+        >
+          <FaCog />
+        </IconButton>
+        {summaryStats && (
+          <Button
+            size="sm"
+            bg="blackAlpha.500"
+            fontWeight="500"
+            color="green.100"
+            borderRadius="3xl"
+            _hover={{ bg: 'blackAlpha.300' }}
+            onClick={onSummaryOpen}
+          >
+            <FaShareAlt /> {t('Restock.restock-summary')}
+          </Button>
         )}
       </Flex>
       {noScript && (

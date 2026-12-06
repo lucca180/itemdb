@@ -58,7 +58,7 @@ async function RestockDashboardServerView() {
     return <RestockDashboardEmpty isLoggedIn={false} />;
   }
 
-  const { filter, currentStats, pastSummary, availableShopIds, wrappedStats, tip } =
+  const { filter, currentStats, pastSummary, availableShopIds, summaryStats, tip } =
     await buildSignedInDashboardData(user);
 
   return (
@@ -66,7 +66,7 @@ async function RestockDashboardServerView() {
       <RestockDashboardToolbar
         filter={filter}
         availableShopIds={availableShopIds}
-        wrappedStats={wrappedStats}
+        summaryStats={summaryStats}
       />
       {currentStats ? (
         <RestockDashboardData

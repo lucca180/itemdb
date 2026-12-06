@@ -85,19 +85,32 @@ export type RestockStatsSummary = Omit<
   'hottestRestocks' | 'hottestBought' | 'hottestLost' | 'worstBaits' | 'shopRanking' | 'shopList'
 >;
 
-export type RestockWrappedStats = Pick<
-  RestockDashboardStats,
-  'mostExpensiveBought' | 'hottestBought' | 'estRevenue' | 'mostPopularShop'
->;
+export type RestockSummaryStyle = 'receipt' | 'stamps' | 'shopkeeper' | 'wide';
+
+export type RestockSummaryItem = {
+  name: string;
+  imageId: string | null;
+  price: number | null;
+  rarity: number | null;
+  boughtInMs: number | null;
+};
+
+export type RestockSummaryStats = {
+  estProfit: number | null;
+  estRevenue: number;
+  itemsBought: number;
+  totalClicks: number;
+  totalRefreshes: number;
+  durationMs: number;
+  fastestBuyMs: number | null;
+  favoriteShopId: number;
+  lostCount: number;
+  lostValue: number;
+  hottestBought: RestockSummaryItem[];
+};
 
 export type RestockDashboardStatsResult = {
   currentStats: RestockDashboardStats | null;
   pastSummary: RestockPastSummary | null;
   availableShopIds: number[];
-};
-
-export type RestockWrappedEligibility = {
-  canWrapped: boolean;
-  needTrades: number;
-  needVotes: number;
 };

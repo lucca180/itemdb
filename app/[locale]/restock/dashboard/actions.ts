@@ -1,10 +1,13 @@
 'use server';
 
 import { cookies } from 'next/headers';
-import { contributeCheck } from '@pages/api/v1/restock/wrapped-check';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { normalizeFilterPreset, type PeriodFilter, type PeriodPreset } from '@utils/restock';
-import type { RestockWrappedEligibility } from './types';
+import {
+  RESTOCK_SUMMARY_STYLES,
+  renderRestockSummaryCard,
+} from '@utils/restockSummary/renderRestockSummaryCard';
+import type { RestockSummaryStats, RestockSummaryStyle } from './types';
 
 const VALID_PRESETS = new Set<PeriodPreset>(['lastSession', 'today', 'yesterday', 'halfPriceDay']);
 
@@ -49,14 +52,46 @@ export async function updateRestockDashboardFilter(filter: PeriodFilter): Promis
   return normalized;
 }
 
-export async function checkRestockWrappedEligibility(): Promise<RestockWrappedEligibility | null> {
+export type GenerateRestockSummaryInput = {
+  stats: RestockSummaryStats;
+  style: RestockSummaryStyle;
+  locale: string;
+  periodLabel: string;
+  periodShort: string;
+  hideUsername: boolean;
+  hideMisses: boolean;
+};
+
+export async function generateRestockSummaryImage(
+  input: GenerateRestockSummaryInput
+): Promise<string | null> {
   const { user } = await getServerCurrentUser();
   if (!user) return null;
 
-  const { success, needTrades, needVotes } = await contributeCheck(user.id, 0.5);
-  return {
-    canWrapped: success,
-    needTrades,
-    needVotes,
-  };
+  const style: RestockSummaryStyle = RESTOCK_SUMMARY_STYLES.includes(input.style)
+    ? input.style
+    : 'stamps';
+  const locale: 'en' | 'pt' = input.locale.startsWith('pt') ? 'pt' : 'en';
+
+  const png = await renderRestockSummaryCard({
+    style,
+    locale,
+    username: input.hideUsername ? null : (user.username ?? 'itemdb user'),
+    periodLabel: input.periodLabel.slice(0, 48),
+    periodShort: input.periodShort.slice(0, 14),
+    estProfit: input.stats.estProfit,
+    estRevenue: input.stats.estRevenue,
+    itemsBought: input.stats.itemsBought,
+    totalClicks: input.stats.totalClicks,
+    totalRefreshes: input.stats.totalRefreshes,
+    durationMs: input.stats.durationMs,
+    fastestBuyMs: input.stats.fastestBuyMs,
+    favoriteShopId: input.stats.favoriteShopId,
+    lostCount: input.stats.lostCount,
+    lostValue: input.stats.lostValue,
+    hideMisses: Boolean(input.hideMisses),
+    hottestBought: input.stats.hottestBought.slice(0, 5),
+  });
+
+  return `data:image/png;base64,${png.toString('base64')}`;
 }
