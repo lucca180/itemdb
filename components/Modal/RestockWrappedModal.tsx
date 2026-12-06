@@ -1,7 +1,9 @@
+'use client';
+
 import {
   Accordion,
-  Button,
   Box,
+  Button,
   Center,
   CloseButton,
   Dialog,
@@ -10,38 +12,35 @@ import {
   Spinner,
   Text,
 } from '@chakra-ui/react';
-import { useToast } from '@utils/theme/toast';
-import { useTranslations } from 'next-intl';
-import { RestockWrappedCard } from '../Hubs/Restock/WrappedCard';
-import MainLink from '@components/Utils/MainLink';
-import { RestockStats } from '../../types';
 import { useToPng } from '@hugocxl/react-to-image';
 import Color from 'color';
-import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
 import { FaCopy, FaDice, FaDownload, FaShareAlt } from 'react-icons/fa';
-import axios from 'axios';
+import { checkRestockWrappedEligibility } from '@app/[locale]/restock/dashboard/actions';
+import type {
+  RestockWrappedEligibility,
+  RestockWrappedStats,
+} from '@app/[locale]/restock/dashboard/types';
+import { RestockWrappedCard } from '@components/Hubs/Restock/WrappedCard';
+import MainLink from '@components/Utils/MainLink';
+import { useToast } from '@utils/theme/toast';
 
 const SKIP_WALL = process.env.NEXT_PUBLIC_SKIP_CONTRIBUTE_WALL === 'true';
 
 export type RestockWrappedModalProps = {
   isOpen: boolean;
   onClose: () => void;
-  stats: RestockStats;
+  stats: RestockWrappedStats;
   timePeriod?: number;
-};
-
-type CheckWrapped = {
-  canWrapped: boolean;
-  needTrades: number;
-  needVotes: number;
 };
 
 const RestockWrappedModal = (props: RestockWrappedModalProps) => {
   const t = useTranslations();
   const toast = useToast();
   const { isOpen, onClose, stats, timePeriod } = props;
-  const [bgGradient, setBgGradient] = useState<string>('');
-  const [wrappedCheck, setWrappedCheck] = useState<CheckWrapped | undefined>();
+  const [bgGradient, setBgGradient] = useState<string>(() => buildBgGradient(stats));
+  const [wrappedCheck, setWrappedCheck] = useState<RestockWrappedEligibility | undefined>();
   const action = useRef<string>('download');
 
   const [state, convert, imgRef] = useToPng<HTMLDivElement>({
@@ -64,54 +63,39 @@ const RestockWrappedModal = (props: RestockWrappedModalProps) => {
   });
 
   useEffect(() => {
-    if (isOpen) init();
-  }, [isOpen]);
+    if (!isOpen) return;
+    let cancelled = false;
 
-  useEffect(() => {
-    getBgColor();
-  }, [stats]);
+    const loadEligibility = async () => {
+      if (SKIP_WALL) {
+        setWrappedCheck({ canWrapped: true, needTrades: 0, needVotes: 0 });
+        return;
+      }
+
+      try {
+        const res = await checkRestockWrappedEligibility();
+        if (!cancelled && res) {
+          setWrappedCheck(res);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    void loadEligibility();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const doAction = (act: string) => {
     action.current = act;
     convert();
   };
 
-  const init = async () => {
-    // wait to show contribute-wall
-    if (Date.now() < 1722124799000 || SKIP_WALL) {
-      setWrappedCheck({ canWrapped: true, needTrades: 0, needVotes: 0 });
-      return;
-    }
-
-    const res = await axios.get('/api/v1/restock/wrapped-check');
-    setWrappedCheck(res.data);
-  };
-
   const getBgColor = () => {
-    if (!stats.hottestBought) return '';
-    let gradient = '';
-
-    let i = 0;
-    const maxColors = 4;
-    const boughtSet = stats.hottestBought.slice(1, maxColors + 1);
-    while (boughtSet.length > 0) {
-      const bought = pickOne(boughtSet);
-      boughtSet.splice(boughtSet.indexOf(bought), 1);
-
-      const color = Color(bought.item.color.hex)
-        .lightness(randomInt(60, 95))
-        .saturationl(randomInt(60, 95));
-
-      const x = randomInt(0, 100);
-      const y = randomInt((i - 0.5) * (100 / maxColors), i * 1.1 * (100 / maxColors));
-
-      gradient += `radial-gradient(at ${x}% ${y}%, ${color
-        .hsl()
-        .toString()} 0px, transparent 50%),`;
-      i++;
-    }
-
-    setBgGradient(gradient);
+    setBgGradient(buildBgGradient(stats));
   };
 
   const shareImg = async (imageDataURL: string) => {
@@ -224,7 +208,7 @@ const RestockWrappedModal = (props: RestockWrappedModalProps) => {
                     >
                       <FaCopy />
                     </Button>
-                    {!!navigator.canShare && (
+                    {typeof navigator !== 'undefined' && !!navigator.canShare && (
                       <Button
                         colorPalette="gray"
                         onClick={() => doAction('share')}
@@ -334,10 +318,35 @@ const RestockWrappedModal = (props: RestockWrappedModalProps) => {
 
 export default RestockWrappedModal;
 
+const buildBgGradient = (stats: RestockWrappedStats) => {
+  if (!stats.hottestBought) return '';
+  let gradient = '';
+
+  let i = 0;
+  const maxColors = 4;
+  const boughtSet = stats.hottestBought.slice(1, maxColors + 1);
+  while (boughtSet.length > 0) {
+    const bought = pickOne(boughtSet);
+    boughtSet.splice(boughtSet.indexOf(bought), 1);
+
+    const color = Color(bought.item.colorHex ?? '#79dbaf')
+      .lightness(randomInt(60, 95))
+      .saturationl(randomInt(60, 95));
+
+    const x = randomInt(0, 100);
+    const y = randomInt((i - 0.5) * (100 / maxColors), i * 1.1 * (100 / maxColors));
+
+    gradient += `radial-gradient(at ${x}% ${y}%, ${color.hsl().toString()} 0px, transparent 50%),`;
+    i++;
+  }
+
+  return gradient;
+};
+
 const randomInt = (min: number, max: number) => {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 };
 
-const pickOne = (arr: any[]) => {
+const pickOne = <T,>(arr: T[]): T => {
   return arr[Math.floor(Math.random() * arr.length)];
 };

@@ -1,17 +1,21 @@
+'use client';
+
 import { Box, Flex, Heading, Image, Text } from '@chakra-ui/react';
-import { RestockStats } from '../../../types';
-import { Ref, useMemo } from 'react';
 import Color from 'color';
-import { useAuth } from '../../../utils/auth';
-import { restockShopInfo } from '../../../utils/utils';
 import { useTranslations } from 'next-intl';
+import { type Ref, useMemo } from 'react';
+import { useAuth } from '@utils/auth';
+import { getNpPriceValue } from '@utils/item/v2';
+import type { RestockWrappedStats } from '@app/[locale]/restock/dashboard/types';
+import { restockShopInfo } from '@utils/utils';
 
 type RestockWrappedCardProps = {
-  stats: RestockStats;
+  stats: RestockWrappedStats;
   innerRef?: Ref<HTMLDivElement> | undefined;
   bgGradient?: string;
   timePeriod?: number;
 };
+
 const intl = Intl.NumberFormat();
 const fontCss = `
 @font-face {
@@ -20,6 +24,7 @@ const fontCss = `
     font-style: medium;
     font-display: swap;
   }`;
+
 export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
   const t = useTranslations();
 
@@ -29,12 +34,13 @@ export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
   const hasWrapped = useMemo(() => {
     if (!stats) return false;
     if (!stats.mostExpensiveBought) return false;
-    // if(!stats.mostExpensiveLost) return false;
 
     return true;
   }, [stats]);
 
-  const mainColor = Color(stats.mostExpensiveBought?.color.hex).lightness(72).saturationl(70);
+  const mainColor = Color(stats.mostExpensiveBought?.colorHex ?? '#79dbaf')
+    .lightness(72)
+    .saturationl(70);
 
   if (!hasWrapped || !user) return null;
 
@@ -80,17 +86,17 @@ export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
         </Flex>
         <Flex position={'relative'} h={'80px'}>
           <Box position={'relative'} flex={1}>
-            {stats.hottestBought.slice(0, 5).map((item, i) => (
+            {stats.hottestBought.slice(0, 5).map((entry, i) => (
               <Image
                 position={'absolute'}
-                src={item.item.image}
+                src={entry.item.image.url}
                 key={i}
                 zIndex={5 - i}
                 left={i * 50 + 20 + 'px'}
                 top={i * 2.5 + 'px'}
                 w={80 - i * 5 + 'px'}
                 h={80 - i * 5 + 'px'}
-                alt={item.item.name}
+                alt={entry.item.name}
                 borderRadius={'md'}
               />
             ))}
@@ -102,7 +108,7 @@ export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
           </Heading>
           <Flex mt={3} minH={'120px'}>
             <Flex w="50%" flexFlow="column" gap={1}>
-              {stats.hottestBought.slice(0, 5).map((item, index) => (
+              {stats.hottestBought.slice(0, 5).map((entry, index) => (
                 <Text
                   fontSize={'sm'}
                   fontWeight={700}
@@ -111,14 +117,14 @@ export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
                   overflow={'hidden'}
                   whiteSpace={'nowrap'}
                 >
-                  {item.item.name}
+                  {entry.item.name}
                 </Text>
               ))}
             </Flex>
             <Flex w="50%" flexFlow="column" gap={1}>
-              {stats.hottestBought.slice(0, 5).map((item, index) => (
+              {stats.hottestBought.slice(0, 5).map((entry, index) => (
                 <Text fontSize={'sm'} key={index} textAlign={'right'}>
-                  {intl.format(item.item.price.value ?? 0)} NP
+                  {intl.format(getNpPriceValue(entry.item.price) ?? 0)} NP
                 </Text>
               ))}
             </Flex>
@@ -138,7 +144,7 @@ export const RestockWrappedCard = (props: RestockWrappedCardProps) => {
               {t('Restock.favorite-shop').toUpperCase()}
             </Heading>
             <Text fontSize={'md'} fontWeight={700} textAlign={'right'}>
-              {restockShopInfo[stats.mostPopularShop.shopId].name}
+              {restockShopInfo[stats.mostPopularShop.shopId]?.name ?? t('Restock.unknown-shop')}
             </Text>
           </Flex>
         </Flex>
