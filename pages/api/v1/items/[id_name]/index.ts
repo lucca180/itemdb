@@ -13,7 +13,6 @@ import { rawToItemData } from '../many';
 // import { getNCValue } from '../../mall/[iid]';
 import { UTCDate } from '@date-fns/utc';
 import { LogService } from '@services/ActionLogService';
-import { ITEM_COLOR_SOURCE, ITEM_COLOR_TYPE } from '@utils/item/itemColorSource';
 import { getOrCreateColorThiefColors } from '@utils/item/itemColorThief';
 import { getImageId } from '@utils/item/imageId';
 import { createItemSlug } from '@utils/item/itemSlug';
@@ -202,7 +201,7 @@ export const getItem = async (id_name: number | string, includeFlags = false) =>
       o.pricedAt as owlsPriced, o.value as owlsValue, o.valueMin as owlsValueMin, o.isVolatile as owlsIsVolatile,
       n.price as ncPrice, n.saleBegin, n.saleEnd, n.discountBegin, n.discountEnd, n.discountPrice
     FROM Items as a
-    LEFT JOIN ItemColor as b on a.image_id = b.image_id and b.type = ${ITEM_COLOR_TYPE}
+    LEFT JOIN ItemColor as b on a.image_id = b.image_id and b.type = 'main'
     LEFT JOIN ncValues as d on d.item_iid = a.internal_id and d.isLatest = 1
     LEFT JOIN owlsPrice as o on o.item_iid = a.internal_id and o.isLatest = 1
     LEFT JOIN itemPrices as c on c.item_iid = a.internal_id and c.isLatest = 1
@@ -220,7 +219,7 @@ export const getItem = async (id_name: number | string, includeFlags = false) =>
 
   // Live safety net for images the backfill hasn't reached (or a new item that slipped in
   // outside the ingest queue): generate and persist `main` on the fly if it's still missing.
-  if (ITEM_COLOR_SOURCE === 'colorthief' && !item.color?.hex) {
+  if (!item.color?.hex) {
     const generated = await getOrCreateColorThiefColors(item);
     if (generated) item.color = generated;
   }

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ImageResponse } from 'next/og';
 import { createCanvas, type Image } from '@napi-rs/canvas';
-import { Vibrant } from 'node-vibrant/node';
+import { getSwatches } from 'colorthief';
 import type { CSSProperties } from 'react';
 
 export { GOAL_SIZES } from './config';
@@ -63,11 +63,13 @@ export type Palette = { ink: string; accent: string; light: string };
 export async function getPalette(buf: Buffer, source: string): Promise<Palette> {
   const fallback = { ink: '#555555', accent: '#888888', light: '#cccccc' };
   try {
-    const p = await Vibrant.from(buf).getPalette();
+    const p = await getSwatches(buf);
+    const hex = (...roles: (keyof typeof p)[]) =>
+      roles.map((r) => p[r]?.color.hex()).find((h) => !!h);
     return {
-      ink: p.DarkVibrant?.hex ?? p.DarkMuted?.hex ?? p.Muted?.hex ?? fallback.ink,
-      accent: p.Vibrant?.hex ?? p.LightVibrant?.hex ?? p.Muted?.hex ?? fallback.accent,
-      light: p.LightVibrant?.hex ?? p.LightMuted?.hex ?? p.Vibrant?.hex ?? fallback.light,
+      ink: hex('DarkVibrant', 'DarkMuted', 'Muted') ?? fallback.ink,
+      accent: hex('Vibrant', 'LightVibrant', 'Muted') ?? fallback.accent,
+      light: hex('LightVibrant', 'LightMuted', 'Vibrant') ?? fallback.light,
     };
   } catch (e) {
     console.error('[goal-counter] palette failed', source, e);

@@ -19,7 +19,7 @@ export const defaultFilters: SearchFilters = {
   restockIncludeUnpriced: false,
   colorTolerance: '750',
   // Empty = "no explicit choice": queryBuilder.ts falls back to the item's own accent color
-  // (ITEM_COLOR_TYPE, following ITEM_COLOR_SOURCE) instead of a hardcoded named swatch. A
+  // (`main`) instead of a hardcoded named swatch. A
   // real value here (e.g. 'vibrant') only happens when the user picks one from the dropdown.
   colorType: '',
   sortBy: 'name',
