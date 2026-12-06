@@ -37,6 +37,7 @@ const DashboardOptionsModal = dynamic(() => import('@components/Modal/DashboardO
 });
 
 const MIN_SCRIPT_VERSION = 201;
+const MAX_IMPORT_RETRIES = 10;
 
 export type RestockDashboardToolbarProps = {
   filter: PeriodFilter;
@@ -73,20 +74,24 @@ export function RestockDashboardToolbar({
     }
   };
 
-  const handleImport = () => {
+  const handleImport = (retry = 0) => {
     if (typeof window === 'undefined') return;
     clearImportRetryTimer();
 
     setImportCount(null);
 
     if (!window.itemdb_restock) {
-      console.warn('itemdb_restock not found');
       setNoScript('notFound');
       setImportCount(0);
 
-      retryTimerRef.current = setTimeout(() => {
-        handleImport();
-      }, 1000);
+      // the userscript may inject after hydration, so retry a few times before giving up
+      if (retry < MAX_IMPORT_RETRIES) {
+        retryTimerRef.current = setTimeout(() => {
+          handleImport(retry + 1);
+        }, 1000);
+      } else {
+        console.warn('itemdb_restock not found');
+      }
 
       return;
     }
