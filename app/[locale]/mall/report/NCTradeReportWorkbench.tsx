@@ -38,6 +38,7 @@ import {
   BsTrash3,
 } from 'react-icons/bs';
 import { useAuth } from '@utils/auth';
+import { trackEventWhenReady } from '@utils/umami';
 import MainLink from '@components/Utils/MainLink';
 import { NCTradeHistoryCard } from '@app/_components/Item/NCTrade/NCTradeHistoryCard';
 import { tradeReportToLebronTrade } from '@utils/item/ncTrades';
@@ -79,7 +80,32 @@ type NCTradeReportWorkbenchProps = {
 
 type DateMode = 'today' | 'yesterday' | 'custom';
 
+type ItemAddSource = 'search' | 'free-text' | 'staple';
+
 const emptySubscribe = () => () => {};
+
+// Umami funnel: never send item names, notes or PV values typed by the user
+const trackReportEvent = (event: string, data?: Record<string, string | number | boolean>) => {
+  window.umami?.track(event, data);
+};
+
+const getSubmitErrorCode = (error: unknown) => {
+  if (!axios.isAxiosError(error)) return 'unknown';
+  return String(error.response?.status ?? 'network');
+};
+
+const getInvalidReason = (
+  offered: ReportTradeItem[],
+  received: ReportTradeItem[],
+  tooLong: boolean
+) => {
+  if (offered.length === 0 || received.length === 0) return 'empty-side';
+  if (tooLong) return 'too-long';
+  const pvError = [...offered, ...received]
+    .map((item) => getPVErrorCode(item.personalValue))
+    .find(Boolean);
+  return pvError ? `pv-${pvError}` : 'quantity';
+};
 
 export function NCTradeReportSkeleton() {
   return (
@@ -103,6 +129,14 @@ export function NCTradeReportWorkbench({
 
   const effectiveUser = authUser ?? initialUser;
   const canReport = Boolean(effectiveUser && !effectiveUser.banned);
+
+  // once per page view (effects run twice under StrictMode)
+  const trackedGate = useRef(false);
+  useEffect(() => {
+    if (canReport || trackedGate.current) return;
+    trackedGate.current = true;
+    trackEventWhenReady('nc-report-login-gate-view');
+  }, [canReport]);
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -203,6 +237,18 @@ function WorkbenchInner({
 
   const customDateInputRef = useRef<HTMLInputElement>(null);
 
+  // once per mount: did the user come back to a saved draft or pending failed reports?
+  const trackedRestore = useRef(false);
+  useEffect(() => {
+    if (trackedRestore.current) return;
+    trackedRestore.current = true;
+    if (!hasInitialContent && initialFailed.length === 0) return;
+    trackEventWhenReady('nc-report-restored', {
+      draft: hasInitialContent,
+      saved: initialFailed.length,
+    });
+  }, [hasInitialContent, initialFailed.length]);
+
   useEffect(() => {
     const hasContent = offered.length > 0 || received.length > 0 || notes.trim().length > 0;
     if (!hasContent || submittedTrade) {
@@ -283,6 +329,8 @@ function WorkbenchInner({
   };
 
   const addSearchItem = (side: TradeSide, result: ItemData | string) => {
+    const source: ItemAddSource = typeof result === 'string' ? 'free-text' : 'search';
+    trackReportEvent('nc-report-add-item', { side, source });
     setShowErrors(false);
     setHasSubmitError(false);
     setSubmittedTrade(null);
@@ -295,6 +343,7 @@ function WorkbenchInner({
   };
 
   const addStaple = (side: TradeSide, staple: StaplePreset) => {
+    trackReportEvent('nc-report-add-item', { side, source: 'staple', staple: staple.key });
     setShowErrors(false);
     setHasSubmitError(false);
     setSubmittedTrade(null);
@@ -323,6 +372,7 @@ function WorkbenchInner({
   };
 
   const swapSides = () => {
+    trackReportEvent('nc-report-swap');
     setOffered(received);
     setReceived(offered);
   };
@@ -341,7 +391,21 @@ function WorkbenchInner({
   };
 
   const handleSubmit = async () => {
+    const submitData = {
+      dateMode,
+      items: offered.length + received.length,
+      hasNotes: notes.trim().length > 0,
+      balance: balance.key,
+      retry: hasSubmitError,
+      restoredDraft: Boolean(restoredDraftAt),
+    };
+
     if (!canSubmit) {
+      trackReportEvent('nc-report-submit', {
+        ...submitData,
+        result: 'invalid',
+        reason: getInvalidReason(offered, received, offeredTooLong || receivedTooLong),
+      });
       setShowErrors(true);
       return;
     }
@@ -356,10 +420,16 @@ function WorkbenchInner({
       const res = await axios.post('/api/v1/mall/trades', payload);
       if (res.status !== 200) throw new Error('Error submitting trade');
 
+      trackReportEvent('nc-report-submit', { ...submitData, result: 'success' });
       saveDraftToStorage(null);
       setRestoredDraftAt(null);
       setSubmittedTrade(tradeReportToLebronTrade(payload));
-    } catch {
+    } catch (error) {
+      trackReportEvent('nc-report-submit', {
+        ...submitData,
+        result: 'error',
+        code: getSubmitErrorCode(error),
+      });
       const summary = `${formatLebronSide(offered)} ⇄ ${formatLebronSide(received)}`;
       const trimmedNotes = notes.trim();
 
@@ -404,8 +474,14 @@ function WorkbenchInner({
       const res = await axios.post('/api/v1/mall/trades', payload);
       if (res.status !== 200) throw new Error('Error submitting trade');
 
+      trackReportEvent('nc-report-saved-action', { action: 'retry', result: 'success' });
       setFailedReports((prev) => prev.filter((item) => item.id !== failed.id));
-    } catch {
+    } catch (error) {
+      trackReportEvent('nc-report-saved-action', {
+        action: 'retry',
+        result: 'error',
+        code: getSubmitErrorCode(error),
+      });
       setRetryFailedId(failed.id);
       setFailedReports((prev) =>
         prev.map((item) =>
@@ -418,6 +494,7 @@ function WorkbenchInner({
   };
 
   const handleLoadFailedIntoEditor = (failed: FailedTradeRecord) => {
+    trackReportEvent('nc-report-saved-action', { action: 'edit' });
     setOffered(failed.offered);
     setReceived(failed.received);
     setNotes(failed.notes);
@@ -456,7 +533,15 @@ function WorkbenchInner({
               })}
             </Text>
           </Flex>
-          <Button size="2xs" variant="ghost" colorPalette="yellow" onClick={resetForNext}>
+          <Button
+            size="2xs"
+            variant="ghost"
+            colorPalette="yellow"
+            onClick={() => {
+              trackReportEvent('nc-report-clear', { from: 'draft-banner' });
+              resetForNext();
+            }}
+          >
             {t('Owls.discard-draft')}
           </Button>
         </Flex>
@@ -546,9 +631,10 @@ function WorkbenchInner({
                     size="xs"
                     variant="ghost"
                     colorPalette="red"
-                    onClick={() =>
-                      setFailedReports((prev) => prev.filter((entry) => entry.id !== failed.id))
-                    }
+                    onClick={() => {
+                      trackReportEvent('nc-report-saved-action', { action: 'delete' });
+                      setFailedReports((prev) => prev.filter((entry) => entry.id !== failed.id));
+                    }}
                   >
                     <BsTrash3 />
                   </IconButton>
@@ -584,7 +670,14 @@ function WorkbenchInner({
           <Box w="100%" maxW="480px">
             <NCTradeHistoryCard trade={submittedTrade} />
           </Box>
-          <Button colorPalette="yellow" size="md" onClick={resetForNext}>
+          <Button
+            colorPalette="yellow"
+            size="md"
+            onClick={() => {
+              trackReportEvent('nc-report-send-another');
+              resetForNext();
+            }}
+          >
             {t('Owls.send-another-trade')}
           </Button>
         </Flex>
@@ -632,7 +725,14 @@ function WorkbenchInner({
                     <BsCloudCheck />
                     <Text>{t('Owls.draft-saved')}</Text>
                   </Flex>
-                  <Button size="xs" variant="ghost" onClick={resetForNext}>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      trackReportEvent('nc-report-clear', { from: 'toolbar' });
+                      resetForNext();
+                    }}
+                  >
                     {t('Owls.clear-form')}
                   </Button>
                 </>
@@ -876,7 +976,14 @@ function WorkbenchInner({
 
               <Flex gap={2} flexShrink={0} flexWrap="wrap">
                 {hasSubmitError && (
-                  <Button size="md" variant="outline" onClick={resetForNext}>
+                  <Button
+                    size="md"
+                    variant="outline"
+                    onClick={() => {
+                      trackReportEvent('nc-report-clear', { from: 'submit-error' });
+                      resetForNext();
+                    }}
+                  >
                     {t('Owls.clear-editor-saved')}
                   </Button>
                 )}
@@ -1131,7 +1238,13 @@ function WorkbenchSidePanel({
                           variant={isPicked ? 'solid' : 'outline'}
                           colorPalette={isPicked ? 'yellow' : 'gray'}
                           borderColor={isPicked ? undefined : 'whiteAlpha.250'}
-                          onClick={() => onUpdate(item.id, { personalValue: chip.value })}
+                          onClick={() => {
+                            trackReportEvent('nc-report-pv-chip', {
+                              kind: chip.kind,
+                              range: chip.value.includes('-'),
+                            });
+                            onUpdate(item.id, { personalValue: chip.value });
+                          }}
                         >
                           {chipLabel}
                         </Button>

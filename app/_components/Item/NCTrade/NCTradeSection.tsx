@@ -10,7 +10,7 @@ import { cookies } from 'next/headers';
 import { Badge, Center, Flex, Link, Stat, Text } from '@chakra-ui/react';
 import { TbGiftOff } from 'react-icons/tb';
 import { getTranslations } from 'next-intl/server';
-import { Link as I18nLink } from '@i18n/navigation';
+import MainLink from '@components/Utils/MainLink';
 import CardBase from '@components/Card/CardBase';
 import MatchTable from '@app/_components/Item/NCTrade/MatchTable';
 import TradeInsights from '@app/_components/Item/NCTrade/TradeInsights';
@@ -60,7 +60,9 @@ async function NCTradeOwlsCta() {
       {t.rich('ItemPage.report-owls-cta', {
         Link: (chunk) => (
           <Link asChild color="whiteAlpha.800">
-            <I18nLink href="/mall/report?utm_content=owls-cta">{chunk}</I18nLink>
+            <MainLink href="/mall/report" trackEvent="nc-report-cta" trackEventLabel="item-owls">
+              {chunk}
+            </MainLink>
           </Link>
         ),
       })}
