@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/generated/client';
 import { LebronTrade, NCTradeItem, NCTradeReport } from '../../../../types';
 import { CheckAuth } from '../../../../utils/googleCloud';
 import { getClientIp } from '@utils/api/clientIp';
+import { formatLebronTradeSide, normalizeLebronPV } from '@utils/item/ncTrades';
 import { UTCDate } from '@date-fns/utc';
 const LEBRON_URL = process.env.LEBRON_API_URL;
 
@@ -96,39 +97,26 @@ async function POST(req: NextApiRequest, res: NextApiResponse<any>) {
 }
 
 const tradeReportToOwlsTrade = (report: NCTradeReport): LebronTrade => {
-  const trade: LebronTrade = {
+  return {
     tradeDate: format(new UTCDate(report.date), 'yyyy-MM-dd') as any,
     notes: report.notes,
-    itemsSent: '',
-    itemsReceived: '',
+    itemsSent: formatLebronTradeSide(report.offered),
+    itemsReceived: formatLebronTradeSide(report.received),
   };
-
-  report.offered.forEach((item, i) => {
-    if (i > 0) trade.itemsSent += ' + ';
-    if (item.quantity > 1) trade.itemsSent += `${item.quantity}x `;
-    trade.itemsSent += `${item.itemName} (${item.personalValue})`;
-  });
-
-  report.received.forEach((item, i) => {
-    if (i > 0) trade.itemsReceived += ' + ';
-    if (item.quantity > 1) trade.itemsReceived += `${item.quantity}x `;
-    trade.itemsReceived += `${item.itemName} (${item.personalValue})`;
-  });
-
-  return trade;
 };
 
 const toTradeItem = (
   tradeItemRaw: NCTradeItem,
   type: 'offered' | 'received'
 ): Prisma.ncTradeItemsCreateManyTradeInput => {
+  const normalizedPV = normalizeLebronPV(tradeItemRaw.personalValue);
   const tradeItem: Prisma.ncTradeItemsCreateManyTradeInput = {
     item_iid: tradeItemRaw.item?.internal_id,
     item_name: tradeItemRaw.itemName || undefined,
     quantity: Number(tradeItemRaw.quantity),
-    personalValue: tradeItemRaw.personalValue,
-    pvMinValue: Number(tradeItemRaw.personalValue.split('-').at(0)),
-    pvMaxValue: Number(tradeItemRaw.personalValue.split('-').at(-1)),
+    personalValue: normalizedPV,
+    pvMinValue: Number(normalizedPV.split('-').at(0)),
+    pvMaxValue: Number(normalizedPV.split('-').at(-1)),
     type: type,
   };
 

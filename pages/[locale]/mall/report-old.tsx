@@ -69,7 +69,7 @@ const NcTradeReportPage = (props: NcTradeReportPageProps) => {
               {
                 position: 3,
                 name: 'Report Trade',
-                item: '/mall/report',
+                item: '/mall/report-old',
               },
             ]}
           />
@@ -162,8 +162,8 @@ NcTradeReportPage.getLayout = function getLayout(page: ReactElement, props: any)
 
   const canonical =
     props.locale === 'en'
-      ? `https://itemdb.com.br/mall/report`
-      : `https://itemdb.com.br/${props.locale}/mall/report`;
+      ? `https://itemdb.com.br/mall/report-old`
+      : `https://itemdb.com.br/${props.locale}/mall/report-old`;
 
   return (
     <Layout
@@ -172,6 +172,8 @@ NcTradeReportPage.getLayout = function getLayout(page: ReactElement, props: any)
         description: t('Owls.description'),
         themeColor: '#FDB927',
         canonical: canonical,
+        noindex: true,
+        nofollow: true,
         openGraph: {
           images: [
             {
