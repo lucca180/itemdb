@@ -91,6 +91,9 @@ export const allSpecies: { [id: string]: string } = {
   '56': 'Varwolf',
 };
 
+/** Single Pet Day capsule only — anchored so "... Capsule 5-Bundle" / "10-Bundle" don't match. */
+export const isPetDayCapsule = (name: string) => /Day Y\d+ Mini Mystery Capsule$/i.test(name);
+
 export const getSpeciesId = (species: string) => {
   if (!species) return null;
   const needle = petColorSlug(species);

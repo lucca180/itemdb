@@ -1,6 +1,6 @@
 import Color from 'color';
 import { NextApiRequest, NextApiResponse } from 'next';
-import { Vibrant } from 'node-vibrant/node';
+import { getSwatches } from 'colorthief';
 import { ColorType, UserList } from '../../../../../types';
 import { CheckAuth } from '../../../../../utils/googleCloud';
 import prisma from '../../../../../utils/prisma';
@@ -265,12 +265,15 @@ export const getImagePalette = async (
 ): Promise<Record<ColorType, Palette>> => {
   if (!skipCheck) CHECK_IMG_URL(image_url);
 
-  const palette = await Vibrant.from(image_url).getPalette();
+  // colorthief's Node loader hands the source to sharp(), which can't fetch remote URLs.
+  const res = await fetch(image_url);
+  if (!res.ok) throw new Error(`Failed to fetch ${image_url}: ${res.status}`);
+  const palette = await getSwatches(Buffer.from(await res.arrayBuffer()));
 
   const colors: any = {};
 
   for (const [key, val] of Object.entries(palette)) {
-    const color = Color.rgb(val?.rgb ?? [255, 255, 255]);
+    const color = Color.rgb((val?.color.array() as number[] | undefined) ?? [255, 255, 255]);
     const lab = color.lab().round().array();
     const hsv = color.hsv().round().array();
     const hex = color.hex();
@@ -283,7 +286,7 @@ export const getImagePalette = async (
       hex: hex,
 
       type: key.toLowerCase(),
-      population: val?.population ?? 0,
+      population: val?.color.population ?? 0,
     };
 
     colors[key.toLowerCase()] = colorData;

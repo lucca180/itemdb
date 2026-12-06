@@ -2,7 +2,6 @@ import Color from 'color';
 import { Prisma } from '@prisma/generated/client';
 import { SearchFilters } from '../../types';
 import { parseFilters } from '../parseFilters';
-import { ITEM_COLOR_TYPE } from '../item/itemColorSource';
 import { getLabCellsForBox } from '@utils/item/labCell';
 import {
   faerielandShops,
@@ -85,12 +84,12 @@ export function buildSearchQueryParts(options: BuildSearchQueryOptions): SearchQ
     ? 750
     : Number(filters.colorTolerance);
   // No explicit colorType filter (the common case — plain listing, not "search by color X")
-  // falls back to whichever type is the item's own accent color right now, so search result
-  // cards match every other card/page instead of always showing the `vibrant` swatch.
+  // falls back to the item's own accent color (`main`), so search result cards match every
+  // other card/page instead of always showing the `vibrant` swatch.
   const colorType =
     (filters.colorType as string) && validColorTypes.includes(filters.colorType.toLowerCase())
       ? filters.colorType
-      : ITEM_COLOR_TYPE;
+      : 'main';
 
   let categoryFilters = (filters.category as string[]) ?? [];
   let typeFilters = (filters.type as string[]) ?? [];

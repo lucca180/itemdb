@@ -1,6 +1,6 @@
 /**
  * INTERNAL MODULE — do not import this file directly. Go through `@services/ListService`
- * (enforced by `test/listItemsWrite.guard.test.ts`).
+ * (enforced by `tests/lists/listItemsWrite.guard.test.ts`).
  */
 /**
  * List contexts: shared notes (badge, markdown title/details, color) linked to some items of a

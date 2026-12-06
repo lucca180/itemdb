@@ -15,7 +15,7 @@ import {
   filterNPSeekingLists,
   filterNPTradingLists,
 } from '@app/_components/Item/Price/itemPriceUtils';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import type { PriceData, PriceMarker } from '@types';
 
@@ -33,7 +33,7 @@ export async function loadItemPriceHistory(internalId: number): Promise<ItemPric
     loadItemPriceMarkers(
       internalId,
       item.firstSeen,
-      shouldShowTradeLists(item, await getCachedNow())
+      shouldShowTradeLists(item, await getCachedTodayNST())
     ),
   ]);
 

@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import NcMallCard from '@components/Items/NCMallCard';
 import { loadNCMallData } from '@app/_components/Item/loadUtils';
 import { getNCMallDataDates } from '@app/_components/Item/NCMall/getNCMallDataDates';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import type { ItemData } from '@types';
 
 type Props = {
@@ -20,7 +20,11 @@ export function NCMallCardSection({ item }: Props) {
 }
 
 async function NCMallCardSectionContent({ item }: Props) {
-  const [ncMallData, now] = await Promise.all([loadNCMallData(item.internal_id), getCachedNow()]);
+  // Mall sales and discounts end at 23:59 NST: the NST day is enough to tell if they are on.
+  const [ncMallData, now] = await Promise.all([
+    loadNCMallData(item.internal_id),
+    getCachedTodayNST(),
+  ]);
   if (!ncMallData) return null;
 
   const { startDate, endDate } = getNCMallDataDates({

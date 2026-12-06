@@ -9,7 +9,7 @@ import {
   loadPetStyleForItem,
   type PetStyleLinkData,
 } from '@app/_components/Item/loadUtils';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { stylesComboHref, stylesUnknownHref } from '@utils/petStyles/paths';
 import { shouldShowTradeLists } from '@utils/utils';
 import type { ItemData } from '@types';
@@ -24,7 +24,7 @@ function petStyleBreadcrumbHref(petStyle: PetStyleLinkData): string {
 }
 
 async function ItemHeaderBreadcrumb({ item }: ItemHeaderProps) {
-  const includeTrade = shouldShowTradeLists(item, await getCachedNow());
+  const includeTrade = shouldShowTradeLists(item, await getCachedTodayNST());
   const isSpecial = (item.category ?? '').toLowerCase() === 'special';
   const [lists, petStyle] = await Promise.all([
     getOfficialItemLists(item.internal_id, includeTrade),

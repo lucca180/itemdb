@@ -4,6 +4,8 @@ export type AppRevalidationPayload = {
   tags: AppCacheTag[];
   /** Optional context for logs — not used for cache lookup. */
   context?: { internalId: number } | { slug: string };
+  /** Expire the tags immediately instead of stale-while-revalidate (see revalidateAppCacheTags). */
+  immediate?: boolean;
 };
 
 function getRevalidateSecret(): string | undefined {
@@ -16,7 +18,7 @@ function getSiteBaseUrl(): string {
 }
 
 export async function triggerAppRevalidation(payload: AppRevalidationPayload): Promise<void> {
-  const { tags, context } = payload;
+  const { tags, context, immediate } = payload;
 
   if (tags.length === 0) return;
 
@@ -36,7 +38,7 @@ export async function triggerAppRevalidation(payload: AppRevalidationPayload): P
     const response = await fetch(`${getSiteBaseUrl()}/api/internal/revalidate`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ tags, context }),
+      body: JSON.stringify({ tags, context, immediate }),
     });
 
     if (!response.ok) {

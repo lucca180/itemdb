@@ -3,14 +3,15 @@ import 'server-only';
 import { revalidateTag } from 'next/cache';
 import { ItemPrices, ItemProcess, Prisma } from '@prisma/generated/client';
 import { LogService } from '@services/ActionLogService';
-import { HomeRevalidateTags, itemRootTag, itemSectionTag } from '@utils/appCacheTags';
+import { itemRootTag } from '@utils/appCacheTags';
 import {
   computeItemProcessDiff,
   ItemProcessDiffEntry,
   parseConflictField,
 } from '@utils/manualCheck/itemProcessDiff';
 import prisma from '@utils/prisma';
-import { slugify } from '@utils/utils';
+import { revalidateItemPriceCaches } from '@utils/revalidateAppCacheTags';
+import { createItemSlug } from '@utils/item/itemSlug';
 import { decodeItemTextFields } from '@utils/item/itemFieldMerge';
 import { buildNewItemFields, mergeItemProcessRows } from '@utils/item/processItemQueue';
 import { detectWearable } from '@utils/item/detectWearable';
@@ -149,6 +150,28 @@ export async function resolveManualCheck(
   body: ResolveManualCheckRequest,
   user: User
 ): Promise<{ success: true; createdId?: number }> {
+  const result = await applyManualCheckAction(itemId, body, user);
+
+  await LogService.createLog(
+    'manualCheck',
+    {
+      type: String(body.type),
+      action: String(body.action),
+      checkID: Number(body.checkID),
+      field: body.type === 'info' ? String(body.correctInfo?.field ?? '') || null : null,
+    },
+    itemId.toString(),
+    user.id
+  );
+
+  return result;
+}
+
+async function applyManualCheckAction(
+  itemId: number,
+  body: ResolveManualCheckRequest,
+  user: User
+): Promise<{ success: true; createdId?: number }> {
   const { type, action, checkID, correctInfo } = body;
 
   if (type === 'inflation') {
@@ -183,7 +206,7 @@ export async function resolveManualCheck(
         },
       });
 
-      if (check.item_iid) revalidateItemPrices(check.item_iid);
+      if (check.item_iid) revalidateItemPriceCaches(check.item_iid);
       return { success: true };
     }
 
@@ -207,7 +230,7 @@ export async function resolveManualCheck(
         },
       });
 
-      if (check.item_iid) revalidateItemPrices(check.item_iid);
+      if (check.item_iid) revalidateItemPriceCaches(check.item_iid);
       return { success: true };
     }
   }
@@ -288,28 +311,7 @@ async function handleItemUpdate(id: number, field: string, value: unknown, user:
   let image_id = '';
 
   if (field === 'name') {
-    itemSlug = slugify(String(value));
-
-    const dbSlugItems = await prisma.items.findMany({
-      where: {
-        slug: {
-          startsWith: itemSlug,
-        },
-        NOT: {
-          internal_id: Number(id),
-        },
-      },
-    });
-
-    if (dbSlugItems.length > 0) {
-      const regex = new RegExp(`^${itemSlug}-\\d+$`);
-
-      const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-
-      if (sameSlug.length > 0) {
-        itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-      }
-    }
+    itemSlug = await createItemSlug(String(value), { excludeId: Number(id) });
   }
 
   if (field === 'image') {
@@ -371,17 +373,7 @@ async function handleForceCreate(targetId: number, checkID: number, user: User, 
     process.isWearable = await detectWearable(process.image ?? '').catch(() => false);
   }
 
-  let itemSlug = slugify(process.name);
-  const dbSlugItems = await prisma.items.findMany({
-    where: { slug: { startsWith: itemSlug } },
-    select: { slug: true },
-  });
-
-  if (dbSlugItems.length > 0) {
-    const regex = new RegExp(`^${itemSlug}(-\\d+)?$`);
-    const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-    if (sameSlug.length > 0) itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-  }
+  const itemSlug = await createItemSlug(process.name);
 
   const fields = buildNewItemFields(process, itemSlug);
 
@@ -414,10 +406,4 @@ async function handleForceCreate(targetId: number, checkID: number, user: User, 
   revalidateTag(itemRootTag(created.internal_id), 'max');
 
   return created;
-}
-
-function revalidateItemPrices(itemId: number): void {
-  revalidateTag(itemRootTag(itemId), 'max');
-  revalidateTag(itemSectionTag(itemId, 'np-prices'), 'max');
-  revalidateTag(HomeRevalidateTags.latestPrices, 'max');
 }

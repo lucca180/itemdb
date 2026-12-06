@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { ItemData, User } from '../../../../../types';
-import { getItemFindAtLinks, isMissingInfo, slugify } from '../../../../../utils/utils';
+import { getItemFindAtLinks, isMissingInfo } from '../../../../../utils/utils';
 import prisma from '../../../../../utils/prisma';
 import { Items, Prisma } from '@prisma/generated/client';
 import { CheckAuth } from '../../../../../utils/googleCloud';
@@ -13,9 +13,9 @@ import { rawToItemData } from '../many';
 // import { getNCValue } from '../../mall/[iid]';
 import { UTCDate } from '@date-fns/utc';
 import { LogService } from '@services/ActionLogService';
-import { ITEM_COLOR_SOURCE, ITEM_COLOR_TYPE } from '@utils/item/itemColorSource';
 import { getOrCreateColorThiefColors } from '@utils/item/itemColorThief';
 import { getImageId } from '@utils/item/imageId';
+import { createItemSlug } from '@utils/item/itemSlug';
 
 const DISABLE_SALE_STATS = process.env.DISABLE_SALE_STATS === 'true';
 // const NC_VALUES_TYPE = process.env.NC_VALUES_TYPE; // 'itemdb' or 'lebron'
@@ -106,28 +106,7 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
   let itemSlug: string | undefined = undefined;
 
   if (originalItem && itemData.name !== originalItem.name) {
-    itemSlug = slugify(itemData.name);
-
-    const dbSlugItems = await prisma.items.findMany({
-      where: {
-        slug: {
-          startsWith: itemSlug,
-        },
-        NOT: {
-          internal_id: internal_id,
-        },
-      },
-    });
-
-    if (dbSlugItems.length > 0) {
-      const regex = new RegExp(`^${itemSlug}(-\\d+)?$`);
-
-      const sameSlug = dbSlugItems.filter((x) => regex.test(x.slug ?? ''));
-
-      if (sameSlug.length > 0) {
-        itemSlug = `${itemSlug}-${sameSlug.length + 1}`;
-      }
-    }
+    itemSlug = await createItemSlug(itemData.name, { excludeId: internal_id });
   }
 
   let addedAt: Date | undefined = undefined;
@@ -222,7 +201,7 @@ export const getItem = async (id_name: number | string, includeFlags = false) =>
       o.pricedAt as owlsPriced, o.value as owlsValue, o.valueMin as owlsValueMin, o.isVolatile as owlsIsVolatile,
       n.price as ncPrice, n.saleBegin, n.saleEnd, n.discountBegin, n.discountEnd, n.discountPrice
     FROM Items as a
-    LEFT JOIN ItemColor as b on a.image_id = b.image_id and b.type = ${ITEM_COLOR_TYPE}
+    LEFT JOIN ItemColor as b on a.image_id = b.image_id and b.type = 'main'
     LEFT JOIN ncValues as d on d.item_iid = a.internal_id and d.isLatest = 1
     LEFT JOIN owlsPrice as o on o.item_iid = a.internal_id and o.isLatest = 1
     LEFT JOIN itemPrices as c on c.item_iid = a.internal_id and c.isLatest = 1
@@ -240,7 +219,7 @@ export const getItem = async (id_name: number | string, includeFlags = false) =>
 
   // Live safety net for images the backfill hasn't reached (or a new item that slipped in
   // outside the ingest queue): generate and persist `main` on the fly if it's still missing.
-  if (ITEM_COLOR_SOURCE === 'colorthief' && !item.color?.hex) {
+  if (!item.color?.hex) {
     const generated = await getOrCreateColorThiefColors(item);
     if (generated) item.color = generated;
   }

@@ -73,8 +73,9 @@ export async function loadCombosByColorSlug(
 
 export async function loadRecentlyReleasedCombos(limit = 16): Promise<RainbowPoolComboTile[]> {
   'use cache';
+  // The color and style syncs revalidate PET_COLORS_CACHE_TAG when something changes
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife({ stale: 600, revalidate: 60 * 60, expire: 24 * 60 * 60 });
 
   const colors = await getAllNeopetsColors();
   return listRecentlyReleasedCombos(colors, limit);

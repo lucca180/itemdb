@@ -10,6 +10,7 @@ const ignoreErrors = [
   'MaxListenersExceededWarning',
   "The requested resource isn't a valid image",
   'The command was aborted',
+  'Redis command got no reply before its deadline',
 ];
 
 function tracesSampler({

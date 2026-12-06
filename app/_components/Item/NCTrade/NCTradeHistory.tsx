@@ -3,6 +3,7 @@
 import { Button, Center, Flex, Link, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { Link as I18nLink } from '@i18n/navigation';
+import MainLink from '@components/Utils/MainLink';
 import { NCTradeHistoryCard } from '@app/_components/Item/NCTrade/NCTradeHistoryCard';
 import { prepareNCTradeHistory } from '@app/_components/Item/NCTrade/ncTradeHistoryUtils';
 import type { ItemData, LebronTrade, NCTradeReport } from '@types';
@@ -24,9 +25,13 @@ export function NCTradeHistory({ item, ncTrades, tradeHistory = [] }: Props) {
           {t('ItemPage.no-trade-history')}.
         </Text>
         <Button asChild size="xs">
-          <I18nLink href="/mall/report" prefetch={false}>
+          <MainLink
+            href="/mall/report"
+            trackEvent="nc-report-cta"
+            trackEventLabel="item-no-history"
+          >
             {t('ItemPage.report-your-nc-trades')}
-          </I18nLink>
+          </MainLink>
         </Button>
       </Center>
     );

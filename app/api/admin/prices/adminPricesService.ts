@@ -1,10 +1,9 @@
 import 'server-only';
 
-import { revalidateTag } from 'next/cache';
 import { isValid } from 'date-fns';
 import { UTCDate } from '@date-fns/utc';
-import { HomeRevalidateTags, itemRootTag, itemSectionTag } from '@utils/appCacheTags';
 import prisma from '@utils/prisma';
+import { revalidateItemPriceCaches } from '@utils/revalidateAppCacheTags';
 import { doProcessPrices, MAX_PAST_DAYS } from '@pages/api/v1/prices/process';
 import type { ItemPrices } from '@prisma/generated/client';
 import type { User } from '@types';
@@ -50,12 +49,6 @@ function parseNumber(value: unknown): number {
     throw new AdminPricesInputError('Invalid input');
   }
   return n;
-}
-
-function revalidateItemPrices(itemId: number): void {
-  revalidateTag(itemRootTag(itemId), 'max');
-  revalidateTag(itemSectionTag(itemId, 'np-prices'), 'max');
-  revalidateTag(HomeRevalidateTags.latestPrices, 'max');
 }
 
 export async function createAdminPrice(body: CreateAdminPriceRequest): Promise<ItemPrices> {
@@ -108,7 +101,7 @@ export async function createAdminPrice(body: CreateAdminPriceRequest): Promise<I
     },
   });
 
-  revalidateItemPrices(item_iid);
+  revalidateItemPriceCaches(item_iid);
   return newPrice;
 }
 
@@ -147,7 +140,7 @@ export async function processAdminPrices(
   }
 
   const result = await doProcessPrices(priceProcess, [item_iid], true);
-  revalidateItemPrices(item_iid);
+  revalidateItemPriceCaches(item_iid);
 
   const created = result.priceAddList.find((x) => x.item_iid === item_iid);
 
@@ -213,7 +206,7 @@ export async function editAdminPrice(
     user.id
   );
 
-  revalidateItemPrices(item_iid);
+  revalidateItemPriceCaches(item_iid);
   return updated;
 }
 
@@ -250,7 +243,7 @@ export async function deleteAdminPrice(priceId: number, user: User): Promise<tru
   }
 
   if (originalPrice.item_iid) {
-    revalidateItemPrices(originalPrice.item_iid);
+    revalidateItemPriceCaches(originalPrice.item_iid);
   }
 
   return true;

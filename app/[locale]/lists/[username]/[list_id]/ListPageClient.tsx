@@ -208,8 +208,10 @@ export function ListPageClient({
     void state.handleOpenFilters();
   };
 
+  // grouping by context replaces the highlight section: highlighted items go to their groups
   const highlightIds = state.displayedItemInfoIds.filter(
     (id) =>
+      !showContextGroups &&
       state.itemInfo[id].isHighlight &&
       (!state.itemInfo[id].isHidden || state.isEdit || state.onlyHidden)
   );
@@ -728,7 +730,7 @@ export function ListPageClient({
                   list={state.list}
                   sortType={state.sortInfo.sortBy}
                   onClick={state.selectItem}
-                  ids={state.mainItemIds}
+                  ids={state.displayedItemInfoIds}
                   showHidden={state.onlyHidden}
                   itemInfo={state.itemInfo}
                   items={state.items}

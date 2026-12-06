@@ -24,13 +24,29 @@ async function fetchManyItemDataByIids(internalIds: number[]): Promise<ItemData[
   return Object.values(items).sort((a, b) => a.internal_id - b.internal_id);
 }
 
+/**
+ * Lifetime of the odds by how many openings back them. New openings don't revalidate the drops
+ * tag (only admin drop edits and capsule syncs do), so time is what refreshes the odds: fast
+ * while one opening still moves them, slow once they settle (one opening moves a rate by at most
+ * ~100/N pp).
+ */
+function applyDropOddsCacheLife(openings: number) {
+  if (openings >= 250) cacheLife({ stale: 300, revalidate: 60 * 60, expire: 24 * 60 * 60 });
+  else if (openings >= 100) cacheLife({ stale: 300, revalidate: 10 * 60, expire: 60 * 60 });
+  else cacheLife('itemFast');
+}
+
 const loadItemOpenableMetaCached = cache(
   async (internalId: number): Promise<ItemOpenable | null> => {
     'use cache';
     applyItemSectionCacheTags(internalId, 'drops');
-    cacheLife('itemFast');
-    if (SKIP_ITEMS.includes(internalId)) return null;
-    return getItemDrops(internalId);
+    if (SKIP_ITEMS.includes(internalId)) {
+      cacheLife('itemFast');
+      return null;
+    }
+    const openable = await getItemDrops(internalId);
+    applyDropOddsCacheLife(openable?.openings ?? 0);
+    return openable;
   }
 );
 
@@ -45,7 +61,9 @@ export const loadDropItemCardData = cache(
   async (parentInternalId: number, dropInternalIds: number[]): Promise<ItemData[]> => {
     'use cache';
     applyItemSectionCacheTags(parentInternalId, 'drop-items');
-    cacheLife('itemFast');
+    // The dropped items' own data (prices included). Only the parent's drop edits revalidate this
+    // tag, so changes to the dropped items show up when it revalidates.
+    cacheLife('itemSection');
     if (dropInternalIds.length === 0) return [];
     // Caller must pass IDs already sorted — order is part of the cache key.
     return fetchManyItemDataByIids(dropInternalIds);

@@ -29,6 +29,8 @@ export type MallHubCacheTag = (typeof MALL_HUB_CACHE_TAGS)[number];
  * Every `'use cache'` loader on the item page should use `itemSectionCacheTags(id, scope)`.
  */
 export const ITEM_PAGE_CACHE_SCOPES = [
+  /** The item record itself (`getCachedItem`), current price included. */
+  'data',
   'mme',
   'dye',
   'recipes',
@@ -70,10 +72,7 @@ export type UserListsCacheTag = `user-lists-${string}`;
 export type UserMatchesCacheTag = `user-matches-${string}-${string}`;
 
 export type UserListsPageCacheTag =
-  | UserProfileCacheTag
-  | UserAchievementsCacheTag
-  | UserListsCacheTag
-  | UserMatchesCacheTag;
+  UserProfileCacheTag | UserAchievementsCacheTag | UserListsCacheTag | UserMatchesCacheTag;
 
 export const LIST_ITEM_CACHE_SCOPES = ['preload', 'full', 'full-owner'] as const;
 export type ListItemCacheScope = (typeof LIST_ITEM_CACHE_SCOPES)[number];
@@ -168,6 +167,13 @@ export const ItemRevalidateTags = {
   petpet: (internalId: number) => [itemSectionTag(internalId, 'petpet')] as const,
 
   colors: (internalId: number) => [itemSectionTag(internalId, 'colors')] as const,
+
+  /**
+   * A new current price: the item record (price shown across the page) and the price history.
+   * Revalidate with immediate expiry: a new price is critical.
+   */
+  prices: (internalId: number) =>
+    [itemSectionTag(internalId, 'data'), itemSectionTag(internalId, 'np-prices')] as const,
 
   /** Outfit / general preview regeneration. */
   preview: (internalId: number) =>

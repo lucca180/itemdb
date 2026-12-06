@@ -5,6 +5,8 @@ import { differenceInCalendarDays } from 'date-fns';
 import { processPrices3, type PriceSignals, type PriceSkipReason } from '@utils/prices/pricing3';
 import { handleInflation, PRICING, shouldUpdatePrice } from '@utils/prices/process-helpers';
 import pMap from 'p-map';
+import { HomeRevalidateTags, ItemRevalidateTags } from '@utils/appCacheTags';
+import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 
 export const MAX_DAYS = 30;
 export const MAX_PAST_DAYS = 60;
@@ -48,42 +50,49 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   const lastDays = new Date(Date.now() - MIN_LAST_UPDATE * 24 * 60 * 60 * 1000);
   const lastDaysFormated = lastDays.toISOString().split('T')[0];
 
+  // Group first, then check ItemPrices/PriceProcessHistory once per item instead of once per row.
   let query = prisma.$queryRaw`
-    SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt, count(*) OVER() AS full_count FROM PriceProcess2 p
-    WHERE 
-      addedAt >= ${maxPastFormated} AND
-      processed = 0 AND
+    SELECT g.item_iid, g.count, g.MAX_addedAt, count(*) OVER() AS full_count FROM (
+      SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2
+      WHERE
+        addedAt >= ${maxPastFormated} AND
+        processed = 0
+      GROUP BY item_iid
+      HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
+    ) g
+    WHERE
       NOT EXISTS (
-        SELECT 1 FROM ItemPrices a WHERE 
+        SELECT 1 FROM ItemPrices a WHERE
         a.addedAt >= ${lastDaysFormated}
-        and a.item_iid = p.item_iid 
+        and a.item_iid = g.item_iid
       ) AND
       NOT EXISTS (
         SELECT 1 FROM PriceProcessHistory b WHERE
-        b.item_iid = p.item_iid
+        b.item_iid = g.item_iid
       )
-    GROUP BY item_iid 
-    HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
     LIMIT 1
   ` as any;
 
   if (checkPopular)
     query = prisma.$queryRaw`
-      SELECT item_iid, COUNT(*) as count, count(*) OVER() AS full_count FROM PriceProcess2 p
-      WHERE 
-        addedAt >= ${lastDaysFormated} AND
-        processed = 0 AND
+      SELECT g.item_iid, g.count, count(*) OVER() AS full_count FROM (
+        SELECT item_iid, COUNT(*) as count FROM PriceProcess2
+        WHERE
+          addedAt >= ${lastDaysFormated} AND
+          processed = 0
+        GROUP BY item_iid
+        HAVING count >= 20
+      ) g
+      WHERE
         EXISTS (
-          SELECT 1 FROM ItemPrices a WHERE 
+          SELECT 1 FROM ItemPrices a WHERE
           a.addedAt >= ${lastDaysFormated}
-          and a.item_iid = p.item_iid 
+          and a.item_iid = g.item_iid
         ) AND
         NOT EXISTS (
           SELECT 1 FROM PriceProcessHistory b WHERE
-          b.item_iid = p.item_iid
+          b.item_iid = g.item_iid
         )
-      GROUP BY item_iid 
-      HAVING count >= 20
       LIMIT 1
   ` as any;
 
@@ -123,45 +132,52 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   const lastDays = new Date(Date.now() - MIN_LAST_UPDATE * 24 * 60 * 60 * 1000);
   const lastDaysFormated = lastDays.toISOString().split('T')[0];
 
+  // Group first, then check ItemPrices/PriceProcessHistory once per item instead of once per row.
   let query = prisma.$queryRaw`
-    SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2 p
-    WHERE 
-      addedAt >= ${maxPastFormated} AND
-      processed = 0 AND
+    SELECT g.item_iid, g.count, g.MAX_addedAt FROM (
+      SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2
+      WHERE
+        addedAt >= ${maxPastFormated} AND
+        processed = 0
+      GROUP BY item_iid
+      HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
+    ) g
+    WHERE
       NOT EXISTS (
-        SELECT 1 FROM ItemPrices a WHERE 
+        SELECT 1 FROM ItemPrices a WHERE
         a.addedAt >= ${lastDaysFormated}
-        and a.item_iid = p.item_iid 
+        and a.item_iid = g.item_iid
       ) AND
       NOT EXISTS (
         SELECT 1 FROM PriceProcessHistory b WHERE
-        b.item_iid = p.item_iid
+        b.item_iid = g.item_iid
       )
-    GROUP BY item_iid 
-    HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
-    ORDER BY MAX_addedAt asc
+    ORDER BY g.MAX_addedAt asc
     LIMIT ${groupByLimit} OFFSET ${page * groupByLimit}
   ` as any;
 
   if (checkPopular)
     query = prisma.$queryRaw`
-      SELECT item_iid, COUNT(*) as count FROM PriceProcess2 p
-        WHERE 
+      SELECT g.item_iid, g.count FROM (
+        SELECT item_iid, COUNT(*) as count FROM PriceProcess2
+        WHERE
           addedAt >= ${lastDaysFormated} AND
-          processed = 0 AND
-          EXISTS (
-            SELECT 1 FROM ItemPrices a WHERE 
-            a.addedAt >= ${lastDaysFormated}
-            and a.item_iid = p.item_iid 
-          ) AND
-          NOT EXISTS (
-            SELECT 1 FROM PriceProcessHistory b WHERE
-            b.item_iid = p.item_iid
-          )
-        GROUP BY item_iid 
+          processed = 0
+        GROUP BY item_iid
         HAVING count >= 30
-        ORDER BY count desc
-        LIMIT ${groupByLimit} OFFSET ${page * groupByLimit}
+      ) g
+      WHERE
+        EXISTS (
+          SELECT 1 FROM ItemPrices a WHERE
+          a.addedAt >= ${lastDaysFormated}
+          and a.item_iid = g.item_iid
+        ) AND
+        NOT EXISTS (
+          SELECT 1 FROM PriceProcessHistory b WHERE
+          b.item_iid = g.item_iid
+        )
+      ORDER BY g.count desc
+      LIMIT ${groupByLimit} OFFSET ${page * groupByLimit}
     ` as any;
 
   const groupBy2 = await query;
@@ -192,7 +208,25 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     },
   });
 
-  const { priceUpdate, priceProcessed, manualCheck } = await doProcessPrices(processList, ids);
+  const { priceUpdate, priceProcessed, manualCheck, updatedIDs } = await doProcessPrices(
+    processList,
+    ids
+  );
+
+  // Both calls run in parallel; triggerAppRevalidation never throws and skips empty tag lists.
+  const pricedIDs = updatedIDs.filter((id) => id > 0);
+  await Promise.all([
+    // One call per run: expire the item record and price history of every item with a new price,
+    // so item pages show it on the next request (admin flows revalidate their own item).
+    triggerAppRevalidation({
+      tags: pricedIDs.flatMap((id) => [...ItemRevalidateTags.prices(id)]),
+      immediate: true,
+    }),
+    // The home's latest prices refresh in the background (not critical enough to block the home)
+    triggerAppRevalidation({
+      tags: pricedIDs.length > 0 ? [HomeRevalidateTags.latestPrices] : [],
+    }),
+  ]);
 
   return res.send({
     priceUpdate,
@@ -315,6 +349,8 @@ export const doProcessPrices = async (
     priceProcessed: result[1],
     manualCheck: manualCheckList,
     priceAddList,
+    /** Items that got a new current price (manual-check prices excluded). */
+    updatedIDs,
     reasons,
   };
 };

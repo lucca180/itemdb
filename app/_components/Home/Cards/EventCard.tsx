@@ -1,12 +1,13 @@
 import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
+import { HOME_TRENDING_LIFE } from '@app/_components/Home/homeCacheLife';
 import { getTrendingCatLists } from '@pages/api/v1/beta/trending';
 import { CupCard } from '@components/Card/EventCard';
 
 async function getCachedEventLists(category: string, limit: number) {
   'use cache';
   cacheTag('home-event-card-lists');
-  cacheLife('homeSlow');
+  cacheLife(HOME_TRENDING_LIFE);
   return getTrendingCatLists(category, limit).catch(() => []);
 }
 

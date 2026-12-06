@@ -442,6 +442,53 @@ export function getNSTDayDiff(target: Date | string | number, now: Date | number
   return Math.round((toDayMs(target) - toDayMs(now)) / 86_400_000);
 }
 
+const nstWallClockFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+/** NST wall clock minus UTC at `at`, in ms (-8h in PST, -7h in PDT). */
+function getNSTOffsetMs(at: number) {
+  const parts = Object.fromEntries(
+    nstWallClockFormat.formatToParts(new Date(at)).map(({ type, value }) => [type, Number(value)])
+  );
+  const wallAsUTC = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+  return wallAsUTC - Math.floor(at / 1000) * 1000;
+}
+
+/** Instant (ms) of 00:00 NST on the given NST calendar day (`day` may overflow the month). */
+function getNSTMidnight(year: number, month: number, day: number) {
+  const wallAsUTC = Date.UTC(year, month - 1, day);
+  // Second pass: the offset at midnight itself (DST changes at 2am, never at midnight)
+  const guess = wallAsUTC - getNSTOffsetMs(wallAsUTC);
+  return wallAsUTC - getNSTOffsetMs(guess);
+}
+
+/** Instant (ms) the NST day containing `now` started. */
+export function getNSTDayStart(now: number) {
+  const [year, month, day] = nstDayKeyFormat.format(new Date(now)).split('-').map(Number);
+  return getNSTMidnight(year, month, day);
+}
+
+/** Instant (ms) the next NST day starts, after `now`. */
+export function getNextNSTDayStart(now: number) {
+  const [year, month, day] = nstDayKeyFormat.format(new Date(now)).split('-').map(Number);
+  return getNSTMidnight(year, month, day + 1);
+}
+
 export type ShopRestockSpecialDay = 'hpd' | 'tyrannia' | 'usukicon' | 'festival' | 'halloween';
 
 export const NORMAL_SHOP_RESTOCK_RARITY_MAX = 100;

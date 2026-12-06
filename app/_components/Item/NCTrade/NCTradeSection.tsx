@@ -10,7 +10,7 @@ import { cookies } from 'next/headers';
 import { Badge, Center, Flex, Link, Stat, Text } from '@chakra-ui/react';
 import { TbGiftOff } from 'react-icons/tb';
 import { getTranslations } from 'next-intl/server';
-import { Link as I18nLink } from '@i18n/navigation';
+import MainLink from '@components/Utils/MainLink';
 import CardBase from '@components/Card/CardBase';
 import MatchTable from '@app/_components/Item/NCTrade/MatchTable';
 import TradeInsights from '@app/_components/Item/NCTrade/TradeInsights';
@@ -28,11 +28,7 @@ import { NCTradePanelSkeleton } from '@app/_components/Item/NCTrade/NCTradePanel
 import { NCTradeTabBar } from '@app/_components/Item/NCTrade/NCTradeTabBar';
 import { NCTradeTabProvider } from '@app/_components/Item/NCTrade/NCTradeTabContext';
 import { NCTradeValueBadge } from '@app/_components/Item/NCTrade/NCTradeValueBadge';
-import {
-  loadLebronTradeHistory,
-  loadNCTradeInsights,
-  loadTradeLists,
-} from '@app/_components/Item/loadUtils';
+import { loadNCTradeInsights, loadTradeLists } from '@app/_components/Item/loadUtils';
 import type { InsightsResponse, ItemData, UserList } from '@types';
 
 type Props = {
@@ -64,7 +60,9 @@ async function NCTradeOwlsCta() {
       {t.rich('ItemPage.report-owls-cta', {
         Link: (chunk) => (
           <Link asChild color="whiteAlpha.800">
-            <I18nLink href="/mall/report?utm_content=owls-cta">{chunk}</I18nLink>
+            <MainLink href="/mall/report" trackEvent="nc-report-cta" trackEventLabel="item-owls">
+              {chunk}
+            </MainLink>
           </Link>
         ),
       })}
@@ -116,10 +114,9 @@ async function NCTradeTradeableCard({
   insights: InsightsResponse | null;
   hasInsights: boolean;
 }) {
-  const [t, lebronTrades] = await Promise.all([
-    getTranslations(),
-    loadLebronTradeHistory(item.internal_id, item.name),
-  ]);
+  // No Owls (Lebron) trades here: an external API that users expect fresh. They load with the
+  // Owls panel, which also fills the tab's count.
+  const t = await getTranslations();
   const seeking = filterSeekingLists(tradeLists);
   const trading = filterTradingLists(tradeLists);
   const defaultTab = hasInsights ? 'insights' : 'seeking';
@@ -137,7 +134,7 @@ async function NCTradeTradeableCard({
               insights: t('ItemPage.insights'),
               seeking: `${seeking.length} ${t('ItemPage.seeking')}`,
               trading: `${trading.length} ${t('ItemPage.trading')}`,
-              owls: `${Math.min(lebronTrades.length, 20)} ${t('ItemPage.owls-trades')}`,
+              owls: t('ItemPage.owls-trades'),
             }}
           />
           <Flex flex={1} flexFlow={{ base: 'column', md: 'row' }} gap={3}>

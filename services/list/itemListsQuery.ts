@@ -1,6 +1,6 @@
 /**
  * INTERNAL MODULE — do not import this file directly. Go through `@services/ListService`
- * (enforced by `test/listItemsWrite.guard.test.ts`).
+ * (enforced by `tests/lists/listItemsWrite.guard.test.ts`).
  */
 /**
  * Queries for the lists that hold one item (item page official/trade lists, NC Mall hub,

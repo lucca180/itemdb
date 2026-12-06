@@ -1,18 +1,25 @@
+'use client';
+
 import { Badge, Flex, Icon, Text, Tooltip } from '@chakra-ui/react';
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6';
-import { RestockStats } from '../../../types';
 import { useFormatter, useTranslations } from 'next-intl';
-import { msIntervalFormatted, restockShopInfo } from '../../../utils/utils';
+import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6';
 import { MdHelp } from 'react-icons/md';
-import { IntervalFormatted } from '../../Utils/IntervalFormatted';
+import { IntervalFormatted } from '@components/Utils/IntervalFormatted';
+import type {
+  RestockPastSummary,
+  RestockStatsSummary,
+} from '@app/[locale]/restock/dashboard/types';
+import { useAuth } from '@utils/auth';
+import { msIntervalFormatted, restockShopInfo } from '@utils/utils';
 
 type StatsCardProps = {
   label?: string;
   stat?: string;
   helpText?: string;
   blur?: boolean;
-  session: RestockStats;
-  pastSession?: RestockStats | null;
+  hideOnMisses?: boolean;
+  session: RestockStatsSummary;
+  pastSession?: RestockPastSummary | null;
   type: string;
 };
 
@@ -29,6 +36,10 @@ type StatsInfo = {
 };
 
 export const StatsCard = (props: StatsCardProps) => {
+  const { userPref } = useAuth();
+  const visiblePastSession = userPref?.dashboard_hidePrev ? null : props.pastSession;
+  const shouldBlur = Boolean(props.blur || (props.hideOnMisses && userPref?.dashboard_hideMisses));
+
   const {
     labelTooltip,
     label,
@@ -38,13 +49,12 @@ export const StatsCard = (props: StatsCardProps) => {
     badgeColor,
     helpText,
     badgeTooltip,
-  } = useStatsTypes(props.type, props.session, props.pastSession);
+  } = useStatsTypes(props.type, props.session, visiblePastSession);
 
   return (
     <Flex
       bg="blackAlpha.600"
-      filter={props.blur ? 'blur(10px)' : undefined}
-      // alignItems={'center'}
+      filter={shouldBlur ? 'blur(10px)' : undefined}
       borderRadius={'lg'}
       flexFlow={'column'}
       overflow={'hidden'}
@@ -99,8 +109,8 @@ export const StatsCard = (props: StatsCardProps) => {
 
 const useStatsTypes = (
   type: string,
-  sessionStats: RestockStats,
-  pastSession?: RestockStats | null
+  sessionStats: RestockStatsSummary,
+  pastSession?: RestockPastSummary | null
 ): StatsInfo => {
   const t = useTranslations();
   const formatter = useFormatter();
@@ -108,10 +118,13 @@ const useStatsTypes = (
   let badgeData = {};
   switch (type) {
     case 'successRate': {
-      const successRate = getSuccessRate(sessionStats);
+      const successRate = getSuccessRate(sessionStats.totalBought.count, sessionStats.totalClicks);
 
       if (pastSession && pastSession.totalClicks > 0) {
-        const pastSuccessRate = getSuccessRate(pastSession);
+        const pastSuccessRate = getSuccessRate(
+          pastSession.totalBoughtCount,
+          pastSession.totalClicks
+        );
         const diff = successRate - pastSuccessRate;
 
         if (diff !== 0) {
@@ -166,7 +179,7 @@ const useStatsTypes = (
     case 'bestBuy':
       return {
         label: t('Restock.most-expensive-item-bought'),
-        stat: `${formatter.number(sessionStats.mostExpensiveBought?.price.value ?? 0)} NP`,
+        stat: `${formatter.number(sessionStats.mostExpensiveBought?.price ?? 0)} NP`,
         helpText: sessionStats.mostExpensiveBought?.name ?? t('Restock.none'),
         ...badgeData,
       };
@@ -196,8 +209,8 @@ const useStatsTypes = (
       };
     case 'clickedAndLost':
       if (pastSession) {
-        const diff = sessionStats.totalLost.value - pastSession.totalLost.value;
-        const diffPercentage = getPercentDiff(diff, pastSession.totalLost.value);
+        const diff = sessionStats.totalLost.value - pastSession.totalLostValue;
+        const diffPercentage = getPercentDiff(diff, pastSession.totalLostValue);
 
         if (diffPercentage !== null) {
           badgeData = {
@@ -205,7 +218,7 @@ const useStatsTypes = (
             badgeIconType: diff > 0 ? 'up' : 'down',
             badgeColor: diff > 0 ? 'red' : 'green',
             badgeTooltip: t('Restock.from-x', {
-              0: `${formatter.number(pastSession.totalLost.value)} NP`,
+              0: `${formatter.number(pastSession.totalLostValue)} NP`,
             }),
           };
         }
@@ -222,15 +235,15 @@ const useStatsTypes = (
     case 'worstClickedAndLost':
       return {
         label: t('Restock.most-expensive-clicked-and-lost'),
-        stat: `${formatter.number(sessionStats.mostExpensiveLost?.price.value ?? 0)} NP`,
+        stat: `${formatter.number(sessionStats.mostExpensiveLost?.price ?? 0)} NP`,
         helpText: sessionStats.mostExpensiveLost?.name ?? t('Restock.none'),
         ...badgeData,
       };
     case 'fastestBuy':
       if (pastSession) {
         const diff =
-          (sessionStats.fastestBuy?.timediff ?? 0) - (pastSession.fastestBuy?.timediff ?? 0);
-        const diffPercentage = getPercentDiff(diff, pastSession.fastestBuy?.timediff ?? 0);
+          (sessionStats.fastestBuy?.timediff ?? 0) - (pastSession.fastestBuyTimediff ?? 0);
+        const diffPercentage = getPercentDiff(diff, pastSession.fastestBuyTimediff ?? 0);
 
         if (diffPercentage !== null) {
           badgeData = {
@@ -238,7 +251,7 @@ const useStatsTypes = (
             badgeIconType: diff > 0 ? 'up' : 'down',
             badgeColor: diff > 0 ? 'red' : 'green',
             badgeTooltip: t('Restock.from-x', {
-              0: msIntervalFormatted(pastSession.fastestBuy?.timediff ?? 0, true, 2),
+              0: msIntervalFormatted(pastSession.fastestBuyTimediff ?? 0, true, 2),
             }),
           };
         }
@@ -248,7 +261,7 @@ const useStatsTypes = (
         label: t('Restock.fastest-buy'),
         labelTooltip: t('Restock.fastest-buy-tooltip'),
         stat: <IntervalFormatted ms={sessionStats.fastestBuy?.timediff ?? 0} long precision={2} />,
-        helpText: `${sessionStats.fastestBuy?.item.name ?? t('Restock.none')} ${t(
+        helpText: `${sessionStats.fastestBuy?.itemName ?? t('Restock.none')} ${t(
           'Restock.at'
         )} ${formatter.dateTime(sessionStats.fastestBuy?.timestamp ?? 0, {
           timeStyle: 'short',
@@ -260,7 +273,7 @@ const useStatsTypes = (
     case 'favoriteBuy':
       return {
         label: t('Restock.favorite-buy'),
-        stat: `${sessionStats.favoriteItem.item?.name ?? t('Restock.none')}`,
+        stat: `${sessionStats.favoriteItem.itemName ?? t('Restock.none')}`,
         helpText: t('Restock.favorite-buy-tooltip', {
           0: formatter.number(sessionStats.favoriteItem.count),
         }),
@@ -275,7 +288,7 @@ const useStatsTypes = (
           badgeData = {
             badgeStat: `${diffPercentage.toFixed(2)}%`,
             badgeIconType: diff > 0 ? 'up' : 'down',
-            badgeColor: diff > 0 ? 'green' : 'green',
+            badgeColor: 'green',
             badgeTooltip: t('Restock.from-x', {
               0: msIntervalFormatted(pastSession.durationCount, true, 2),
             }),
@@ -287,7 +300,7 @@ const useStatsTypes = (
         stat: msIntervalFormatted(sessionStats.durationCount, true, 2),
         helpText: `${msIntervalFormatted(sessionStats.mostPopularShop.durationCount, true, 2)} ${t(
           'Restock.at'
-        )} ${restockShopInfo[sessionStats.mostPopularShop.shopId].name}`,
+        )} ${restockShopInfo[sessionStats.mostPopularShop.shopId]?.name ?? t('Restock.unknown-shop')}`,
         ...badgeData,
       };
     case 'savedHaggling':
@@ -324,10 +337,10 @@ const useStatsTypes = (
   }
 };
 
-const getSuccessRate = (sessionStats: RestockStats) => {
-  if (!sessionStats.totalClicks) return 0;
+const getSuccessRate = (boughtCount: number, totalClicks: number) => {
+  if (!totalClicks) return 0;
 
-  return (sessionStats.totalBought.count / sessionStats.totalClicks) * 100;
+  return (boughtCount / totalClicks) * 100;
 };
 
 const getPercentDiff = (diff: number, previousValue: number) => {

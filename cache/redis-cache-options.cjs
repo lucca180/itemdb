@@ -13,6 +13,41 @@
  * - 2 — Next.js Cache Components handler (this package)
  */
 
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+
+/** Every Cache Components key (entries and the lib's tag hashes) starts with this. */
+const KEY_PREFIX_BASE = 'itemdb:cc:';
+
+/**
+ * Build this server runs: `<distDir>/BUILD_ID` (written by `next build`, read from the app's
+ * directory; distDir = `BUILD_DIR` or `.next`, as in next.config.ts), else `BUILD_ID` (set by
+ * the deploy), else `dev`.
+ *
+ * @param {string} [cwd]
+ */
+function getBuildId(cwd = process.cwd()) {
+  try {
+    const distDir = process.env.BUILD_DIR || '.next';
+    const fromFile = readFileSync(path.join(cwd, distDir, 'BUILD_ID'), 'utf8').trim();
+    if (fromFile) return fromFile;
+  } catch {
+    // No build output yet (`next build` itself, tests).
+  }
+  return process.env.BUILD_ID || 'dev';
+}
+
+/**
+ * Key prefix of one build: `itemdb:cc:<buildId>:`. Each build gets its own entries and tag
+ * hashes, so the deploy can delete the previous builds' keys by prefix
+ * (scripts/purge-old-cache-keys.cjs) instead of leaving them in Redis until their TTL.
+ *
+ * @param {string} [buildId]
+ */
+function getCacheKeyPrefix(buildId = getBuildId()) {
+  return `${KEY_PREFIX_BASE}${buildId}:`;
+}
+
 /** @returns {string | undefined} */
 function buildRedisUrl() {
   const host = process.env.REDIS_HOST;
@@ -43,7 +78,7 @@ function getRedisCacheHandlerOptions() {
   return {
     redisUrl,
     database: 2,
-    keyPrefix: 'itemdb:cc:',
+    keyPrefix: getCacheKeyPrefix(),
     getTimeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 750,
     revalidateTagQuerySize: 250,
     sharedTagsKey: '__sharedTags__',
@@ -62,14 +97,18 @@ function getRedisCacheHandlerOptions() {
 }
 
 /**
- * Upper bound (3 days) for a Cache Components entry's `expire` (Redis TTL). Keys include
- * the build ID, so each deploy orphans the previous keys; without a cap, scopes that fall
- * back to the `default` profile (`expire: INFINITE_CACHE`) never leave Redis.
+ * Upper bound (3 days) for a Cache Components entry's `expire` (Redis TTL). The deploy deletes
+ * the previous builds' keys, but if that step fails (or a build is stopped by hand) they would
+ * otherwise stay forever: scopes that fall back to the `default` profile have
+ * `expire: INFINITE_CACHE`.
  */
 const MAX_EXPIRE_SECONDS = 60 * 60 * 24 * 3;
 
 module.exports = {
+  KEY_PREFIX_BASE,
   buildRedisUrl,
+  getBuildId,
+  getCacheKeyPrefix,
   getRedisCacheHandlerOptions,
   MAX_EXPIRE_SECONDS,
 };

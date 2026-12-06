@@ -1,5 +1,8 @@
 import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
+import { HOME_TAG_DRIVEN_LIFE, HOME_TRENDING_LIFE } from '@app/_components/Home/homeCacheLife';
+import { cacheLifeUntil } from '@utils/getCachedNow';
+import { getNextNSTDayStart } from '@utils/utils';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getTrendingLists } from '@pages/api/v1/beta/trending';
 import { ItemService } from '@services/ItemService';
@@ -23,28 +26,37 @@ import {
 async function getCachedLatestItems() {
   'use cache';
   cacheTag('home-latest-items');
-  cacheLife('homeSection');
+  cacheLife(HOME_TAG_DRIVEN_LIFE);
   return ItemService.getLatest(20, true).catch(() => []);
+}
+
+/**
+ * The mall sync revalidates `home-latest-nc-mall` when stock or prices change. The query also
+ * drops sales whose `saleEnd` passed, and sales end at 23:59 NST: cache until NST midnight.
+ */
+function cacheMallUntilNSTMidnight() {
+  const now = Date.now();
+  cacheLifeUntil(getNextNSTDayStart(now), now);
 }
 
 async function getCachedLatestNcMallItems() {
   'use cache';
   cacheTag('home-latest-nc-mall');
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheMallUntilNSTMidnight();
   return ItemService.getMall(20).catch(() => []);
 }
 
 async function getCachedLeavingNcMallItems() {
   'use cache';
   cacheTag('home-latest-nc-mall');
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheMallUntilNSTMidnight();
   return ItemService.getMall(12, true).catch(() => []);
 }
 
 async function getCachedTrendingItems() {
   'use cache';
   cacheTag('home-trending-items');
-  cacheLife('homeSlow');
+  cacheLife(HOME_TRENDING_LIFE);
   return ItemService.getTrending(20).catch(() => []);
 }
 
@@ -56,19 +68,19 @@ const WINTER_STARLIGHT_YEAR = 2026;
 async function getCachedFeaturedLists() {
   'use cache';
   cacheTag('home-trending-lists');
-  cacheLife('homeSlow');
+  cacheLife(HOME_TRENDING_LIFE);
   return getTrendingLists(3).catch(() => []);
 }
 
 /**
- * An event category's lists for `year`, most viewed first (Umami, last 30 days). Built from the
+ * An event category's lists for `year`, most viewed first (Umami, last 5 days). Built from the
  * category page data, so lists created today show up before they have pageviews. Empty until the
  * category has a list for `year`.
  */
 async function getCachedEventEditionLists(categorySlug: string, year: number) {
   'use cache';
   cacheTag('home-event-card-lists');
-  cacheLife('homeSlow');
+  cacheLife(HOME_TRENDING_LIFE);
 
   try {
     const category = getOfficialCategory(categorySlug);

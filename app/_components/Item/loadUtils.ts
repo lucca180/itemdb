@@ -11,7 +11,7 @@ import { getNCTradeInsights } from '@pages/api/v1/mall/[iid]/insights';
 import { getItemNCMall } from '@pages/api/v1/items/[id_name]/ncmall';
 import { getLastSeen } from '@pages/api/v1/prices/stats';
 import { applyItemSectionCacheTags } from '@utils/item/applyItemCacheTags';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import { getManualPriceMarkers, resolveOfficialListMarkers } from '@app/server/items/priceMarkers';
 import type {
@@ -60,9 +60,11 @@ export const getCachedItem = cache(async (internalId: number) => {
     return null;
   }
 
-  cacheLife('itemFast');
+  // New prices expire `item-<id>-data` (price process, admin price flows); edits revalidate the
+  // root tag. Callers' caches inherit both tags.
+  cacheLife('itemSection');
   cacheTag(itemRootTag(item.internal_id));
-  applyItemSectionCacheTags(item.internal_id);
+  applyItemSectionCacheTags(item.internal_id, 'data');
   return item;
 });
 
@@ -133,7 +135,8 @@ export const loadItemPriceMarkers = cache(
   async (internalId: number, firstSeen: string | null, includeTrade = false) => {
     'use cache';
     applyItemSectionCacheTags(internalId, 'markers', 'lists');
-    cacheLife('itemFast');
+    // Admin marker writes revalidate the markers tag
+    cacheLife('itemSection');
     const itemRef = { internal_id: internalId, firstSeen };
     const [lists, manual] = await Promise.all([
       getOfficialItemLists(internalId, includeTrade),
@@ -175,15 +178,16 @@ export const loadItemWearableData = cache(async (internalId: number): Promise<We
 
 export const loadNPPrices = cache(async (internalId: number) => {
   'use cache';
+  // New prices expire the np-prices tag (price process, admin price flows)
   applyItemSectionCacheTags(internalId, 'np-prices');
-  cacheLife('itemFast');
+  cacheLife('itemSection');
   return getItemPrices({ iid: internalId, includeUnconfirmed: true, limit: -1 });
 });
 
 export const loadNPPricesSummary = cache(async (internalId: number) => {
   'use cache';
   applyItemSectionCacheTags(internalId, 'np-prices');
-  cacheLife('itemFast');
+  cacheLife('itemSection');
   const prices = await getItemPrices({
     iid: internalId,
     includeUnconfirmed: true,
@@ -192,17 +196,22 @@ export const loadNPPricesSummary = cache(async (internalId: number) => {
   return toPriceSummary(prices, PRICE_TABLE_INITIAL_LIMIT);
 });
 
+/**
+ * Short-lived on purpose: `expire` under 5 minutes keeps it out of prerenders, so it is a dynamic
+ * hole read from the cache per request instead of capping every item shell's lifetime. Read it
+ * inside a `<Suspense>`, and read any clock after it (a clock read in the prerender still counts).
+ */
 export const loadLastSeen = cache(async (internalId: number) => {
   'use cache';
   applyItemSectionCacheTags(internalId, 'last-seen');
-  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  cacheLife({ stale: 30, revalidate: 60, expire: 240 });
   return getLastSeen({ item_iid: internalId });
 });
 
 export const loadTradeLists = cache(async (internalId: number) => {
   'use cache';
   const item = await getCachedItem(internalId);
-  if (!item || !shouldShowTradeLists(item, await getCachedNow())) {
+  if (!item || !shouldShowTradeLists(item, await getCachedTodayNST())) {
     cacheLife('itemMedium');
     return [];
   }

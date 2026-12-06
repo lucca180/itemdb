@@ -1,15 +1,19 @@
-import { Badge, Flex, Link, Text, Image, HStack, Tooltip } from '@chakra-ui/react';
+'use client';
+
+import { Badge, Flex, HStack, Image, Link, Text, Tooltip } from '@chakra-ui/react';
 import Color from 'color';
-import MainLink from '@components/Utils/MainLink';
-import { ItemData, RestockSession } from '../../../types';
-import { getRestockProfitOnDate, msIntervalFormatted } from '../../../utils/utils';
 import { differenceInMilliseconds } from 'date-fns';
 import { useFormatter, useTranslations } from 'next-intl';
-import { MdHelp } from 'react-icons/md';
 import { useMemo } from 'react';
+import { MdHelp } from 'react-icons/md';
+import MainLink from '@components/Utils/MainLink';
+import type { RestockSession } from '@types';
+import { getNpPriceValue, getRestockProfitV2 } from '@utils/item/v2';
+import type { RestockDashboardItem } from '@app/[locale]/restock/dashboard/types';
+import { msIntervalFormatted } from '@utils/utils';
 
 type Props = {
-  item: ItemData;
+  item: RestockDashboardItem;
   clickData: RestockSession['clicks'][0];
   restockItem: RestockSession['items'][0];
   disablePrefetch?: boolean;
@@ -20,16 +24,19 @@ const RestockItem = (props: Props) => {
   const format = useFormatter();
 
   const { item, clickData, restockItem, disablePrefetch } = props;
-  const rgb = Color(item.color.hex).rgb().array();
+  const rgb = Color(item.colorHex ?? '#4A5568')
+    .rgb()
+    .array();
+  const itemPrice = getNpPriceValue(item.price);
 
   const profit = useMemo(() => {
-    if (clickData.buy_price && item.price.value) {
-      return item.price.value - clickData.buy_price;
-    } else if (clickData.buy_timestamp && item.price.value) {
-      return getRestockProfitOnDate(item, clickData.buy_timestamp);
+    if (clickData.buy_price && itemPrice) {
+      return itemPrice - clickData.buy_price;
+    } else if (clickData.buy_timestamp && itemPrice) {
+      return getRestockProfitV2(item, false, clickData.buy_timestamp);
     }
     return null;
-  }, [item, clickData]);
+  }, [item, itemPrice, clickData]);
 
   const isBait = profit !== null && profit <= 0;
 
@@ -69,7 +76,7 @@ const RestockItem = (props: Props) => {
           gap={2}
           w="100%"
         >
-          <Image src={item.image} alt="" boxSize="50px" objectFit="cover" borderRadius="md" />
+          <Image src={item.image.url} alt="" boxSize="50px" objectFit="cover" borderRadius="md" />
           <Flex
             alignItems={'flex-start'}
             gap={1}
@@ -81,7 +88,7 @@ const RestockItem = (props: Props) => {
               <Text as="span" fontSize={'md'}>
                 {item.name}
               </Text>
-              {item.price.value && <Badge>{format.number(item.price.value)} NP</Badge>}
+              {itemPrice && <Badge>{format.number(itemPrice)} NP</Badge>}
               {isBait && (
                 <Tooltip.Root positioning={{ placement: 'top' }}>
                   <Tooltip.Trigger asChild>

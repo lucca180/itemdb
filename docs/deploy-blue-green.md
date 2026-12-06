@@ -50,6 +50,8 @@ The `/api/health` endpoint returns `200` when the Next.js server is responding:
 
 `/api/health/db` also probes the database (`SELECT 1`) and returns `503` when the connection pool cannot serve a query. The pool health watchdog uses this endpoint.
 
+`/api/health/ready` checks whether the Redis Cache Components handler's tag maps (`SyncedMap`) finished initial sync in that worker (returning `503` until ready, or `200` immediately when `NEXT_REDIS_CACHE_HANDLER` is disabled). Before switching Nginx, `scripts/warmup-deploy.cjs` polls `/api/health/ready` across all 5 workers and warms `/` and `/pt` against the inactive port (non-fatal).
+
 The deploy checks `/api/health` first through `127.0.0.1:<port>` and then through the public URL.
 
 ### GitHub Actions

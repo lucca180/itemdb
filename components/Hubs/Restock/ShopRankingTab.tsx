@@ -1,18 +1,34 @@
 import { Badge, Flex, HStack, Link, Text } from '@chakra-ui/react';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import MainLink from '@components/Utils/MainLink';
-import { IntervalFormatted } from '@components/Utils/IntervalFormatted';
-import type { RestockStats } from '@types';
-import { useFormatter, useTranslations } from 'next-intl';
-import { getShopRankingMetric } from '@utils/restock';
+import { getShopRankingMetric, type ShopRankingEntry } from '@utils/restock';
 import { restockShopInfo } from '@utils/utils';
 
 type ShopRankingTabProps = {
-  shopRanking: RestockStats['shopRanking'];
+  shopRanking: ShopRankingEntry[];
 };
 
-export function ShopRankingTab({ shopRanking }: ShopRankingTabProps) {
-  const formatter = useFormatter();
-  const t = useTranslations();
+function formatIntervalServer(
+  t: Awaited<ReturnType<typeof getTranslations>>,
+  ms: number,
+  long = true
+) {
+  const longStr = Boolean(long).toString();
+
+  if (ms < 60 * 1000) {
+    return t('General.x-seconds', { x: Math.round(ms / 1000).toString(), long: longStr });
+  }
+  if (ms < 60 * 60 * 1000) {
+    return t('General.x-minutes', { x: Math.round(ms / 60000), long: longStr });
+  }
+  if (ms < 24 * 60 * 60 * 1000) {
+    return t('General.x-hours', { x: Math.round(ms / 3600000), long: longStr });
+  }
+  return t('General.x-days', { x: Math.round(ms / 86400000), long: longStr });
+}
+
+export async function ShopRankingTab({ shopRanking }: ShopRankingTabProps) {
+  const [formatter, t] = await Promise.all([getFormatter(), getTranslations()]);
 
   return (
     <Flex gap={3} flexFlow="column">
@@ -61,7 +77,7 @@ export function ShopRankingTab({ shopRanking }: ShopRankingTabProps) {
                   })}
                 </Text>
                 <Text textTransform="capitalize">
-                  <IntervalFormatted ms={ranking.durationCount} long />
+                  {formatIntervalServer(t, ranking.durationCount, true)}
                 </Text>
               </HStack>
             </Flex>

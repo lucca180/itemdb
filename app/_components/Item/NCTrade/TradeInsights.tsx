@@ -6,6 +6,8 @@ import { getNCMallLink, isMallDiscounted } from '@components/Items/NCMallCard';
 import { getNCMallDataDates } from '@app/_components/Item/NCMall/getNCMallDataDates';
 import {
   dateMax,
+  getEventItemStart,
+  getTradeInsightTransitions,
   isBuyable,
   isEventActive,
   isEventRelease,
@@ -17,7 +19,7 @@ import {
   type TradeInsightRelease,
 } from '@app/_components/Item/NCTrade/ncTradeInsightsUtils';
 import { TradeInsightsMore } from '@app/_components/Item/NCTrade/TradeInsightsMore';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedNowUntil } from '@utils/getCachedNow';
 import type {
   InsightsResponse,
   ItemData,
@@ -40,7 +42,12 @@ function getReleaseKey(release: TradeInsightRelease) {
 }
 
 export async function TradeInsights({ item, insights }: Props) {
-  const [t, now] = await Promise.all([getTranslations(), getCachedNow()]);
+  // Exact for every active/buyable check until the next sale end, event start/end or Studio end.
+  // Also warmed in preloadItemPage.ts (same key) so the prerender warming phase sees it.
+  const [t, now] = await Promise.all([
+    getTranslations(),
+    getCachedNowUntil(getTradeInsightTransitions(insights)),
+  ]);
   const releases = sortTradeInsightReleases(insights, now);
 
   return (
@@ -260,7 +267,7 @@ async function ListReleaseCard({ release, parentData, itemData, item, now }: Lis
   const capItem = parentIid ? itemData[parentIid.toString()] : undefined;
   const isLE = parentIid ? (parentData[parentIid]?.isLE ?? false) : false;
   const seriesStart =
-    releaseItem?.seriesStart ||
+    getEventItemStart(release) ||
     dateMax(new Date(release.seriesStart || 0), new Date((capItem ?? item).firstSeen || 0));
   const seriesEnd = releaseItem?.seriesEnd || release.seriesEnd;
 

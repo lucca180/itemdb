@@ -27,6 +27,7 @@ const API_SKIPS = {
     /^\/api\/public-data\/.*$/,
     /^\/api\/health$/,
     /^\/api\/health\/db$/,
+    /^\/api\/health\/ready$/,
     /^\/api\/cache.*$/,
     /^\/api\/v2\/restock\/\d+\/practice$/,
   ],

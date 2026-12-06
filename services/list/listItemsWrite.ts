@@ -1,6 +1,6 @@
 /**
  * INTERNAL MODULE — do not import this file directly. Go through `@services/ListService`
- * (enforced by `test/listItemsWrite.guard.test.ts`).
+ * (enforced by `tests/lists/listItemsWrite.guard.test.ts`).
  */
 /**
  * Sole authorized module for mutating `ListItems` rows.

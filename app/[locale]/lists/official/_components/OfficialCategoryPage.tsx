@@ -128,7 +128,7 @@ async function OfficialCategoryContent({ slug, params }: OfficialCategoryRoutePr
 
 /**
  * `featured.popular` lists, resolved at request time only (`connection()`), so they stream
- * after the shell. The 30-day Umami query takes seconds when its cache entry is cold or past
+ * after the shell. The Umami query can take seconds when its cache entry is cold or past
  * `revalidate`, and a shell regeneration would wait on it; request-time reads serve the stale
  * entry and refresh it in the background.
  */

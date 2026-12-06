@@ -86,7 +86,7 @@ async function syncPetColors() {
   ]);
 
   if (colorsResult.count > 0) {
-    revalidateTag(PET_COLORS_CACHE_TAG, { expire: 0 });
+    revalidateTag(PET_COLORS_CACHE_TAG, 'max');
   }
 
   return Response.json({

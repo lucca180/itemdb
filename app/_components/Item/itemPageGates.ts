@@ -1,12 +1,11 @@
 import type { ItemData } from '@types';
 import { isMME } from '@pages/api/v1/items/[id_name]/mme';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedTodayNST } from '@utils/getCachedNow';
+import { isPetDayCapsule } from '@utils/pet-utils';
 import { shouldShowTradeLists } from '@utils/utils';
 
-export const isPetDayCapsule = (name: string) => /Day Y\d+ Mini Mystery Capsule/i.test(name);
-
 export async function needsTradeLists(item: ItemData) {
-  return shouldShowTradeLists(item, await getCachedNow());
+  return shouldShowTradeLists(item, await getCachedTodayNST());
 }
 
 export function needsNPPrices(item: ItemData) {
@@ -53,10 +52,6 @@ export function needsAuctionCard(item: ItemData) {
 
 export function needsTradeCard(item: ItemData) {
   return !item.isNC && item.status === 'active' && !needsAuctionCard(item);
-}
-
-export function needsRestockLastSeen(item: ItemData) {
-  return !!item.findAt.restockShop;
 }
 
 export function needsWearableData(item: ItemData) {

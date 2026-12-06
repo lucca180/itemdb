@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Stamp Album Helper
-// @version      2.1.1
+// @version      2.1.3
 // @author       itemdb
 // @namespace    itemdb
 // @description  Shows the price of your missing stamps, your album progress and imports it to your itemdb checklist
@@ -49,7 +49,6 @@ const hasPremium = !!$("#sswmenu .imgmenu").length;
 const $youHave = $(".content center").filter(function () {
   return /You have \d+ stamps?/.test($(this).text());
 }).last();
-const isOwnAlbum = $youHave.length > 0;
 
 const fmt = new Intl.NumberFormat().format;
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format;
@@ -208,6 +207,9 @@ let stamps = [];
 let selected = null;
 
 function loadAlbum() {
+  // no stamp images where the album should be, usually another script adding its own tables to the page
+  if (!$(".content table").first().find("img").length) return showNoStamps();
+
   GM_xmlhttpRequest({
     method: "GET",
     url: "https://itemdb.com.br/api/v1/tools/album-helper?album_id=" + albumID,
@@ -224,8 +226,15 @@ function loadAlbum() {
 // friendly message by status (script-utils.js), where the progress bar would be
 function showError(res) {
   console.error("[itemdb] Failed to fetch album data", res);
-  const message = idb_getApiErrorMessage(res, { html: true });
+  showErrorBox(idb_getApiErrorMessage(res, { html: true }));
+}
 
+function showNoStamps() {
+  console.error("[itemdb] No stamps found in the album table");
+  showErrorBox("No stamps were found on this page. Another userscript or extension may be interfering with the album, try disabling them and reloading the page.");
+}
+
+function showErrorBox(message) {
   $(".idb-api-error-box").remove();
   ($youHave.length ? $youHave : $(".content table").first()).after(`
     <div class="idb idb-bar idb-api-error-box">
@@ -360,9 +369,7 @@ function progressBar() {
     : st.unreleased
       ? `<b style="color:${ACCENT}">All released stamps!</b>`
       : `<b style="color:${ACCENT}">Complete!</b>`;
-  const importButton = isOwnAlbum
-    ? `<button class="idb-btn primary idb-import" title="Import to my itemdb checklist"><img src="${LOGO}" width="16"> Import</button>`
-    : "";
+  const importButton = `<button class="idb-btn primary idb-import" title="Import to my itemdb checklist"><img src="${LOGO}" width="16"> Import</button>`;
 
   return `<div class="idb idb-bar">
     <img src="${LOGO}" width="22" height="22">

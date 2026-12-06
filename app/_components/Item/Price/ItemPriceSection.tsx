@@ -22,7 +22,7 @@ import {
   toPricingInfo,
 } from '@pages/api/v1/prices/[iid]/status';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
-import { getCachedNow } from '@utils/getCachedNow';
+import { getCachedNow, getCachedTodayNST } from '@utils/getCachedNow';
 import { shouldShowTradeLists } from '@utils/utils';
 import type { ItemData, PriceData } from '@types';
 import {
@@ -143,12 +143,9 @@ async function PriceHelpBannerAsync({
 }
 
 async function LastSeenStats({ item }: ItemProps) {
-  const [lastSeen, t, format, now] = await Promise.all([
-    loadLastSeen(item.internal_id),
-    getTranslations(),
-    getFormatter(),
-    getCachedNow(),
-  ]);
+  // Dynamic hole (see loadLastSeen): the clock is read after it, so the prerender never reads it
+  const lastSeen = await loadLastSeen(item.internal_id);
+  const [t, format, now] = await Promise.all([getTranslations(), getFormatter(), getCachedNow()]);
   return <LastSeenCards cards={buildLastSeenCards(item, lastSeen, t, format, now)} />;
 }
 
@@ -168,8 +165,12 @@ function ItemPriceModalShell({
 }
 
 async function ItemPriceTradeableCard({ item, prices, hasMore }: ItemPriceShellProps) {
-  const [t, format, now] = await Promise.all([getTranslations(), getFormatter(), getCachedNow()]);
-  const shouldShowLists = shouldShowTradeLists(item, now);
+  const [t, format, todayNST] = await Promise.all([
+    getTranslations(),
+    getFormatter(),
+    getCachedTodayNST(),
+  ]);
+  const shouldShowLists = shouldShowTradeLists(item, todayNST);
   const price = getLatestPrice(prices);
   const previousPrice = getPreviousPrice(prices);
   const priceDiff = getPriceDiff(prices);

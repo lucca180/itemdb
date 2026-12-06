@@ -86,7 +86,7 @@ async function syncPetStyles() {
   const styleSync = await syncPetStylesFromTarnumSnapshot(stylesData, colors);
 
   if (styleSync.stylesUpserted > 0 || styleSync.availOpened > 0 || styleSync.availClosed > 0) {
-    revalidateTag(PET_COLORS_CACHE_TAG, { expire: 0 });
+    revalidateTag(PET_COLORS_CACHE_TAG, 'max');
   }
 
   return Response.json({

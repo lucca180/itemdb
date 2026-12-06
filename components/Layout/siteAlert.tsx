@@ -1,15 +1,20 @@
 import { getTranslations } from 'next-intl/server';
 import { getCurrentSiteAlert } from '@utils/siteAlert';
 import { getLocalizedHref, isLocalizableHref, type AppLocale } from '@utils/locales';
-import { cacheLife } from 'next/cache';
+import { cacheLifeUntil } from '@utils/getCachedNow';
+import { getNextNSTDayStart } from '@utils/utils';
 import { SiteAlertBar } from './SiteAlertBar';
 import { Link } from '@chakra-ui/react';
 
+/**
+ * Read in the root layout, so its lifetime caps every page's shell. The alert depends only on the
+ * NST date: cache it until the next NST midnight.
+ */
 export async function getCachedSiteAlert() {
   'use cache';
-  // Prefer expire >= 300s — shorter profiles break PPR Resume Data Cache warming.
-  cacheLife('itemFast');
-  return getCurrentSiteAlert();
+  const now = Date.now();
+  cacheLifeUntil(getNextNSTDayStart(now), now);
+  return getCurrentSiteAlert(now);
 }
 
 function getAlertHref(link: string, locale: AppLocale) {

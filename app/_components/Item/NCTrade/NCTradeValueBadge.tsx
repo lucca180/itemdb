@@ -2,6 +2,7 @@ import { Badge, Link, Stat, Text } from '@chakra-ui/react';
 import { format } from 'date-fns';
 import { getTranslations } from 'next-intl/server';
 import { Link as I18nLink } from '@i18n/navigation';
+import MainLink from '@components/Utils/MainLink';
 import type { ItemData } from '@types';
 
 type Props = {
@@ -44,9 +45,14 @@ export async function NCTradeValueBadge({ item }: Props) {
             </Text>
             <Stat.HelpText fontSize="xs" mt={1} mb={0} fontWeight="medium" opacity={1}>
               <Link asChild target="_blank" rel="noreferrer">
-                <I18nLink href="/mall/report" target="_blank">
+                <MainLink
+                  href="/mall/report"
+                  target="_blank"
+                  trackEvent="nc-report-cta"
+                  trackEventLabel="item-no-value"
+                >
                   {t('ItemPage.report-your-nc-trades')}
-                </I18nLink>
+                </MainLink>
               </Link>
             </Stat.HelpText>
           </>

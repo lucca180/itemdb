@@ -47,5 +47,4 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   });
 }
 
-export { getPalette } from '@utils/item/itemPalette';
 export type { ItemChangesLog };
