@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 const prismaMock = vi.hoisted(() => ({
-  items: { findFirst: vi.fn() },
+  $queryRaw: vi.fn(),
+  items: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
   openableItems: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -23,8 +28,11 @@ vi.mock('@pages/api/v1/items/[id_name]', () => ({ getItem: getItemMock }));
 vi.mock('@pages/api/v1/items/many', () => ({ getManyItems: vi.fn() }));
 vi.mock('@utils/api/redis', () => ({ redis_setDataCount: vi.fn() }));
 vi.mock('@utils/item/revalidateItem', () => ({
-  ItemRevalidateTags: { drops: vi.fn() },
+  ItemRevalidateTags: { drops: vi.fn(), root: vi.fn() },
   revalidateItem: vi.fn(),
+}));
+vi.mock('@services/ActionLogService', () => ({
+  LogService: { createLog: vi.fn() },
 }));
 vi.mock('@utils/item/markNcItemOpenableFromDrops', () => ({
   maybeMarkNcItemOpenableFromDrops: vi.fn(),
@@ -228,6 +236,34 @@ describe('PATCH /api/v1/items/[id_name]/drops', () => {
       expect(prismaMock.openableItems.createMany).not.toHaveBeenCalled();
     });
 
+    test('moves unknown pool drops even when the item has the no-unknown flag', async () => {
+      prismaMock.items.findFirst.mockResolvedValue({
+        internal_id: PARENT_ITEM_ID,
+        name: 'Test Capsule',
+        flags: 'no-unknown',
+        isNC: true,
+        canOpen: 'true',
+        canPlay: 'unknown',
+        canEat: 'unknown',
+        canRead: 'unknown',
+      });
+
+      const res = await patch({
+        action: 'move-pool',
+        poolName: 'unknown',
+        newPoolName: 'Normal 1-1',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.openableItems.createMany).toHaveBeenCalledWith({
+        data: [DROP_ID, OTHER_DROP_ID].map((item_iid) => ({
+          ...manualPool('normal-1-1'),
+          item_iid,
+          limitedEdition: false,
+        })),
+      });
+    });
+
     test('rejects an empty target name', async () => {
       const res = await patch({ action: 'move-pool', poolName: 'unknown', newPoolName: ' ' });
 
@@ -242,5 +278,123 @@ describe('PATCH /api/v1/items/[id_name]/drops', () => {
       where: manualPool('normal'),
     });
     expect(res.body).toEqual({ dropUpdate: null, sources: {} });
+  });
+
+  test('set-no-unknown keeps the unknown pool in the returned admin dropUpdate', async () => {
+    prismaMock.items.findUnique.mockResolvedValue({ flags: null });
+    prismaMock.items.findFirst.mockResolvedValue({
+      internal_id: PARENT_ITEM_ID,
+      name: 'Test Capsule',
+      flags: 'no-unknown',
+      isNC: true,
+      canOpen: 'true',
+      canPlay: 'unknown',
+      canEat: 'unknown',
+      canRead: 'unknown',
+    });
+    prismaMock.openableItems.findMany.mockResolvedValue([
+      {
+        internal_id: 1,
+        parent_iid: PARENT_ITEM_ID,
+        opening_id: 'opening-1',
+        item_iid: DROP_ID,
+        ip_address: null,
+        addedAt: new Date(),
+        notes: null,
+        prizePool: null,
+        limitedEdition: false,
+        isManual: false,
+      },
+    ]);
+
+    const res = await patch({ action: 'set-no-unknown', enabled: true });
+
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { itemFlags: string | null }).itemFlags).toBe('no-unknown');
+    expect(
+      (res.body as { dropUpdate: { pools: Record<string, { items: number[] }> } | null }).dropUpdate
+        ?.pools.unknown.items
+    ).toEqual([DROP_ID]);
+  });
+});
+
+describe('GET /api/v1/items/[id_name]/drops includeUnknown', () => {
+  const getDrops = async (query: Record<string, string> = {}) => {
+    const res = {
+      statusCode: 200,
+      body: undefined as unknown,
+      status(code: number) {
+        this.statusCode = code;
+        return this;
+      },
+      json(data: unknown) {
+        this.body = data;
+        return this;
+      },
+    };
+
+    await handler(
+      {
+        method: 'GET',
+        query: { id_name: String(PARENT_ITEM_ID), ...query },
+      } as unknown as NextApiRequest,
+      res as unknown as NextApiResponse
+    );
+
+    return res;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.$queryRaw.mockResolvedValue([]);
+    getItemMock.mockResolvedValue({
+      internal_id: PARENT_ITEM_ID,
+      useTypes: { canOpen: 'true' },
+    });
+    prismaMock.items.findFirst.mockResolvedValue({
+      internal_id: PARENT_ITEM_ID,
+      name: 'Test Capsule',
+      flags: 'no-unknown',
+      isNC: true,
+      canOpen: 'true',
+      canPlay: 'unknown',
+      canEat: 'unknown',
+      canRead: 'unknown',
+    });
+    prismaMock.openableItems.findMany.mockResolvedValue([
+      {
+        internal_id: 1,
+        parent_iid: PARENT_ITEM_ID,
+        opening_id: 'opening-1',
+        item_iid: DROP_ID,
+        ip_address: null,
+        addedAt: new Date(),
+        notes: null,
+        prizePool: null,
+        limitedEdition: false,
+        isManual: false,
+      },
+    ]);
+  });
+
+  test('includes the unknown pool for admins when includeUnknown=true', async () => {
+    checkAuthMock.mockResolvedValue({ user: { isAdmin: true } });
+
+    const res = await getDrops({ includeUnknown: 'true' });
+
+    expect(res.statusCode).toBe(200);
+    expect(
+      (res.body as { drops: { pools: Record<string, { items: number[] }> } | null }).drops?.pools
+        .unknown.items
+    ).toEqual([DROP_ID]);
+  });
+
+  test('keeps the unknown pool hidden for non-admins even when includeUnknown=true', async () => {
+    checkAuthMock.mockResolvedValue({ user: { isAdmin: false } });
+
+    const res = await getDrops({ includeUnknown: 'true' });
+
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { drops: unknown }).drops).toBeNull();
   });
 });

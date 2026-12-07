@@ -455,3 +455,31 @@ describe('getItemDrops repeated items in one opening', () => {
     expect(result?.isGBC).toBe(true);
   });
 });
+
+describe('getItemDrops no-unknown flag', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.wearableData.findMany.mockResolvedValue([]);
+    getManyItemsMock.mockResolvedValue({});
+  });
+
+  test('hides unknown pool by default when no-unknown flag is set, but includes it with includeUnknown', async () => {
+    prismaMock.items.findFirst.mockResolvedValue({
+      ...item(true),
+      flags: 'no-unknown',
+    });
+    prismaMock.openableItems.findMany.mockResolvedValue([
+      ...communityDrops(NC_DROP_SUPPORT, ACCEPTED_DROP_ID),
+      drop(AUTHORITATIVE_OPENING_IDS[0], REJECTED_DROP_ID, { prizePool: 'normal', isManual: true }),
+    ]);
+
+    const publicResult = await getItemDrops(PARENT_ITEM_ID);
+    expect(publicResult?.pools.unknown).toBeUndefined();
+    expect(publicResult?.pools.normal.items).toEqual([REJECTED_DROP_ID]);
+
+    const adminResult = await getItemDrops(PARENT_ITEM_ID, { includeUnknown: true });
+    expect(adminResult?.pools.unknown.items).toEqual([ACCEPTED_DROP_ID]);
+    expect(adminResult?.drops[ACCEPTED_DROP_ID]).toBeDefined();
+    expect(adminResult?.pools.normal.items).toEqual([REJECTED_DROP_ID]);
+  });
+});

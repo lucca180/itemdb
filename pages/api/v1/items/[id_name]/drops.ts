@@ -65,8 +65,19 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   const item = await getItem(itemQuery);
   if (!item) return res.status(400).json({ error: 'Item not found' });
 
+  const includeUnknownRequested = req.query.includeUnknown === 'true';
+  let includeUnknown = false;
+  if (includeUnknownRequested) {
+    try {
+      const { user } = await CheckAuth(req);
+      includeUnknown = Boolean(user?.isAdmin);
+    } catch {
+      includeUnknown = false;
+    }
+  }
+
   const [drops, parents] = await Promise.all([
-    item.useTypes.canOpen !== 'false' ? getItemDrops(item.internal_id) : null,
+    item.useTypes.canOpen !== 'false' ? getItemDrops(item.internal_id, { includeUnknown }) : null,
     getItemParent(item.internal_id),
   ]);
 
@@ -171,7 +182,7 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
     const targetName = slugifyPoolBase(newPoolName ?? '');
     if (!targetName) return res.status(400).json({ error: 'Missing parameters' });
 
-    const current = await getItemDrops(item.internal_id);
+    const current = await getItemDrops(item.internal_id, { includeUnknown: true });
     const sourcePool = current?.pools[poolName];
     if (!current || !sourcePool) return res.status(400).json({ error: 'Pool not found' });
 
@@ -202,7 +213,7 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 
   const [newDrops, sources] = await Promise.all([
-    getItemDrops(item.internal_id),
+    getItemDrops(item.internal_id, { includeUnknown: true }),
     getItemDropSources(item.internal_id),
   ]);
 
@@ -251,7 +262,7 @@ const setNoUnknownFlag = async (
   }
 
   const [newDrops, sources] = await Promise.all([
-    getItemDrops(internal_id),
+    getItemDrops(internal_id, { includeUnknown: true }),
     getItemDropSources(internal_id),
   ]);
 
@@ -259,7 +270,10 @@ const setNoUnknownFlag = async (
 };
 
 // ---------- helpers ---------- //
-export const getItemDrops = async (item_iid: number): Promise<ItemOpenable | null> => {
+export const getItemDrops = async (
+  item_iid: number,
+  options?: { includeUnknown?: boolean }
+): Promise<ItemOpenable | null> => {
   if (SKIP_ITEMS.includes(item_iid)) return null;
 
   const itemProm = prisma.items.findFirst({
@@ -293,6 +307,7 @@ export const getItemDrops = async (item_iid: number): Promise<ItemOpenable | nul
   if (!drops.length) return null;
 
   const isNoUnknown = item.flags?.includes('no-unknown');
+  const hideUnknown = Boolean(isNoUnknown && !options?.includeUnknown);
 
   const prizePools: { [name: string]: PrizePoolData } = {};
   const dropsData: { [id: number]: ItemDrop } = {};
@@ -487,7 +502,7 @@ export const getItemDrops = async (item_iid: number): Promise<ItemOpenable | nul
         drop.isLE = true;
       }
 
-      if (isNoUnknown && moreCommonCat === 'unknown') return;
+      if (hideUnknown && moreCommonCat === 'unknown') return;
 
       if (!prizePools[moreCommonCat])
         prizePools[moreCommonCat] = {
