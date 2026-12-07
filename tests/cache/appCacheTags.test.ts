@@ -12,6 +12,7 @@ import {
   itemSectionTag,
   listItemsTag,
   listMutationCacheTags,
+  outfitsSpeciesTag,
   parseItemSectionTag,
   parseItemTagInternalId,
   requiresImmediateRevalidation,
@@ -52,6 +53,10 @@ describe('appCacheTags', () => {
     expect(isAppCacheTag(goalCounterAlbumTag(137))).toBe(true);
     expect(goalCounterAlbumTag(137)).toBe('goal-counter-album-137');
     expect(isAppCacheTag('goal-counter-album-x')).toBe(false);
+    expect(outfitsSpeciesTag('JubJub')).toBe('outfits-jubjub');
+    expect(isAppCacheTag(outfitsSpeciesTag('Aisha'))).toBe(true);
+    expect(isAppCacheTag('outfits-')).toBe(false);
+    expect(isAppCacheTag('outfits-aisha-2')).toBe(false);
     expect(isAppCacheTag('item-1-unknown-scope')).toBe(false);
     expect(isAppCacheTag('not-a-tag')).toBe(false);
   });
