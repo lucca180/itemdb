@@ -19,6 +19,8 @@ export type ItemDropsContentLabels = {
   helpNeeded: HelpNeededLabels;
   unknownCategories: string;
   unknownText: string;
+  showMore: string;
+  showLess: string;
 };
 
 export type PoolTextData = {
@@ -148,6 +150,8 @@ export async function buildItemDropsContentProps(
       },
       unknownCategories: t('Drops.unknown-categories'),
       unknownText: t('Drops.unknown-text'),
+      showMore: t('ItemPage.show-more'),
+      showLess: t('ItemPage.show-less'),
     },
     choiceDropText,
     poolTexts,

@@ -41,10 +41,18 @@ export function ItemDropsContent({
   const hasOldPool = Object.keys(pools).some((a) => a.includes('old-'));
 
   const poolsArr = useMemo(() => Object.values(pools).sort(comparePrizePools), [pools]);
+  const dropMap = useMemo(
+    () => new Map(dropItems.map((dropItem) => [dropItem.internal_id, dropItem])),
+    [dropItems]
+  );
 
   const unknownLabels = {
     categories: labels.unknownCategories,
     text: labels.unknownText,
+  };
+  const toggleLabels = {
+    showMore: labels.showMore,
+    showLess: labels.showLess,
   };
 
   return (
@@ -74,9 +82,10 @@ export function ItemDropsContent({
             pool={pool}
             itemOpenable={itemOpenable}
             item={item}
-            dropData={dropItems}
+            dropMap={dropMap}
             poolText={poolTexts[pool.name] ?? {}}
             unknownLabels={unknownLabels}
+            toggleLabels={toggleLabels}
           />
         ))}
 
@@ -85,9 +94,10 @@ export function ItemDropsContent({
           pool={pools['unknown']}
           itemOpenable={itemOpenable}
           item={item}
-          dropData={dropItems}
+          dropMap={dropMap}
           poolText={poolTexts.unknown ?? {}}
           unknownLabels={unknownLabels}
+          toggleLabels={toggleLabels}
           hideOdds={isChoice}
         />
       )}
@@ -97,10 +107,11 @@ export function ItemDropsContent({
           pools={poolsArr.filter((a) => a.name.includes('old-'))}
           itemOpenable={itemOpenable}
           item={item}
-          dropData={dropItems}
+          dropMap={dropMap}
           oldPoolTitles={oldPoolTitles}
           poolTexts={poolTexts}
           unknownLabels={unknownLabels}
+          toggleLabels={toggleLabels}
         />
       )}
 
