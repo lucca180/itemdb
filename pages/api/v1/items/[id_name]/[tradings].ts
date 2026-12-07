@@ -17,7 +17,8 @@ import {
   getTradeHistory,
 } from '@app/server/items/seenHistory';
 
-export { getAuctionData, getRestockData, getTradeData } from '@app/server/items/tradingHistoryData';
+export { getRestockData, getTradeData } from '@app/server/items/tradingHistoryData';
+export { getAuctionData } from '@app/server/items/auctionHistoryData';
 
 const LEBRON_URL = process.env.LEBRON_API_URL;
 

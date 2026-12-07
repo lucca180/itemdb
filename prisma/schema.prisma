@@ -314,6 +314,8 @@ model TradeItems {
 
   @@unique([trade_id, order])
   @@index([order, trade_id, item_iid])
+  // item trade history (getTradeData): the 180-day window and the trade ids come from the index
+  @@index([item_iid, addedAt, trade_id])
 }
 
 model Tags {
