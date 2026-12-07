@@ -163,7 +163,3 @@ async function PageContent({ params }: PageProps) {
     </>
   );
 }
-
-export function generateStaticParams() {
-  return ['en', 'pt'].flatMap((locale) => [{ locale, slug: 'acara', color: 'faerie' }]);
-}

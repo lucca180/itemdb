@@ -15,7 +15,6 @@ import { createPoolBreadcrumbList, PoolBreadcrumbs } from '@components/Breadcrum
 import { IconLink } from '@components/Utils/IconLink';
 import MainLink from '@components/Utils/MainLink';
 import { stringifyJsonLd } from '@app/[locale]/articles/articleJsonLd';
-import { getCachedNow } from '@utils/getCachedNow';
 import { petColorSlug } from '@utils/pet-utils';
 import { POPULAR_COLOR_NAMES, type RainbowPoolComboTile } from '@utils/petColorTool';
 import { buildRainbowPoolLabels } from '../buildRainbowPoolLabels';
@@ -96,11 +95,10 @@ type HubContentProps = {
 };
 
 export async function HubContent({ locale, colors, species, recentlyReleased }: HubContentProps) {
-  const [t, labels, formatter, now] = await Promise.all([
+  const [t, labels, formatter] = await Promise.all([
     getTranslations(),
     buildRainbowPoolLabels(),
     getFormatter(),
-    getCachedNow(),
   ]);
 
   const popularColors = POPULAR_COLOR_NAMES.map((name) => ({
@@ -171,7 +169,11 @@ export async function HubContent({ locale, colors, species, recentlyReleased }: 
                 <ComboTile
                   key={combo.href}
                   combo={combo}
-                  releasedLabel={formatter.relativeTime(combo.addedAt, now)}
+                  releasedLabel={formatter.dateTime(combo.addedAt, {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
                 />
               ))}
             </SimpleGrid>

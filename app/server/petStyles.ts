@@ -7,9 +7,9 @@ import { PET_COLORS_CACHE_TAG, allSpecies, findPetColorName, petColorSlug } from
 import { petPreviewUrl } from '@utils/petColorTool';
 import { colorNameSearchTerms, textHasColorToken } from '@utils/petStyles';
 import prisma from '@utils/prisma';
-import type { ItemV2For, LebronTrade, NCValue } from '@types';
+import type { ItemV2For, NCValue } from '@types';
 import { Prisma } from '@prisma/generated/client';
-import type { StyleComboTile, StyleToken } from '@utils/petStyles/display';
+import type { PetStyleTradeSamples, StyleComboTile, StyleToken } from '@utils/petStyles/display';
 import {
   PET_STYLES_PAGE_SIZE,
   UNKNOWN_COLOR_NAME,
@@ -96,12 +96,6 @@ type TokenSourceRow = {
 type TradeCounts = {
   seekingCount: number;
   tradingCount: number;
-  ncTradeCount: number;
-};
-
-type LebronTradeBundle = {
-  samples: LebronTrade[];
-  count: number;
 };
 
 function colorStringOrFilters(terms: string[]): Prisma.PetStyleWhereInput[] {
@@ -127,7 +121,7 @@ function itemIconUrl(
 }
 
 function emptyCounts(): TradeCounts {
-  return { seekingCount: 0, tradingCount: 0, ncTradeCount: 0 };
+  return { seekingCount: 0, tradingCount: 0 };
 }
 
 function groupStylesBySeries(
@@ -178,7 +172,6 @@ function mapTokenRows(
   rows: TokenSourceRow[],
   colorNames: Record<number, string>,
   countsByIid: Record<number, TradeCounts> = {},
-  tradesByIid: Record<number, LebronTradeBundle> = {},
   ncValueByIid: Record<number, NCValue> = {}
 ): StyleToken[] {
   const tokens: StyleToken[] = [];
@@ -194,7 +187,6 @@ function mapTokenRows(
     if (row.color_id != null && !colorName) continue;
 
     const counts = countsByIid[row.item_iid] ?? emptyCounts();
-    const tradeBundle = tradesByIid[row.item_iid];
     tokens.push({
       id: row.item_iid,
       name: row.item.name,
@@ -207,8 +199,6 @@ function mapTokenRows(
       inStudio: row.inStudio,
       seekingCount: counts.seekingCount,
       tradingCount: counts.tradingCount,
-      ncTradeCount: tradeBundle?.count ?? counts.ncTradeCount,
-      trades: tradeBundle?.samples ?? [],
       ncValue: ncValueByIid[row.item_iid] ?? null,
       imageUrl: itemIconUrl(row.item.image_id, row.item.image),
       previewUrl: wearablePreviewUrl(row.item.image_id, row.item.imgCacheOverride),
@@ -274,7 +264,7 @@ function withInStudio<T extends { availability: { active: boolean | null }[] }>(
 /**
  * Batch seeking / trading counts for item pages.
  * Matches NCTrade tab filters: public, non-official, purpose seeking|trading, owner active 180d.
- * Trade-report counts come from Lebron (see {@link loadLebronTradeSamplesByItems}).
+ * Lebron trade reports load on demand (see {@link loadPetStyleTradeSamples}).
  */
 async function loadTradeCountsByItemIids(iids: number[]): Promise<Record<number, TradeCounts>> {
   if (!iids.length) return {};
@@ -313,35 +303,18 @@ async function loadTradeCountsByItemIids(iids: number[]): Promise<Record<number,
 }
 
 /**
- * Lebron NC trade samples — same source/prep as the item page NC Trade history tab
- * (`loadLebronTradeHistory` + `prepareNCTradeHistory`).
+ * Lebron NC trade samples for one token — same source/prep as the item page NC Trade history tab
+ * (`loadLebronTradeHistory` + `prepareNCTradeHistory`). Loaded when the trades panel opens, so
+ * the short-lived Lebron cache stays out of the combo page's cached data.
  */
-async function loadLebronTradeSamplesByItems(
-  items: Array<{ iid: number; name: string }>,
-  perItemLimit = COMBO_TRADE_SAMPLE_LIMIT
-): Promise<Record<number, LebronTradeBundle>> {
-  if (!items.length) return {};
-
-  const unique = new Map<number, string>();
-  for (const item of items) {
-    if (!unique.has(item.iid)) unique.set(item.iid, item.name);
-  }
-
-  const entries = await Promise.all(
-    [...unique.entries()].map(async ([iid, name]) => {
-      const reports = await loadLebronTradeHistory(iid, name);
-      const prepared = prepareNCTradeHistory(reports, []);
-      return [
-        iid,
-        {
-          count: prepared.length,
-          samples: prepared.slice(0, perItemLimit),
-        } satisfies LebronTradeBundle,
-      ] as const;
-    })
-  );
-
-  return Object.fromEntries(entries);
+export async function loadPetStyleTradeSamples(
+  iid: number,
+  name: string,
+  limit = COMBO_TRADE_SAMPLE_LIMIT
+): Promise<PetStyleTradeSamples> {
+  const reports = await loadLebronTradeHistory(iid, name);
+  const prepared = prepareNCTradeHistory(reports, []);
+  return { count: prepared.length, samples: prepared.slice(0, limit) };
 }
 
 function matchesColorToken(
@@ -403,7 +376,7 @@ export async function loadComboPetStyles(
 ): Promise<ComboPetStyleGroup[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheLife('hours');
 
   if (speciesId == null || colorId == null) return [];
 
@@ -442,7 +415,7 @@ export async function loadComboPetStyles(
 export async function loadPetStyleSeriesCatalog(): Promise<string[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('days');
 
   const rows = await prisma.petStyle.findMany({
     where: DISPLAYABLE_STYLE,
@@ -468,7 +441,7 @@ export async function loadRecentlyReleasedPetStyles(
 ): Promise<StyleToken[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('hours');
 
   const includeNcValues = opts.ncValues !== false;
   // Default include: mall / combo derivation still mix prismatics. Hub/browse pass false.
@@ -488,7 +461,7 @@ export async function loadRecentlyReleasedPetStyles(
     : {};
   return withPrismaticCounts(
     mapped,
-    mapTokenRows(mapped, colorNames, {}, {}, ncValues),
+    mapTokenRows(mapped, colorNames, {}, ncValues),
     includePrismatic
   );
 }
@@ -616,7 +589,7 @@ async function loadTokenPage(
   ]);
   const tokens = await withPrismaticCounts(
     mapped,
-    mapTokenRows(mapped, colorNames, {}, {}, ncValues),
+    mapTokenRows(mapped, colorNames, {}, ncValues),
     filters.includePrismatic === true
   );
   return {
@@ -645,7 +618,7 @@ export async function searchPetStylesHub(
 ): Promise<PetStyleTokenPage> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheLife('hours');
 
   return loadTokenPage(applyListFilters({ ...DISPLAYABLE_STYLE }, filters), filters);
 }
@@ -663,7 +636,7 @@ export async function loadPetStylesBrowseBySpecies(
 } | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('hours');
 
   if (!allSpecies[String(speciesId)]) return null;
 
@@ -697,7 +670,7 @@ export async function loadPetStylesBrowseByColor(
 } | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('hours');
 
   if (isUnknownColorName(colorName)) {
     const baseWhere = { ...DISPLAYABLE_STYLE, color_id: null };
@@ -767,7 +740,7 @@ export async function loadPetStylesBrowseByColor(
 export async function loadRecentPrismaticTokens(limit = 6): Promise<StyleToken[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('hours');
 
   const rows = await prisma.petStyle.findMany({
     where: { ...DISPLAYABLE_STYLE, isPrismatic: true },
@@ -826,7 +799,7 @@ export async function loadPetStylesComboDetail(
 ): Promise<StyleToken[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheLife('hours');
 
   if (speciesId == null) return [];
 
@@ -856,16 +829,13 @@ export async function loadPetStylesComboDetail(
   if (!matched.length) return [];
 
   const iids = matched.map((row) => row.item_iid);
-  const [colorNames, counts, trades, ncValues] = await Promise.all([
+  const [colorNames, counts, ncValues] = await Promise.all([
     resolveColorNames(matched.map((row) => row.color_id)),
     loadTradeCountsByItemIids(iids),
-    loadLebronTradeSamplesByItems(
-      matched.map((row) => ({ iid: row.item_iid, name: row.item.name }))
-    ),
     loadNcValuesByItemIids(iids),
   ]);
 
-  return mapTokenRows(matched, colorNames, counts, trades, ncValues).sort((a, b) => {
+  return mapTokenRows(matched, colorNames, counts, ncValues).sort((a, b) => {
     const seriesCmp = a.series.localeCompare(b.series);
     if (seriesCmp !== 0) return seriesCmp;
     if (a.isPrismatic !== b.isPrismatic) return a.isPrismatic ? 1 : -1;
