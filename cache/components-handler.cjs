@@ -20,7 +20,7 @@
  */
 const { getRedisCacheComponentsHandler } = require('@trieb.work/nextjs-turbo-redis-cache');
 const { MAX_EXPIRE_SECONDS, getRedisCacheHandlerOptions } = require('./redis-cache-options.cjs');
-const { instrument, measureReady } = require('./cache-metrics.cjs');
+const { instrument, measureReady, startEventLoopMonitor } = require('./cache-metrics.cjs');
 const { mirrorRevalidatedTags } = require('./tags-manifest-mirror.cjs');
 
 const options = getRedisCacheHandlerOptions();
@@ -51,6 +51,7 @@ function getHandler() {
     handler = getRedisCacheComponentsHandler(options);
     if (metricsEnabled) {
       measureReady(handler);
+      startEventLoopMonitor(getTimeouts().getTimeoutMs);
       globalThis[CACHE_READY_SYMBOL] = () => isHandlerReady(handler);
     }
     mirrorRevalidatedTags(handler);

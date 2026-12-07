@@ -16,7 +16,18 @@
  * "slow" means the call took at least the handler's timeout (`getTimeoutMs` for reads,
  * `writeTimeoutMs` for writes): the lib returns a miss / gives up waiting in that case,
  * and does not tell the caller why.
+ *
+ * Event loop of the worker (same windows, see `startEventLoopMonitor`):
+ * - `eventloop.delay_p99` and `eventloop.delay_max` (ms): how late timers ran in the window.
+ * - `eventloop.utilization` (ratio): share of the window the loop spent running code.
+ * - `eventloop.stalls` (count): loop blocked ≥ 100 ms (`over: 100ms`) and ≥ the Redis get timeout
+ *   (`over: timeout`). The lib's deadlines are timers, so a stall past the timeout makes Redis
+ *   calls time out even when Redis already replied.
+ * Stalls ≥ 1 s are also logged with the pid, to line them up with the Redis timeouts in the
+ * PM2 logs.
  */
+
+const { monitorEventLoopDelay } = require('node:perf_hooks');
 
 const WARMUP_SECONDS = 10 * 60;
 const WARMUP_FLUSH_MS = 60 * 1_000;
@@ -120,6 +131,7 @@ function approximateP99(stats) {
 }
 
 function flush() {
+  flushEventLoop();
   if (currentWindow.size === 0) return;
   const toSend = currentWindow;
   currentWindow = new Map();
@@ -140,6 +152,106 @@ function flush() {
     Sentry.metrics.gauge('cache.cc.duration_max', Math.round(stats.max), {
       unit: 'millisecond',
       attributes,
+    });
+  }
+}
+
+/** Sampling interval of Node's delay histogram (ms). Its samples include this interval. */
+const DELAY_RESOLUTION_MS = 20;
+/** Interval of the stall check (ms): a tick this much later than planned is a stall. */
+const STALL_CHECK_MS = 100;
+const STALL_MIN_MS = 100;
+const STALL_LOG_MS = 1_000;
+
+/**
+ * @typedef {{
+ *   histogram: import('node:perf_hooks').IntervalHistogram,
+ *   lastUtilization: import('node:perf_hooks').EventLoopUtilization,
+ *   timeoutMs: number,
+ *   stalls: number,
+ *   stallsOverTimeout: number,
+ * }} EventLoopState
+ */
+
+/** @type {EventLoopState | undefined} */
+let eventLoop;
+
+/**
+ * Starts measuring this worker's event loop. Once per process; later calls do nothing.
+ *
+ * @param {number} timeoutMs Redis get timeout of the handler: stalls at least this long are
+ *   counted apart (`over: timeout`).
+ */
+function startEventLoopMonitor(timeoutMs) {
+  if (eventLoop) return;
+
+  const histogram = monitorEventLoopDelay({ resolution: DELAY_RESOLUTION_MS });
+  histogram.enable();
+  eventLoop = {
+    histogram,
+    lastUtilization: performance.eventLoopUtilization(),
+    timeoutMs,
+    stalls: 0,
+    stallsOverTimeout: 0,
+  };
+  const state = eventLoop;
+
+  let expected = performance.now() + STALL_CHECK_MS;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    const lagMs = now - expected;
+    expected = now + STALL_CHECK_MS;
+    if (lagMs < STALL_MIN_MS) return;
+
+    state.stalls++;
+    if (lagMs >= state.timeoutMs) state.stallsOverTimeout++;
+    if (lagMs >= STALL_LOG_MS) {
+      console.warn(`[eventloop] blocked for ${Math.round(lagMs)}ms (pid ${process.pid})`);
+    }
+  }, STALL_CHECK_MS);
+  timer.unref?.();
+
+  scheduleFlush();
+}
+
+/** Nanoseconds from the histogram → ms of delay beyond the sampling interval. */
+function delayMs(/** @type {number} */ nanoseconds) {
+  return Math.max(0, Math.round(nanoseconds / 1e6 - DELAY_RESOLUTION_MS));
+}
+
+function flushEventLoop() {
+  if (!eventLoop) return;
+  const { histogram } = eventLoop;
+  const utilization = performance.eventLoopUtilization(eventLoop.lastUtilization).utilization;
+  eventLoop.lastUtilization = performance.eventLoopUtilization();
+  const samples = histogram.count;
+  const p99 = delayMs(histogram.percentile(99));
+  const max = delayMs(histogram.max);
+  const { stalls, stallsOverTimeout } = eventLoop;
+  histogram.reset();
+  eventLoop.stalls = 0;
+  eventLoop.stallsOverTimeout = 0;
+
+  const Sentry = getSentry();
+  if (!Sentry?.metrics) return;
+
+  const attributes = { phase: currentPhase() };
+  if (samples > 0) {
+    Sentry.metrics.gauge('eventloop.delay_p99', p99, { unit: 'millisecond', attributes });
+    Sentry.metrics.gauge('eventloop.delay_max', max, { unit: 'millisecond', attributes });
+  }
+  Sentry.metrics.gauge('eventloop.utilization', Math.round(utilization * 1000) / 1000, {
+    unit: 'ratio',
+    attributes,
+  });
+  if (stalls > 0) {
+    Sentry.metrics.count('eventloop.stalls', stalls, {
+      attributes: { ...attributes, over: '100ms' },
+    });
+  }
+  if (stallsOverTimeout > 0) {
+    Sentry.metrics.count('eventloop.stalls', stallsOverTimeout, {
+      attributes: { ...attributes, over: 'timeout' },
     });
   }
 }
@@ -241,4 +353,5 @@ function measureReady(handler) {
 module.exports = {
   instrument,
   measureReady,
+  startEventLoopMonitor,
 };
