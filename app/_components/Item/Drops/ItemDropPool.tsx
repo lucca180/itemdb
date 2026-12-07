@@ -1,7 +1,7 @@
 'use client';
 
 import { Flex, Text, Image, Badge, Center, Alert, Link, HStack, Button } from '@chakra-ui/react';
-import ItemCard from '@components/Items/ItemCard';
+import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import MainLink from '@components/Utils/MainLink';
 import { showScriptCTA } from '@utils/scriptUtils';
 import { capInfoIds, capsulesInfo } from '@utils/item/ncCapsulesInfo';
@@ -9,7 +9,7 @@ import type {
   HelpNeededLabels,
   PoolTextData,
 } from '@app/_components/Item/Drops/buildItemDropsContentProps';
-import type { ItemData, ItemOpenable, PrizePoolData } from '@types';
+import type { ItemData, ItemOpenable, ItemV2For, PrizePoolData } from '@types';
 
 type UnknownCategoryLabels = {
   categories: string;
@@ -73,7 +73,7 @@ type DropPoolProps = {
   pool: PrizePoolData;
   itemOpenable: ItemOpenable;
   item: ItemData;
-  dropData: ItemData[];
+  dropData: ItemV2For<'card'>[];
   poolText: PoolTextData;
   unknownLabels: UnknownCategoryLabels;
   hideOdds?: boolean;
@@ -116,7 +116,7 @@ export const DropPool = (props: DropPoolProps) => {
             const dropItem = dropData.find((a) => drop.item_iid === a.internal_id);
             if (!dropItem) return null;
             return (
-              <ItemCard
+              <ItemCardV2
                 uniqueID={`drop-${pool.name}`}
                 key={`drop-${pool.name}-${dropItem.internal_id}`}
                 item={dropItem}

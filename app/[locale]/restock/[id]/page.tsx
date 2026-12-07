@@ -8,7 +8,7 @@ import { getShopkeeperImage } from '@utils/utils';
 
 import { buildRestockShopPageProps } from './buildRestockShopPageProps';
 import { RestockShopPageContent } from './RestockShopPageContent';
-import { getRestockShopData, RESTOCK_PRELOAD_LIMIT } from './loadRestockShop';
+import { getRestockShopSummary, getSimilarShops } from './loadRestockShop';
 import {
   getRestockShopPathname,
   resolveRestockShopForMetadata,
@@ -76,15 +76,15 @@ async function RestockShopPageContentWrapper({ params }: RestockShopPageProps) {
     notFound();
   }
 
-  const pageData = await getRestockShopData(route.shop);
+  const summary = await getRestockShopSummary(route.shop.id);
   const labels = await buildRestockShopPageProps(route.shop, {
-    totalItems: pageData.totalItems,
-    profitableCount: pageData.profitableCount,
-    profitMean: pageData.profitMean,
+    totalItems: summary.totalItems,
+    profitableCount: summary.profitableCount,
+    profitMean: summary.profitMean,
   });
 
-  const initialItems = pageData.fullItems.slice(0, RESTOCK_PRELOAD_LIMIT);
-  const needsFullLoad = pageData.profitableCount > initialItems.length;
+  const { initialItems } = summary;
+  const needsFullLoad = summary.profitableCount > initialItems.length;
 
   return (
     <>
@@ -93,7 +93,7 @@ async function RestockShopPageContentWrapper({ params }: RestockShopPageProps) {
         locale={locale}
         routeId={id}
         shopInfo={route.shop}
-        similarShops={pageData.similarShops}
+        similarShops={getSimilarShops(route.shop)}
         initialItems={initialItems}
         needsFullLoad={needsFullLoad}
         labels={labels}

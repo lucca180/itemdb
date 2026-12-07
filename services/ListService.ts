@@ -392,7 +392,15 @@ export class ListService {
   static async getAllListItemInfo(list: UserList, includeHidden: boolean) {
     if (list.dynamicType === 'search') return null;
 
-    const itemInfo = await ListService.fetchListItemInfo(list.internal_id);
+    return ListService.getListItemRows(list.internal_id, includeHidden);
+  }
+
+  /**
+   * Item rows of a list by id, for `'use cache'` loaders keyed by ids only. The caller has
+   * already authorized the list and handled search lists (which have no rows of their own).
+   */
+  static async getListItemRows(listId: number, includeHidden: boolean) {
+    const itemInfo = await ListService.fetchListItemInfo(listId);
     return itemInfo.filter((item) => includeHidden || !item.isHidden);
   }
 

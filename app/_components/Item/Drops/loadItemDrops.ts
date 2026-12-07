@@ -1,26 +1,31 @@
 import { cache } from 'react';
 import { cacheLife } from 'next/cache';
 import { getItemDrops, SKIP_ITEMS } from '@pages/api/v1/items/[id_name]/drops';
-import { getManyItems } from '@pages/api/v1/items/many';
+import { ItemService } from '@services/ItemService';
 import { applyItemSectionCacheTags } from '@utils/item/applyItemCacheTags';
-import type { ItemData, ItemOpenable } from '@types';
+import type { ItemData, ItemOpenable, ItemV2For } from '@types';
 
 /**
  * Loaders for the item page drops card.
  *
  * Two layers of data:
- * - ItemOpenable: openable metadata (pools, odds, drop rates) — no full item records
- * - ItemData[]: full item records for each drop, used to render ItemCard
+ * - ItemOpenable: openable metadata (pools, odds, drop rates) — no item records
+ * - ItemV2For<'card'>[]: card data of each drop, used to render ItemCardV2. Cards, not full
+ *   ItemData: boxes with hundreds of drops made this entry (and the page HTML) several times
+ *   bigger, and the cards only show name, image, price and badges.
  */
 
 export type ItemDropsCardData = {
   itemOpenable: ItemOpenable;
-  dropItemData: ItemData[];
+  dropItemData: ItemV2For<'card'>[];
 };
 
-async function fetchManyItemDataByIids(internalIds: number[]): Promise<ItemData[]> {
+async function fetchDropCardsByIids(internalIds: number[]): Promise<ItemV2For<'card'>[]> {
   if (internalIds.length === 0) return [];
-  const items = await getManyItems({ id: internalIds.map(String) });
+  const items = await ItemService.getManyItems(
+    { type: 'id', data: internalIds.map(String) },
+    { intent: 'card', limit: internalIds.length }
+  );
   return Object.values(items).sort((a, b) => a.internal_id - b.internal_id);
 }
 
@@ -58,15 +63,17 @@ export const loadItemOpenableMeta = cache(
 );
 
 export const loadDropItemCardData = cache(
-  async (parentInternalId: number, dropInternalIds: number[]): Promise<ItemData[]> => {
+  async (parentInternalId: number, dropInternalIds: number[]): Promise<ItemV2For<'card'>[]> => {
     'use cache';
     applyItemSectionCacheTags(parentInternalId, 'drop-items');
     // The dropped items' own data (prices included). Only the parent's drop edits revalidate this
     // tag, so changes to the dropped items show up when it revalidates.
     cacheLife('itemSection');
     if (dropInternalIds.length === 0) return [];
-    // Caller must pass IDs already sorted — order is part of the cache key.
-    return fetchManyItemDataByIids(dropInternalIds);
+    // Caller must pass IDs already sorted — order is part of the cache key. The ids stay in the
+    // key: a drop first seen in an opening reaches the odds entry by time, and a new key gives it
+    // a card at once instead of after this entry's own revalidation.
+    return fetchDropCardsByIids(dropInternalIds);
   }
 );
 

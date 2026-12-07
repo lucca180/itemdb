@@ -9,7 +9,7 @@ import type {
   ItemDropsContentLabels,
   PoolTextData,
 } from '@app/_components/Item/Drops/buildItemDropsContentProps';
-import type { ItemData, ItemOpenable } from '@types';
+import type { ItemData, ItemOpenable, ItemV2For } from '@types';
 import type { ReactNode } from 'react';
 
 const OldPoolDrops = dynamic(() => import('@app/_components/Item/Drops/OldPoolDrops'));
@@ -18,7 +18,7 @@ const OfficialOddsModal = dynamic(() => import('@components/Modal/OfficialOddsMo
 type Props = {
   item: ItemData;
   itemOpenable: ItemOpenable;
-  dropItems: ItemData[];
+  dropItems: ItemV2For<'card'>[];
   labels: ItemDropsContentLabels;
   choiceDropText: ReactNode | null;
   poolTexts: Record<string, PoolTextData>;

@@ -22,7 +22,7 @@ Documentation for loading behavior, client state, and edge cases on this App Rou
 Constants in `listPage.ts`:
 
 - `LIST_PRELOAD_LIMIT = 30` — items in the initial SSR payload
-- `LIST_FULL_SERVER_LOAD_THRESHOLD = 500` — above this, full load moves to a client action (tier 3)
+- `LIST_FULL_SERVER_LOAD_THRESHOLD = 300` — above this, full load moves to a client action (tier 3)
 
 ## Loading tiers
 
@@ -31,8 +31,8 @@ Constants in `listPage.ts`:
 | Flag | Meaning |
 |---|---|
 | `needsFullLoad` | All items still need to be loaded (by count or for editors) |
-| `useSuspenseFullLoad` | Tier 2: full load via Suspense on the server (31–500 items) |
-| `useDeferredFullLoad` | Large list: full load is not done in SSR (only >500) |
+| `useSuspenseFullLoad` | Tier 2: full load via Suspense on the server (31–300 items) |
+| `useDeferredFullLoad` | Large list: full load is not done in SSR (only >300) |
 | `useActionFullLoad` | Tier 3: full load via server action on the client |
 
 ### Case A — Small list, visitor or no edit permission (≤30 items)
@@ -64,10 +64,10 @@ itemCount ≤ 30  &&  canEdit
 
 The user sees preload quickly; the action replaces it with the complete dataset (including hidden items for owner/admin).
 
-### Case C — Medium list (31–500 items)
+### Case C — Medium list (31–300 items)
 
 ```
-31 ≤ itemCount ≤ 500
+31 ≤ itemCount ≤ 300
 ```
 
 | What happens | Detail |
@@ -80,10 +80,10 @@ The user sees preload quickly; the action replaces it with the complete dataset 
 
 Visual flow: preload appears → full load fills in the rest (or replaces everything on merge).
 
-### Case D — Large list (>500 items)
+### Case D — Large list (>300 items)
 
 ```
-itemCount > 500
+itemCount > 300
 ```
 
 | What happens | Detail |
@@ -104,8 +104,8 @@ flowchart TD
   C --> D{itemCount?}
   D -->|≤30 no edit| E[Preload only]
   D -->|≤30 with edit| F[Preload + action full]
-  D -->|31-500| G[Preload + Suspense full]
-  D -->|>500| H[Preload + action full]
+  D -->|31-300| G[Preload + Suspense full]
+  D -->|>300| H[Preload + action full]
 ```
 
 ## Server flow (first paint)
@@ -137,12 +137,14 @@ Tags in `utils/appCacheTags.ts`:
 | Scope | Tag | Content |
 |---|---|---|
 | `preload` | `list-items:{user}:{id}:preload` | Initial 30 items |
-| `full` | `list-items:{user}:{id}:full` | Full list (visitor) |
-| `full-owner` | `list-items:{user}:{id}:full-owner` | Full list (owner or admin on official) |
+| `full` | `list-items:{user}:{id}:full` | Item rows of the full list, no cards (visitor) |
+| `full-owner` | `list-items:{user}:{id}:full-owner` | Item rows of the full list, no cards (owner or admin on official) |
 
-Cached loaders receive the `list` (plus an `includeHidden` flag), never the `viewer`: every argument is part of the shared Redis key.
+Cached loaders never receive the `viewer`: every argument is part of the shared Redis key. The full load (`fetchListItemRows`) takes only the owner's username, the list id and an `includeHidden` flag, so editing the list (which changes `updatedAt` / `itemCount`) does not create a new entry; the preload and contexts loaders still take the `list`.
 
-Lists above `LIST_FULL_SERVER_LOAD_THRESHOLD` (tier 3) **skip `'use cache'`** for the full load and always read from the DB. Their payload can reach several MB, and reading it from the shared Redis cache blocks the worker's event loop.
+The full-load entry holds only the list's item rows. Item cards are read fresh from the DB on every request (`fetchCardItemsByIids`), and the sort runs after the cache. A single entry with the cards of hundreds of items reached ~1 MB, and parsing it blocks the worker's event loop.
+
+Lists above `LIST_FULL_SERVER_LOAD_THRESHOLD` (tier 3) **skip `'use cache'`** for the full load and read the rows from the DB too.
 
 Mutations on the API (`POST/PUT/DELETE` on `/api/v1/lists/...`) trigger immediate expiration for list tags (`revalidateTag(tag, { expire: 0 })`) and stale-while-revalidate (`'max'`) for everything else. `refreshListData` also calls `updateTag` before reading so the post-save refresh always sees fresh rows.
 
@@ -263,7 +265,7 @@ There are no integration tests for the hook or Suspense/action flow yet.
 - [ ] List ≤30 as visitor: preload only, no prolonged loading
 - [ ] List ≤30 as editor: preload → action with hidden items
 - [ ] List ~100: preload → Suspense merge
-- [ ] List >500: preload → skeleton → action
+- [ ] List >300: preload → skeleton → action
 - [ ] Apply filter on tier-2 list: filtered result not overwritten
 - [ ] Name search + edit custom sort: drag-sort disabled
 - [ ] Save + refresh: order/qty persisted
