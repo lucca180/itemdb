@@ -608,9 +608,14 @@ export function buildSearchQueryParts(options: BuildSearchQueryOptions): SearchQ
     includeNcValues,
     Prisma.sql`LEFT JOIN ncValues as d on d.item_iid = a.internal_id and d.isLatest = 1`
   );
+  // Facets read only `s.stats`, which the (item_iid, isLatest, stats) index covers. MariaDB
+  // still picks the unique (item_iid, isLatest) key (eq_ref) and reads every row, so the hint.
+  const saleStatsIndexHint = isFacetsMode
+    ? Prisma.sql`USE INDEX (SaleStats_item_iid_isLatest_stats_idx)`
+    : Prisma.empty;
   const saleStatsJoin = sqlIf(
     includeSaleStats,
-    Prisma.sql`LEFT JOIN SaleStats as s on s.item_iid = a.internal_id and s.isLatest = 1 and s.stats != "unknown"`
+    Prisma.sql`LEFT JOIN SaleStats as s ${saleStatsIndexHint} on s.item_iid = a.internal_id and s.isLatest = 1 and s.stats != "unknown"`
   );
   const owlsPriceJoin = sqlIf(
     includeOwlsPrice,
