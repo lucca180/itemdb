@@ -3,17 +3,20 @@ import { getItem } from '.';
 import { ItemData, ItemDrop, ItemOpenable, PrizePoolData } from '../../../../../types';
 import { CheckAuth } from '../../../../../utils/googleCloud';
 import prisma from '../../../../../utils/prisma';
-import { OpenableItems, WearableData } from '@prisma/generated/client';
+import { OpenableItems, Prisma, WearableData } from '@prisma/generated/client';
 import { ItemRevalidateTags, revalidateItem } from '@utils/item/revalidateItem';
 import { getManyItems } from '../many';
 import { redis_setDataCount } from '@utils/api/redis';
 import { LogService } from '@services/ActionLogService';
 import {
+  AUTHORITATIVE_OPENING_IDS,
   CAPSULE_CONTENTS_SYNC_OPENING_ID,
   deduplicateCommunityDrops,
+  type DropEvidenceCounts,
   evaluateDropEvidence,
   GRAM_OPTION_NOTE,
   isAuthoritativeDrop,
+  isDropAcceptedFromCounts,
   MANUAL_OPENING_ID,
 } from '@utils/item/itemDropEvidence';
 import { maybeMarkNcItemOpenableFromDrops } from '@utils/item/markNcItemOpenableFromDrops';
@@ -737,7 +740,7 @@ export const getItemParent = async (item_iid: number, itemLimit?: number) => {
 
   const matchingItemIds = new Set(eligibleDrops.map((drop) => drop.item_iid));
 
-  const [parentItems, parentDrops] = await Promise.all([
+  const [parentItems, evidenceByParent] = await Promise.all([
     prisma.items.findMany({
       where: {
         internal_id: {
@@ -755,33 +758,13 @@ export const getItemParent = async (item_iid: number, itemLimit?: number) => {
         canRead: true,
       },
     }),
-    prisma.openableItems.findMany({
-      where: {
-        parent_iid: {
-          in: candidateParentIds,
-        },
-      },
-      select: {
-        parent_iid: true,
-        opening_id: true,
-        item_iid: true,
-        notes: true,
-        prizePool: true,
-        limitedEdition: true,
-      },
-    }),
+    loadParentEvidenceCounts(candidateParentIds, Array.from(matchingItemIds)),
   ]);
 
   const parentsArray = parentItems
     .filter((parent) => {
-      const parentReportRows = parentDrops.filter((drop) => drop.parent_iid === parent.internal_id);
-      const normalizedDrops = parentReportRows.map((drop) => ({
-        ...drop,
-        item_iid: matchingItemIds.has(drop.item_iid) ? item_iid : drop.item_iid,
-      }));
-      const evidence = evaluateDropEvidence(parent, normalizedDrops);
-
-      if (!evidence.acceptedItemIds.has(item_iid)) return false;
+      const evidence = evidenceByParent.get(parent.internal_id);
+      if (!evidence || !isDropAcceptedFromCounts(parent, evidence)) return false;
 
       return eligibleDrops
         .filter(
@@ -810,6 +793,60 @@ export const getItemParent = async (item_iid: number, itemLimit?: number) => {
     itemData: itemLimit !== undefined ? itemData.slice(0, itemLimit) : itemData,
   };
 };
+
+/**
+ * Evidence of the item (any of `itemIds`: the item and its canonical variants, counted as one)
+ * in each parent, counted in SQL with the rules of `evaluateDropEvidence`: community openings
+ * leave out trusted and gram-option rows, and an opening counts once. Loading every row of the
+ * parents instead read ~100k rows per call for items found in many openables (NC wearables in
+ * capsules, codestones in many false parents) to keep a handful of parents.
+ */
+async function loadParentEvidenceCounts(
+  parentIds: number[],
+  itemIds: number[]
+): Promise<Map<number, DropEvidenceCounts>> {
+  const trusted = Prisma.join([...AUTHORITATIVE_OPENING_IDS]);
+  const isItem = Prisma.sql`item_iid IN (${Prisma.join(itemIds)})`;
+  // Trusted ids are compared as bytes, like `isAuthoritativeDrop` (the column's collation ignores
+  // case and trailing spaces).
+  const isTrusted = Prisma.sql`CAST(opening_id AS BINARY) IN (${trusted})`;
+  const isCommunity = Prisma.sql`NOT ${isTrusted}
+    AND NOT COALESCE(LOWER(notes) LIKE ${`%${GRAM_OPTION_NOTE}%`}, 0)`;
+
+  // One row per opening first, then per parent. Grouping by `opening_id` as is lets the
+  // `(parent_iid, opening_id, item_iid, notes)` index give the openings in order, without a
+  // temporary table (~2.5x faster than grouping by its bytes). Under the collation, ids that differ
+  // only in case or trailing spaces would count as one opening: none do (lowercase hex ids).
+  const rows = await prisma.$queryRaw<
+    { parent_iid: number; openingCount: unknown; support: unknown; authoritative: unknown }[]
+  >`
+    SELECT parent_iid,
+      SUM(community) AS openingCount,
+      SUM(communityItem) AS support,
+      MAX(trustedItem) AS authoritative
+    FROM (
+      SELECT parent_iid,
+        MAX(${isCommunity}) AS community,
+        MAX(${isCommunity} AND ${isItem}) AS communityItem,
+        MAX(${isTrusted} AND ${isItem}) AS trustedItem
+      FROM OpenableItems
+      WHERE parent_iid IN (${Prisma.join(parentIds)})
+      GROUP BY parent_iid, opening_id
+    ) AS openings
+    GROUP BY parent_iid
+  `;
+
+  return new Map(
+    rows.map((row) => [
+      Number(row.parent_iid),
+      {
+        openingCount: Number(row.openingCount),
+        support: Number(row.support),
+        authoritative: Number(row.authoritative) === 1,
+      },
+    ])
+  );
+}
 
 type MinMax = {
   min: { val: number; repeat: number; prev: number; prevRepeat: number };

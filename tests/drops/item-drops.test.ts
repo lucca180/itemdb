@@ -188,27 +188,31 @@ describe('getItemDrops statistical filtering', () => {
   });
 
   test('uses the same statistical acceptance for inverse parent results', async () => {
-    prismaMock.$queryRaw.mockResolvedValue(
-      communityDrops(NP_NEUTRAL_SUPPORT, ACCEPTED_DROP_ID).map((row) => ({
-        ...row,
-        parent_iid: INVERSE_PARENT_ITEM_ID,
-        parent_flags: null,
-        parent_name: 'Parent Container',
-      }))
-    );
+    prismaMock.$queryRaw
+      // The item's rows in its parents
+      .mockResolvedValueOnce(
+        communityDrops(NP_NEUTRAL_SUPPORT, ACCEPTED_DROP_ID).map((row) => ({
+          ...row,
+          parent_iid: INVERSE_PARENT_ITEM_ID,
+          parent_flags: null,
+          parent_name: 'Parent Container',
+        }))
+      )
+      // Evidence counts per parent: the support openings plus 'other-opening'
+      .mockResolvedValueOnce([
+        {
+          parent_iid: INVERSE_PARENT_ITEM_ID,
+          openingCount: BigInt(NP_NEUTRAL_SUPPORT + 1),
+          support: BigInt(NP_NEUTRAL_SUPPORT),
+          authoritative: 0,
+        },
+      ]);
     prismaMock.items.findMany.mockResolvedValue([
       {
         ...item(false),
         internal_id: INVERSE_PARENT_ITEM_ID,
         name: 'Parent Container',
       },
-    ]);
-    prismaMock.openableItems.findMany.mockResolvedValue([
-      ...communityDrops(NP_NEUTRAL_SUPPORT, ACCEPTED_DROP_ID).map((row) => ({
-        ...row,
-        parent_iid: INVERSE_PARENT_ITEM_ID,
-      })),
-      { ...drop('other-opening', REJECTED_DROP_ID), parent_iid: INVERSE_PARENT_ITEM_ID },
     ]);
     getManyItemsMock.mockResolvedValue({
       [INVERSE_PARENT_ITEM_ID]: {

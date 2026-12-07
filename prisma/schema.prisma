@@ -424,6 +424,8 @@ model OpenableItems {
   parent_item Items? @relation("parentItem", fields: [parent_iid], references: [internal_id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([opening_id])
+  /// Covers the drop evidence of the parent lookup (`getItemParent`), read from the index alone
+  @@index([parent_iid, opening_id, item_iid, notes])
 }
 
 model OpenableQueue {

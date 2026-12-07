@@ -107,6 +107,41 @@ export const deduplicateCommunityDrops = <T extends DropEvidenceRow>(rows: T[]) 
 };
 
 /**
+ * Support a candidate needs, given the parent's distinct community openings, and whether the
+ * parent has enough evidence to accept community candidates at all.
+ */
+const getParentEvidenceRules = (parent: DropEvidenceParent, openingCount: number) => ({
+  requiredSupport: parent.isNC ? NC_DROP_SUPPORT : getNpDropSupport(openingCount, parent),
+  parentHasEnoughEvidence:
+    parent.canOpen === 'true' || parent.isNC || openingCount >= getUnknownParentMinOpenings(parent),
+});
+
+/** One candidate's evidence in one parent, already counted (see `evaluateDropEvidence`). */
+export type DropEvidenceCounts = {
+  /** Distinct community openings of the parent. */
+  openingCount: number;
+  /** Distinct community openings of the parent that contain the candidate. */
+  support: number;
+  /** Whether a trusted row lists the candidate. */
+  authoritative: boolean;
+};
+
+/**
+ * Same decision as `evaluateDropEvidence(parent, rows).acceptedItemIds.has(candidate)`, from
+ * counts computed elsewhere (in SQL) instead of every row of the parent.
+ */
+export const isDropAcceptedFromCounts = (
+  parent: DropEvidenceParent,
+  { openingCount, support, authoritative }: DropEvidenceCounts
+) => {
+  if (parent.canOpen === 'false') return false;
+  if (authoritative) return true;
+
+  const { requiredSupport, parentHasEnoughEvidence } = getParentEvidenceRules(parent, openingCount);
+  return parentHasEnoughEvidence && support > 0 && support >= requiredSupport;
+};
+
+/**
  * Applies parent and candidate safeguards, returning the item IDs allowed to
  * participate in downstream pool, odds, and inverse-parent calculations.
  */
@@ -128,7 +163,7 @@ export const evaluateDropEvidence = <T extends DropEvidenceRow>(
 
   const communityRows = deduplicateCommunityDrops(rows);
   const openingCount = new Set(communityRows.map((row) => row.opening_id)).size;
-  const requiredSupport = parent.isNC ? NC_DROP_SUPPORT : getNpDropSupport(openingCount, parent);
+  const { requiredSupport, parentHasEnoughEvidence } = getParentEvidenceRules(parent, openingCount);
 
   const supportByItem = new Map<number, number>();
   for (const row of communityRows) {
@@ -140,9 +175,6 @@ export const evaluateDropEvidence = <T extends DropEvidenceRow>(
       .filter(([, support]) => support >= requiredSupport)
       .map(([itemId]) => itemId)
   );
-
-  const parentHasEnoughEvidence =
-    parent.canOpen === 'true' || parent.isNC || openingCount >= getUnknownParentMinOpenings(parent);
 
   const acceptedItemIds = new Set(authoritativeItemIds);
   if (parentHasEnoughEvidence) {
