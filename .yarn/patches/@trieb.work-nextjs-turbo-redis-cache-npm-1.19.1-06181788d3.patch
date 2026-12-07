@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d97a6efd38 100644
+index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c018666e3ba 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -74,9 +74,13 @@ function shouldDeferRedisConnection() {
@@ -277,7 +277,72 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
    }
    get(key) {
      debugVerbose(
-@@ -938,26 +1004,10 @@ var RedisStringsHandler = class {
+@@ -593,7 +659,32 @@ var RedisTimeoutError = class extends Error {
+     this.name = "RedisTimeoutError";
+   }
+ };
+-async function untilDeadline(operation, signal) {
++function deferDeadline(signal) {
++  // itemdb patch: a deadline is a timer, and after the event loop was blocked Node runs due
++  // timers before it reads the sockets. A reply that already arrived would then lose to the
++  // deadline (a false timeout). Abort one setImmediate later instead: the poll phase reads
++  // pending replies first, and dispose() cancels the abort once the operation settled.
++  const controller = new AbortController();
++  let immediate;
++  const onAbort = () => {
++    immediate = setImmediate(() => controller.abort(signal.reason));
++  };
++  if (signal.aborted) {
++    controller.abort(signal.reason);
++  } else {
++    signal.addEventListener("abort", onAbort, { once: true });
++  }
++  return {
++    signal: controller.signal,
++    dispose() {
++      signal.removeEventListener("abort", onAbort);
++      if (immediate) clearImmediate(immediate);
++    }
++  };
++}
++async function untilDeadline(operation, timeoutSignal) {
++  const deadline = deferDeadline(timeoutSignal);
++  const signal = deadline.signal;
+   let onAbort;
+   const aborted = new Promise((_, reject) => {
+     onAbort = () => reject(new RedisTimeoutError());
+@@ -606,12 +697,13 @@ async function untilDeadline(operation, signal) {
+   try {
+     return await Promise.race([operation, aborted]);
+   } catch (error) {
+-    if (signal.aborted) {
++    if (timeoutSignal.aborted) {
+       throw new RedisTimeoutError();
+     }
+     throw error;
+   } finally {
+     signal.removeEventListener("abort", onAbort);
++    deadline.dispose();
+   }
+ }
+ 
+@@ -638,7 +730,14 @@ function createAbortableGet(client) {
+     if (signal.aborted) {
+       throw new RedisTimeoutError();
+     }
+-    return untilDeadline(clientGet(key, signal), signal);
++    // itemdb patch: the client aborts an in-flight command on its signal too, so it gets the
++    // deferred deadline as well (see deferDeadline).
++    const deadline = deferDeadline(signal);
++    try {
++      return await untilDeadline(clientGet(key, deadline.signal), signal);
++    } finally {
++      deadline.dispose();
++    }
+   };
+ }
+ 
+@@ -938,26 +1037,10 @@ var RedisStringsHandler = class {
          "assertClientIsReady called more than 10 times without being ready."
        );
      }
@@ -308,7 +373,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
      this.clientReadyCalls = 0;
      if (!this.client.isReady) {
        if (this.redisConnectionDeferred) {
-@@ -1672,9 +1722,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1672,9 +1755,9 @@ var RedisCacheComponentsHandler = class {
    }
    async assertClientIsReady() {
      if (this.redisConnectionDeferred) {
@@ -321,7 +386,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
        ]);
        return;
      }
-@@ -1687,9 +1737,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1687,9 +1770,9 @@ var RedisCacheComponentsHandler = class {
          throw error;
        });
      }
@@ -334,7 +399,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
      ]);
    }
    isClientUnavailable() {
-@@ -1800,8 +1850,7 @@ var RedisCacheComponentsHandler = class {
+@@ -1800,8 +1883,7 @@ var RedisCacheComponentsHandler = class {
          return;
        }
        const entry = await pendingEntry;
@@ -344,7 +409,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
        const stored = {
          value: Buffer.from(buffer).toString("base64"),
          tags: entry.tags || [],
-@@ -1872,7 +1921,14 @@ var RedisCacheComponentsHandler = class {
+@@ -1872,7 +1954,14 @@ var RedisCacheComponentsHandler = class {
      }
    }
    async refreshTags() {
@@ -361,7 +426,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..4620e87d0a9b84596236a0c6a97c09d9
    async getExpiration(tags) {
      try {
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3cdfc44c10 100644
+index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b7b7b976f 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -30,9 +30,13 @@ function shouldDeferRedisConnection() {
@@ -639,7 +704,72 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3c
    }
    get(key) {
      debugVerbose(
-@@ -894,26 +960,10 @@ var RedisStringsHandler = class {
+@@ -549,7 +615,32 @@ var RedisTimeoutError = class extends Error {
+     this.name = "RedisTimeoutError";
+   }
+ };
+-async function untilDeadline(operation, signal) {
++function deferDeadline(signal) {
++  // itemdb patch: a deadline is a timer, and after the event loop was blocked Node runs due
++  // timers before it reads the sockets. A reply that already arrived would then lose to the
++  // deadline (a false timeout). Abort one setImmediate later instead: the poll phase reads
++  // pending replies first, and dispose() cancels the abort once the operation settled.
++  const controller = new AbortController();
++  let immediate;
++  const onAbort = () => {
++    immediate = setImmediate(() => controller.abort(signal.reason));
++  };
++  if (signal.aborted) {
++    controller.abort(signal.reason);
++  } else {
++    signal.addEventListener("abort", onAbort, { once: true });
++  }
++  return {
++    signal: controller.signal,
++    dispose() {
++      signal.removeEventListener("abort", onAbort);
++      if (immediate) clearImmediate(immediate);
++    }
++  };
++}
++async function untilDeadline(operation, timeoutSignal) {
++  const deadline = deferDeadline(timeoutSignal);
++  const signal = deadline.signal;
+   let onAbort;
+   const aborted = new Promise((_, reject) => {
+     onAbort = () => reject(new RedisTimeoutError());
+@@ -562,12 +653,13 @@ async function untilDeadline(operation, signal) {
+   try {
+     return await Promise.race([operation, aborted]);
+   } catch (error) {
+-    if (signal.aborted) {
++    if (timeoutSignal.aborted) {
+       throw new RedisTimeoutError();
+     }
+     throw error;
+   } finally {
+     signal.removeEventListener("abort", onAbort);
++    deadline.dispose();
+   }
+ }
+ 
+@@ -594,7 +686,14 @@ function createAbortableGet(client) {
+     if (signal.aborted) {
+       throw new RedisTimeoutError();
+     }
+-    return untilDeadline(clientGet(key, signal), signal);
++    // itemdb patch: the client aborts an in-flight command on its signal too, so it gets the
++    // deferred deadline as well (see deferDeadline).
++    const deadline = deferDeadline(signal);
++    try {
++      return await untilDeadline(clientGet(key, deadline.signal), signal);
++    } finally {
++      deadline.dispose();
++    }
+   };
+ }
+ 
+@@ -894,26 +993,10 @@ var RedisStringsHandler = class {
          "assertClientIsReady called more than 10 times without being ready."
        );
      }
@@ -670,7 +800,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3c
      this.clientReadyCalls = 0;
      if (!this.client.isReady) {
        if (this.redisConnectionDeferred) {
-@@ -1628,9 +1678,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1628,9 +1711,9 @@ var RedisCacheComponentsHandler = class {
    }
    async assertClientIsReady() {
      if (this.redisConnectionDeferred) {
@@ -683,7 +813,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3c
        ]);
        return;
      }
-@@ -1643,9 +1693,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1643,9 +1726,9 @@ var RedisCacheComponentsHandler = class {
          throw error;
        });
      }
@@ -696,7 +826,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3c
      ]);
    }
    isClientUnavailable() {
-@@ -1756,8 +1806,7 @@ var RedisCacheComponentsHandler = class {
+@@ -1756,8 +1839,7 @@ var RedisCacheComponentsHandler = class {
          return;
        }
        const entry = await pendingEntry;
@@ -706,7 +836,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..1035dbafae6244c8dad8f8ef2cbbfc3c
        const stored = {
          value: Buffer.from(buffer).toString("base64"),
          tags: entry.tags || [],
-@@ -1828,7 +1877,14 @@ var RedisCacheComponentsHandler = class {
+@@ -1828,7 +1910,14 @@ var RedisCacheComponentsHandler = class {
      }
    }
    async refreshTags() {
