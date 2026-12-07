@@ -24,9 +24,10 @@
  *   (`over: timeout`). The lib's deadlines are timers, so a stall past the timeout makes Redis
  *   calls time out even when Redis already replied.
  * Stalls ≥ 1 s are also logged with the pid, to line them up with the Redis timeouts in the
- * PM2 logs.
+ * PM2 logs, and with the requests that were open during the stall (see `trackRequests`).
  */
 
+const diagnosticsChannel = require('node:diagnostics_channel');
 const { monitorEventLoopDelay } = require('node:perf_hooks');
 
 const WARMUP_SECONDS = 10 * 60;
@@ -206,12 +207,101 @@ function startEventLoopMonitor(timeoutMs) {
     state.stalls++;
     if (lagMs >= state.timeoutMs) state.stallsOverTimeout++;
     if (lagMs >= STALL_LOG_MS) {
-      console.warn(`[eventloop] blocked for ${Math.round(lagMs)}ms (pid ${process.pid})`);
+      // The tick was due at `now - lagMs`, and the loop was free one interval before that.
+      const during = describeRequestsSince(now - lagMs - STALL_CHECK_MS, now);
+      console.warn(
+        `[eventloop] blocked for ${Math.round(lagMs)}ms (pid ${process.pid})` +
+          (during ? ` during: ${during}` : '')
+      );
     }
   }, STALL_CHECK_MS);
   timer.unref?.();
 
+  trackRequests();
   scheduleFlush();
+}
+
+/** Requests listed in a stall line, oldest first; the rest are counted. */
+const STALL_LOG_MAX_REQUESTS = 5;
+/** Finished requests kept for the stall lines (the request that blocked often ends right after). */
+const FINISHED_KEEP_MS = 10_000;
+const FINISHED_KEEP_MAX = 200;
+
+/**
+ * @typedef {{
+ *   method: string,
+ *   path: string,
+ *   action: string | undefined,
+ *   start: number,
+ *   end: number | undefined,
+ * }} TrackedRequest
+ */
+
+/** @type {Set<TrackedRequest>} */
+const openRequests = new Set();
+/** @type {TrackedRequest[]} */
+let finishedRequests = [];
+let trackingRequests = false;
+
+/**
+ * Keeps the requests this worker is serving, from Node's `http.server.request.start`
+ * diagnostics channel, so a stall line can say which pages were rendering. Only the path is
+ * kept: query strings can carry login tokens and emails. Server actions are named by the first
+ * characters of their `next-action` id.
+ */
+function trackRequests() {
+  if (trackingRequests) return;
+  trackingRequests = true;
+
+  diagnosticsChannel.subscribe('http.server.request.start', (message) => {
+    const { request, response } = /** @type {{ request: any, response: any }} */ (message);
+    const url = typeof request.url === 'string' ? request.url : '';
+    const action = request.headers?.['next-action'];
+    /** @type {TrackedRequest} */
+    const tracked = {
+      method: request.method ?? '?',
+      path: url.split('?')[0] || '/',
+      action: typeof action === 'string' ? action.slice(0, 8) : undefined,
+      start: performance.now(),
+      end: undefined,
+    };
+    openRequests.add(tracked);
+    // `close` also fires when the client aborts, which `finish` doesn't.
+    response.once('close', () => {
+      tracked.end = performance.now();
+      openRequests.delete(tracked);
+      finishedRequests.push(tracked);
+      if (finishedRequests.length > FINISHED_KEEP_MAX) {
+        finishedRequests = finishedRequests.slice(-FINISHED_KEEP_MAX);
+      }
+    });
+  });
+}
+
+/**
+ * Requests open at any point of [from, to], oldest first, as
+ * `GET /pt/item/x (2.3s)` (still open, age at `to`) or `... (1.1s, ended)`.
+ *
+ * @param {number} from performance.now() time
+ * @param {number} to performance.now() time
+ */
+function describeRequestsSince(from, to) {
+  finishedRequests = finishedRequests.filter(
+    (r) => /** @type {number} */ (r.end) >= to - FINISHED_KEEP_MS
+  );
+  const during = [
+    ...finishedRequests.filter((r) => /** @type {number} */ (r.end) >= from && r.start <= to),
+    ...openRequests,
+  ].sort((a, b) => a.start - b.start);
+  if (!during.length) return '';
+
+  const listed = during.slice(0, STALL_LOG_MAX_REQUESTS).map((r) => {
+    const seconds = (((r.end ?? to) - r.start) / 1000).toFixed(1);
+    const action = r.action ? ` [action ${r.action}]` : '';
+    return `${r.method} ${r.path}${action} (${seconds}s${r.end === undefined ? '' : ', ended'})`;
+  });
+  const more = during.length - listed.length;
+  return listed.join(', ') + (more > 0 ? ` +${more} more` : '');
 }
 
 /** Nanoseconds from the histogram → ms of delay beyond the sampling interval. */

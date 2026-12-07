@@ -43,11 +43,43 @@ function isHandlerReady(current) {
   return maps.every((map) => map.isSetUp);
 }
 
+const PID_LOGS_SYMBOL = Symbol.for('itemdb.redisLogsWithPid');
+
+/** First argument of the lib's own `console.error` / `console.warn` calls. */
+const REDIS_LOG_PATTERN =
+  /Redis|^Subscriber client error|^Error during (initial sync|cleanup|periodic resync)|^Error setting up pub\/sub/;
+
+/**
+ * Adds `(pid N)` to the lib's error and warning lines (Redis timeouts, failed writes, client
+ * errors). PM2 merges the 5 workers into one log, and without the pid a Redis timeout can't be
+ * lined up with the `[eventloop] blocked` line of the same worker. The lib logs with `console`
+ * directly and takes no logger, so this wraps `console.error` / `console.warn` once per process
+ * and changes only lines whose first argument matches `REDIS_LOG_PATTERN`.
+ */
+function addPidToRedisLogs() {
+  if (/** @type {any} */ (globalThis)[PID_LOGS_SYMBOL]) return;
+  /** @type {any} */ (globalThis)[PID_LOGS_SYMBOL] = true;
+
+  /** @param {(...args: any[]) => void} original */
+  const withPid = (original) =>
+    function (/** @type {any} */ thisArg, /** @type {any[]} */ ...args) {
+      if (typeof args[0] === 'string' && REDIS_LOG_PATTERN.test(args[0])) {
+        args[0] = `${args[0]} (pid ${process.pid})`;
+      }
+      return original.apply(thisArg, args);
+    };
+  const error = withPid(console.error);
+  const warn = withPid(console.warn);
+  console.error = (...args) => error(console, ...args);
+  console.warn = (...args) => warn(console, ...args);
+}
+
 /** @type {ReturnType<typeof getRedisCacheComponentsHandler> | undefined} */
 let handler;
 
 function getHandler() {
   if (!handler) {
+    addPidToRedisLogs();
     handler = getRedisCacheComponentsHandler(options);
     if (metricsEnabled) {
       measureReady(handler);
