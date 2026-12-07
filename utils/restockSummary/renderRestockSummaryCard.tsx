@@ -949,17 +949,17 @@ function renderShopkeeperCard(ctx: RenderCtx) {
             </div>
 
             {/* Shopkeeper banner */}
-            <div
-              style={{
-                display: 'flex',
-                height: 212,
-                width: '100%',
-                backgroundColor: COLORS.panel,
-                borderBottom: `6px solid ${COLORS.ink}`,
-                overflow: 'hidden',
-              }}
-            >
-              {shopBannerUri && (
+            {shopBannerUri && (
+              <div
+                style={{
+                  display: 'flex',
+                  height: 212,
+                  width: '100%',
+                  backgroundColor: COLORS.panel,
+                  borderBottom: `6px solid ${COLORS.ink}`,
+                  overflow: 'hidden',
+                }}
+              >
                 <img
                   src={shopBannerUri}
                   alt=""
@@ -967,13 +967,13 @@ function renderShopkeeperCard(ctx: RenderCtx) {
                   height={212}
                   style={{
                     objectFit: 'cover',
-                    objectPosition: 'center top',
+                    objectPosition: 'center 25%',
                     width: '100%',
                     height: '100%',
                   }}
                 />
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Body */}
             <div
