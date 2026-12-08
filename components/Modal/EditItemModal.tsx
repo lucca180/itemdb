@@ -1019,6 +1019,8 @@ export const OpenableTab = (props: OpenableTabProps) => {
     );
   }
 
+  const isNoUnknown = hasNoUnknownFlag(item.itemFlags);
+
   return (
     <Flex flexFlow="column" gap={3}>
       {item.isNC && item.item_id && (
@@ -1033,7 +1035,7 @@ export const OpenableTab = (props: OpenableTabProps) => {
         <Switch.Root
           size="sm"
           colorPalette="green"
-          checked={hasNoUnknownFlag(item.itemFlags)}
+          checked={isNoUnknown}
           disabled={isLoading}
           onCheckedChange={(details) =>
             runAction({ action: 'set-no-unknown', enabled: details.checked })
@@ -1044,8 +1046,8 @@ export const OpenableTab = (props: OpenableTabProps) => {
           <Switch.Label fontSize="sm">No unknown pool</Switch.Label>
         </Switch.Root>
         <Text fontSize="xs" color="gray.400">
-          Sets the &quot;no-unknown&quot; item flag: drops that would land in the unknown pool are
-          hidden. Saves immediately.
+          Sets the &quot;no-unknown&quot; item flag: hides the unknown pool on the item page (still
+          shown here for admins). Saves immediately.
         </Text>
       </Flex>
       <Flex flexFlow={'column'} bg="blackAlpha.300" p={2} gap={3}>
@@ -1070,6 +1072,7 @@ export const OpenableTab = (props: OpenableTabProps) => {
             drops={itemOpenable.drops}
             dropData={dropData}
             sources={sources}
+            isHiddenOnPage={isNoUnknown && pool.name === UNKNOWN_POOL}
             isLoading={isLoading}
             onAction={runAction}
             onLocalChange={updateLocalPool}
@@ -1086,13 +1089,24 @@ type PoolEditorProps = {
   drops: ItemOpenable['drops'];
   dropData: { [id: number]: ItemData };
   sources: Record<number, ItemDropSources> | null;
+  isHiddenOnPage?: boolean;
   isLoading: boolean;
   onAction: (body: DropAction) => void;
   onLocalChange: (poolName: string, newPoolName: string | null) => void;
 };
 
 const PoolEditor = (props: PoolEditorProps) => {
-  const { pool, poolNames, drops, dropData, sources, isLoading, onAction, onLocalChange } = props;
+  const {
+    pool,
+    poolNames,
+    drops,
+    dropData,
+    sources,
+    isHiddenOnPage,
+    isLoading,
+    onAction,
+    onLocalChange,
+  } = props;
   const [mode, setMode] = useState<'view' | 'rename' | 'delete' | 'move'>('view');
   const [addAsLE, setAddAsLE] = useState(false);
 
@@ -1134,6 +1148,11 @@ const PoolEditor = (props: PoolEditorProps) => {
           </Text>
           <HStack gap={1} flexWrap="wrap">
             <PrizePoolBadges name={pool.name} isChance={pool.isChance} />
+            {isHiddenOnPage && (
+              <Badge size="sm" colorPalette="orange">
+                Hidden on item page
+              </Badge>
+            )}
             {pool.openings > 0 && (
               <Badge size="sm" variant="outline">
                 {pool.openings} openings

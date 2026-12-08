@@ -45,6 +45,7 @@ const warmup = require('../../scripts/warmup-deploy.cjs') as {
     seenCount: number;
     target: number;
     elapsedMs: number;
+    missingWorkerId: boolean;
   }>;
   warmRoutes: (opts: {
     port: number;
@@ -169,6 +170,19 @@ describe('/api/health/ready', () => {
     }
   });
 
+  it('includes workerId when Next.js populates x-forwarded-for with a loopback address', () => {
+    process.env.NEXT_REDIS_CACHE_HANDLER = '0';
+
+    for (const addr of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+      const loopback = createMockReqRes({
+        remoteAddress: addr,
+        headers: { 'x-forwarded-for': addr },
+      });
+      readyHandler(loopback.req, loopback.res);
+      expect(loopback.getBody().workerId).toBe(String(process.pid));
+    }
+  });
+
   it('omits workerId for non-loopback or proxied requests', () => {
     process.env.NEXT_REDIS_CACHE_HANDLER = '0';
 
@@ -178,6 +192,34 @@ describe('/api/health/ready', () => {
     });
     readyHandler(proxied.req, proxied.res);
     expect(proxied.getBody().workerId).toBeUndefined();
+
+    const spoofedChain = createMockReqRes({
+      remoteAddress: '127.0.0.1',
+      headers: { 'x-forwarded-for': '127.0.0.1, 203.0.113.10' },
+    });
+    readyHandler(spoofedChain.req, spoofedChain.res);
+    expect(spoofedChain.getBody().workerId).toBeUndefined();
+
+    const emptyForwarded = createMockReqRes({
+      remoteAddress: '127.0.0.1',
+      headers: { 'x-forwarded-for': '' },
+    });
+    readyHandler(emptyForwarded.req, emptyForwarded.res);
+    expect(emptyForwarded.getBody().workerId).toBeUndefined();
+
+    const cloudflare = createMockReqRes({
+      remoteAddress: '127.0.0.1',
+      headers: { 'cf-connecting-ip': '203.0.113.10', 'x-forwarded-for': '127.0.0.1' },
+    });
+    readyHandler(cloudflare.req, cloudflare.res);
+    expect(cloudflare.getBody().workerId).toBeUndefined();
+
+    const nginxRealIp = createMockReqRes({
+      remoteAddress: '127.0.0.1',
+      headers: { 'x-real-ip': '203.0.113.10', 'x-forwarded-for': '127.0.0.1' },
+    });
+    readyHandler(nginxRealIp.req, nginxRealIp.res);
+    expect(nginxRealIp.getBody().workerId).toBeUndefined();
 
     const remote = createMockReqRes({ remoteAddress: '10.0.0.5' });
     readyHandler(remote.req, remote.res);
@@ -238,6 +280,27 @@ describe('warmup-deploy script', () => {
     expect(result.allReady).toBe(false);
     expect(result.readyCount).toBe(0);
     expect(result.seenCount).toBe(1);
+    expect(result.missingWorkerId).toBe(false);
+  });
+
+  it('flags missingWorkerId when /api/health/ready omits workerId', async () => {
+    const result = await warmup.waitForWorkersReady({
+      port: 4001,
+      workers: 2,
+      readyTimeoutMs: 60,
+      pollIntervalMs: 15,
+      requestFn: async () => ({
+        status: 200,
+        headers: {},
+        body: Buffer.from(JSON.stringify({ ok: true, ready: true })),
+        durationMs: 1,
+      }),
+    });
+
+    expect(result.allReady).toBe(false);
+    expect(result.readyCount).toBe(1);
+    expect(result.seenCount).toBe(1);
+    expect(result.missingWorkerId).toBe(true);
   });
 
   it('warms routes sequentially and stays non-fatal on errors or redirects', async () => {

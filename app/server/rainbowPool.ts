@@ -28,7 +28,8 @@ export async function loadRainbowPoolCombo(
 ): Promise<PetColorComboV2 | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  // Hours, not days: item prices and effects inside carry no item tags, so only time refreshes them.
+  cacheLife('hours');
 
   const result = await getPetColorComboV2FromQuery(color, species);
   if (!result.ok) {
@@ -41,7 +42,7 @@ export async function loadRainbowPoolCombo(
 export async function loadSpeciesInfo(species: string): Promise<SpeciesInfo | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife('homeSlow');
+  cacheLife('days');
   return getSpeciesInfo(species);
 }
 
@@ -50,7 +51,7 @@ export async function loadCombosBySpeciesSlug(
 ): Promise<RainbowPoolComboTile[] | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('days');
 
   const speciesId = getSpeciesId(speciesSlug);
   if (!speciesId) return null;
@@ -63,7 +64,7 @@ export async function loadCombosByColorSlug(
 ): Promise<RainbowPoolComboTile[] | null> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  cacheLife('days');
 
   const colors = await getAllNeopetsColors();
   const colorId = findPetColorId(colorSlug, colors);
@@ -73,9 +74,9 @@ export async function loadCombosByColorSlug(
 
 export async function loadRecentlyReleasedCombos(limit = 16): Promise<RainbowPoolComboTile[]> {
   'use cache';
-  // The color and style syncs revalidate PET_COLORS_CACHE_TAG when something changes
+  // petcolors-sync revalidates PET_COLORS_CACHE_TAG on new colors and new combos
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 60 * 60, expire: 24 * 60 * 60 });
+  cacheLife('days');
 
   const colors = await getAllNeopetsColors();
   return listRecentlyReleasedCombos(colors, limit);
@@ -94,7 +95,8 @@ export async function loadComboPbOutfit(
 ): Promise<ItemV2For<'card'>[]> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  // PB outfit items have no NP price (trade only), so only the syncs change this entry.
+  cacheLife('days');
 
   const ids = await getComboPbOutfitIds(colorName, speciesName);
   if (!ids.length) return [];

@@ -154,7 +154,7 @@ export function useListPageState({
     []
   );
 
-  // Tier 3: client action full-load (>500 items or editor on small lists).
+  // Tier 3: client action full-load (>300 items or editor on small lists).
   useEffect(() => {
     if (!useActionFullLoad) {
       if (!needsFullLoad) {

@@ -164,35 +164,53 @@ function canViewHiddenItems(core: ListCore): boolean {
   return core.isOwner || !!core.viewer?.isAdmin;
 }
 
-async function loadListFullItems(list: UserList, includeHidden: boolean): Promise<ListItemsData> {
+/**
+ * The list's own item rows, without cards. Keyed by ids, not by the list: every argument is part
+ * of the shared Redis key, and the list object (`updatedAt`, `itemCount`) would turn each edit
+ * into a new entry. Cards and sorting stay out of the entry (see `loadListFullItems`).
+ */
+async function fetchListItemRows(
+  username: string,
+  listId: number,
+  includeHidden: boolean
+): Promise<ListItemInfo[]> {
+  'use cache';
+  cacheTag(listItemsTag(username, listId, includeHidden ? 'full-owner' : 'full'));
+  cacheLife('homeSection');
+
+  return ListService.getListItemRows(listId, includeHidden);
+}
+
+/**
+ * Every item of the list. The rows come from `fetchListItemRows` (`'use cache'`) up to
+ * `LIST_FULL_SERVER_LOAD_THRESHOLD` items; larger lists (tier 3, loaded by server action) read
+ * them from the DB, since reading a big entry from the shared Redis cache blocks the event loop.
+ * Cards are always read fresh, and the sort runs on every request.
+ */
+async function loadListFullItems(
+  list: UserList,
+  includeHidden: boolean,
+  useCachedRows: boolean
+): Promise<ListItemsData> {
   // The list was already authorized for this viewer in `resolveListCore`.
-  const itemInfoData = await ListService.getAllListItemInfo(list, includeHidden);
-  if (!itemInfoData) return emptyListItemsData();
+  if (list.dynamicType === 'search') return emptyListItemsData();
+
+  const username = list.official ? 'official' : (list.owner.username ?? '');
+  const itemInfoData = useCachedRows
+    ? await fetchListItemRows(username, list.internal_id, includeHidden)
+    : await ListService.getListItemRows(list.internal_id, includeHidden);
 
   const items = await fetchCardItemsByIids(itemInfoData);
   return buildListItemsData(itemInfoData, items, list);
 }
 
-async function fetchListFullItems(list: UserList, includeHidden: boolean): Promise<ListItemsData> {
-  'use cache';
-  const username = list.official ? 'official' : (list.owner.username ?? '');
-  cacheTag(listItemsTag(username, list.internal_id, includeHidden ? 'full-owner' : 'full'));
-  cacheLife('homeSection');
-
-  return loadListFullItems(list, includeHidden);
-}
-
-export const getListFullItems = cache((core: ListCore) => {
-  const includeHidden = canViewHiddenItems(core);
-
-  // Large lists (tier 3, loaded by server action) skip `'use cache'`: their payload runs to
-  // several MB, and reading/parsing it from the shared Redis cache blocks the event loop.
-  if ((core.list.itemCount ?? 0) > LIST_FULL_SERVER_LOAD_THRESHOLD) {
-    return loadListFullItems(core.list, includeHidden);
-  }
-
-  return fetchListFullItems(core.list, includeHidden);
-});
+export const getListFullItems = cache((core: ListCore) =>
+  loadListFullItems(
+    core.list,
+    canViewHiddenItems(core),
+    (core.list.itemCount ?? 0) <= LIST_FULL_SERVER_LOAD_THRESHOLD
+  )
+);
 
 async function fetchListContexts(list: UserList, includeHidden: boolean): Promise<ListContext[]> {
   'use cache';

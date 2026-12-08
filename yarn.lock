@@ -4056,11 +4056,11 @@ __metadata:
 
 "@trieb.work/nextjs-turbo-redis-cache@patch:@trieb.work/nextjs-turbo-redis-cache@npm%3A1.19.1#~/.yarn/patches/@trieb.work-nextjs-turbo-redis-cache-npm-1.19.1-06181788d3.patch":
   version: 1.19.1
-  resolution: "@trieb.work/nextjs-turbo-redis-cache@patch:@trieb.work/nextjs-turbo-redis-cache@npm%3A1.19.1#~/.yarn/patches/@trieb.work-nextjs-turbo-redis-cache-npm-1.19.1-06181788d3.patch::version=1.19.1&hash=db5efa"
+  resolution: "@trieb.work/nextjs-turbo-redis-cache@patch:@trieb.work/nextjs-turbo-redis-cache@npm%3A1.19.1#~/.yarn/patches/@trieb.work-nextjs-turbo-redis-cache-npm-1.19.1-06181788d3.patch::version=1.19.1&hash=5c8d80"
   peerDependencies:
     next: ">=15.0.3 <17.0.0"
     redis: 4.7.0 || ^5.0.0 || ^6.0.0
-  checksum: 10c0/7cf892b3576418b4bb252461192f430987fef8e7d86ec2f5fa6918039450bf96bd0bc90b9b37a75771e54c6eefbf628861dfd8511d2addced7673344308e09cc
+  checksum: 10c0/1606e42494eb0885706b0bf8288e11584acbc037e01a073e965a2cab16a1546cec6bfcdec054b7c6e0f6bebc3fa2cf881be00b86ca0c0568b5f7cc6899ab1c03
   languageName: node
   linkType: hard
 

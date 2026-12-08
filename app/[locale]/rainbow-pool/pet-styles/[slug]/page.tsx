@@ -23,7 +23,7 @@ import {
   stylesBrowseHref,
   withUnknownColorOption,
 } from '@utils/petStyles/paths';
-import { withLocalePrefix, type AppLocale, routing } from '@utils/locales';
+import { withLocalePrefix, type AppLocale } from '@utils/locales';
 import { getTranslations } from 'next-intl/server';
 import { MAIN_COLOR } from '../../components/RainbowPoolShell';
 import { PetStylesBrowseContent } from '../components/PetStylesBrowseContent';
@@ -202,14 +202,5 @@ async function PageContent({ params, searchParams }: PageProps) {
         availableNow={availableNow}
       />
     </>
-  );
-}
-
-export function generateStaticParams() {
-  return routing.locales.flatMap((locale) =>
-    [{ slug: 'aisha' }, { slug: 'faerie' }, { slug: 'unknown' }].map((path) => ({
-      locale,
-      ...path,
-    }))
   );
 }

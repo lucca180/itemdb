@@ -124,6 +124,7 @@ async function waitForWorkersReady({
   const seenWorkers = new Set();
   /** @type {Set<string>} */
   const readyWorkers = new Set();
+  let missingWorkerId = false;
   let lastError = null;
 
   while (performance.now() < deadline) {
@@ -141,10 +142,9 @@ async function waitForWorkersReady({
           } catch {
             return;
           }
-          const workerId =
-            typeof payload?.workerId === 'string' && payload.workerId
-              ? payload.workerId
-              : 'worker-0';
+          const hasWorkerId = typeof payload?.workerId === 'string' && payload.workerId.length > 0;
+          if (!hasWorkerId) missingWorkerId = true;
+          const workerId = hasWorkerId ? payload.workerId : 'worker-0';
           seenWorkers.add(workerId);
           if (res.status === 200 && payload?.ready === true) {
             readyWorkers.add(workerId);
@@ -164,6 +164,7 @@ async function waitForWorkersReady({
         seenCount: seenWorkers.size,
         target,
         elapsedMs: Math.round(performance.now() - started),
+        missingWorkerId,
         lastError,
       };
     }
@@ -179,6 +180,7 @@ async function waitForWorkersReady({
     seenCount: seenWorkers.size,
     target,
     elapsedMs: Math.round(performance.now() - started),
+    missingWorkerId,
     lastError,
   };
 }
@@ -279,9 +281,10 @@ async function main() {
       `[warmup] workers ready: ${readiness.readyCount}/${readiness.target} (${readiness.elapsedMs}ms)`
     );
   } else {
+    const note = readiness.missingWorkerId ? ' (missing workerId in /api/health/ready)' : '';
     console.warn(
       `[warmup] workers ready: ${readiness.readyCount}/${readiness.target}` +
-        ` (seen ${readiness.seenCount}) after ${readiness.elapsedMs}ms — continuing`
+        ` (seen ${readiness.seenCount}) after ${readiness.elapsedMs}ms${note} — continuing`
     );
   }
 

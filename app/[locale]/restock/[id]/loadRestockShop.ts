@@ -13,25 +13,32 @@ import { mean } from 'simple-statistics';
 /** Items shipped in the SSR payload; the rest streams in via server action (tier 3). */
 export const RESTOCK_PRELOAD_LIMIT = 32;
 
-export type RestockShopData = {
+type RestockShopCounts = {
   totalItems: number;
   profitableCount: number;
   profitMean: number;
-  similarShops: ShopInfo[];
+};
+
+export type RestockShopItems = RestockShopCounts & {
   fullItems: ItemV2For<'card'>[];
 };
 
+/** What the page renders on the server: header counts and the first items. */
+export type RestockShopSummary = RestockShopCounts & {
+  initialItems: ItemV2For<'card'>[];
+};
+
 /**
- * Full profitable item list + header counts for a restock shop.
- * Cached so the SSR preload and the client `loadRestockShopItems` action share
- * a single `ItemService.search` run.
+ * Full profitable item list + header counts for a restock shop. Only the client
+ * `loadRestockShopItems` action reads it whole; the page reads `getRestockShopSummary`.
+ * Both are cached, so they share a single `ItemService.search` run.
  */
-export async function getRestockShopData(shopInfo: ShopInfo): Promise<RestockShopData> {
+export async function getRestockShopItems(shopId: string): Promise<RestockShopItems> {
   'use cache';
-  cacheTag(fitCacheTag(`restock-shop-${shopInfo.id}`));
+  cacheTag(fitCacheTag(`restock-shop-${shopId}`));
   cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
 
-  const filters: SearchFilters = RESTOCK_FILTER(shopInfo.id);
+  const filters: SearchFilters = RESTOCK_FILTER(shopId);
   filters.restockProfit = '';
   const result = await ItemService.search('', filters, { intent: 'card' });
 
@@ -49,9 +56,22 @@ export async function getRestockShopData(shopInfo: ShopInfo): Promise<RestockSho
     totalItems: result.content.length,
     profitableCount: profitableItems.length,
     profitMean: computeProfitMean(profitableItems),
-    similarShops: getSimilarShops(shopInfo),
     fullItems,
   };
+}
+
+/**
+ * Header counts and the first `RESTOCK_PRELOAD_LIMIT` items, in an entry of their own: the page
+ * reads only this small entry, and the full list (hundreds of cards in big shops) is read once,
+ * by the client action after hydration. On a miss it reads the full entry above.
+ */
+export async function getRestockShopSummary(shopId: string): Promise<RestockShopSummary> {
+  'use cache';
+  cacheTag(fitCacheTag(`restock-shop-${shopId}`));
+  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+
+  const { fullItems, ...counts } = await getRestockShopItems(shopId);
+  return { ...counts, initialItems: fullItems.slice(0, RESTOCK_PRELOAD_LIMIT) };
 }
 
 /** Facet stats for the filter modal — mirrors `/api/v1/search/stats?isRestock=true`. */
@@ -85,7 +105,7 @@ function computeProfitMean(items: ItemV2For<'card'>[]) {
   return Math.round(mean(cleanProfit));
 }
 
-function getSimilarShops(shopInfo: ShopInfo, limit = 3) {
+export function getSimilarShops(shopInfo: ShopInfo, limit = 3) {
   return Object.values(restockShopInfo)
     .filter((shop) => shop.id !== shopInfo.id && shop.category === shopInfo.category)
     .slice(0, limit);

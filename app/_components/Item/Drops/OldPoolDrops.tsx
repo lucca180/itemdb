@@ -1,21 +1,31 @@
 import { Accordion, Box } from '@chakra-ui/react';
 import { DropPool } from '@app/_components/Item/Drops/ItemDropPool';
-import type { UnknownCategoryLabels } from '@app/_components/Item/Drops/ItemDropPool';
+import type { ToggleLabels, UnknownCategoryLabels } from '@app/_components/Item/Drops/ItemDropPool';
 import type { PoolTextData } from '@app/_components/Item/Drops/buildItemDropsContentProps';
-import type { ItemData, ItemOpenable, PrizePoolData } from '@types';
+import type { ItemData, ItemOpenable, ItemV2For, PrizePoolData } from '@types';
 
 type OldPoolDropsProps = {
   pools: PrizePoolData[];
   itemOpenable: ItemOpenable;
   item: ItemData;
-  dropData: ItemData[];
+  dropMap: Map<number, ItemV2For<'card'>>;
   oldPoolTitles: string[];
   poolTexts: Record<string, PoolTextData>;
   unknownLabels: UnknownCategoryLabels;
+  toggleLabels: ToggleLabels;
 };
 
 const OldPoolDrops = (props: OldPoolDropsProps) => {
-  const { pools, itemOpenable, item, dropData, oldPoolTitles, poolTexts, unknownLabels } = props;
+  const {
+    pools,
+    itemOpenable,
+    item,
+    dropMap,
+    oldPoolTitles,
+    poolTexts,
+    unknownLabels,
+    toggleLabels,
+  } = props;
 
   return (
     <Accordion.Root collapsible bg="blackAlpha.500">
@@ -33,9 +43,10 @@ const OldPoolDrops = (props: OldPoolDropsProps) => {
                 pool={pool}
                 itemOpenable={itemOpenable}
                 item={item}
-                dropData={dropData}
+                dropMap={dropMap}
                 poolText={poolTexts[pool.name] ?? {}}
                 unknownLabels={unknownLabels}
+                toggleLabels={toggleLabels}
                 hideOdds
               />
             </Accordion.ItemBody>

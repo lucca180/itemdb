@@ -314,6 +314,8 @@ model TradeItems {
 
   @@unique([trade_id, order])
   @@index([order, trade_id, item_iid])
+  // item trade history (getTradeData): the 180-day window and the trade ids come from the index
+  @@index([item_iid, addedAt, trade_id])
 }
 
 model Tags {
@@ -422,6 +424,8 @@ model OpenableItems {
   parent_item Items? @relation("parentItem", fields: [parent_iid], references: [internal_id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([opening_id])
+  /// Covers the drop evidence of the parent lookup (`getItemParent`), read from the index alone
+  @@index([parent_iid, opening_id, item_iid, notes])
 }
 
 model OpenableQueue {
@@ -807,6 +811,8 @@ model SaleStats {
 
   @@unique([item_iid, isLatest])
   @@index([item_iid, addedAt])
+  /// Covers the latest-stats join of search (facets and sale status filters), read from the index alone
+  @@index([item_iid, isLatest, stats])
 }
 
 enum SaleStatsEnum {

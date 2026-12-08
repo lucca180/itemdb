@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { getAuctionData, getRestockData, getTradeData } from '@app/server/items/tradingHistoryData';
+import { getRestockData, getTradeData } from '@app/server/items/tradingHistoryData';
+import { getAuctionData } from '@app/server/items/auctionHistoryData';
 import { getItem } from '@pages/api/v1/items/[id_name]';
 import { contributeCheck } from '@pages/api/v1/restock/wrapped-check';
 import { shouldShowTradeRelisting } from '@utils/item/tradeRelisting';

@@ -2,7 +2,7 @@ import type { ItemV2For, ListItemInfo, User, UserList } from '@types';
 import { sortListItemsV2 } from '@utils/item/v2';
 
 export const LIST_PRELOAD_LIMIT = 30;
-export const LIST_FULL_SERVER_LOAD_THRESHOLD = 500;
+export const LIST_FULL_SERVER_LOAD_THRESHOLD = 300;
 
 /**
  * Loading tiers, cache scopes, merge races, filters vs search — see README.md in this folder.

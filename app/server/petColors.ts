@@ -8,6 +8,7 @@ import { PET_COLORS_CACHE_TAG, type PetColorsCatalog } from '@utils/pet-utils';
 export async function getAllNeopetsColors(): Promise<PetColorsCatalog> {
   'use cache';
   cacheTag(PET_COLORS_CACHE_TAG);
-  cacheLife('homeSlow');
+  // petcolors-sync revalidates the tag when a color or combo is added.
+  cacheLife('days');
   return fetchAllNeopetsColors();
 }

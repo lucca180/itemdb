@@ -16,6 +16,7 @@ const comparableGroups: SearchStatsGroup[] = [
   'canEat',
   'canRead',
   'canPlay',
+  'canOpen',
   'zone_label',
   'saleStatus',
 ];

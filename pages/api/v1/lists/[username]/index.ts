@@ -95,7 +95,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     let colorHexVar = colorHex;
 
     if ((!colorHexVar || colorHexVar === '#000000') && coverURL) {
-      const colors = await getImagePalette(coverURL, true).catch(() => {
+      const colors = await getImagePalette(coverURL).catch(() => {
         return null;
       });
 
@@ -259,11 +259,8 @@ type Palette = {
   population: number;
 };
 
-export const getImagePalette = async (
-  image_url: string,
-  skipCheck = false
-): Promise<Record<ColorType, Palette>> => {
-  if (!skipCheck) CHECK_IMG_URL(image_url);
+export const getImagePalette = async (image_url: string): Promise<Record<ColorType, Palette>> => {
+  CHECK_IMG_URL(image_url);
 
   // colorthief's Node loader hands the source to sharp(), which can't fetch remote URLs.
   const res = await fetch(image_url);

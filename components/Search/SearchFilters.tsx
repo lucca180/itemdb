@@ -13,7 +13,7 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { ReactNode, memo, useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import CustomNumberInput from '@components/Input/CustomNumber';
 import NegCheckbox from '@components/Input/NegCheckbox';
 import { SearchStats, SearchFilters as SearchFiltersType } from '../../types';
@@ -193,6 +193,11 @@ const SearchFilters = (props: Props) => {
         'canPlay',
         <Badge colorPalette="orange">{t('General.playable')}</Badge>,
         stats?.canPlay?.true
+      ),
+      badgeOption(
+        'canOpen',
+        <Badge colorPalette="orange">{t('General.openable')}</Badge>,
+        stats?.canOpen?.true
       ),
     ],
     [
@@ -583,12 +588,17 @@ const FacetRow = memo(function FacetRow({
         checklist={checklist}
       >
         <Text fontSize="sm" textTransform="capitalize">
-          {name} <Badge>{count}</Badge>
+          {name} <CountBadge count={count} />
         </Text>
       </NegCheckbox>
     </Box>
   );
 });
+
+const CountBadge = ({ count }: { count: number }) => {
+  const format = useFormatter();
+  return <Badge>{format.number(count)}</Badge>;
+};
 
 const matchesFacetQuery = (name: string, query?: string) =>
   !query || name.toLowerCase().includes(query);
@@ -615,7 +625,8 @@ const TypeOptionGroup = (props: {
         checklist={props.checklist}
       >
         <Text fontSize="sm">
-          {option.label} {typeof option.count !== 'undefined' && <Badge>{option.count ?? 0}</Badge>}
+          {option.label}{' '}
+          {typeof option.count !== 'undefined' && <CountBadge count={option.count ?? 0} />}
         </Text>
       </NegCheckbox>
     ))}

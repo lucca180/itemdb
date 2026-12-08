@@ -19,7 +19,7 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { ColorType, UserList } from '../../types';
+import { UserList } from '../../types';
 import { useAuth } from '../../utils/auth';
 import { ColorResult, TwitterPicker } from '@hello-pangea/color-picker';
 import { useTranslations } from 'next-intl';
@@ -88,6 +88,24 @@ const defaultColors = [
   '#9900EF',
 ];
 
+// Cover palette is read in the browser, so only hosts that send CORS headers work;
+// anything else resolves to null and the server falls back to its allowlisted palette.
+const loadCoverSwatches = async (url: string) => {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+  await img.decode();
+
+  const { getSwatches } = await import('colorthief');
+  return getSwatches(img);
+};
+
+const getCoverSwatches = (url: string) =>
+  loadCoverSwatches(url).catch((err) => {
+    console.error(err);
+    return null;
+  });
+
 const CreateListModal = (props: CreateListModalProps) => {
   const t = useTranslations();
   const { user } = useAuth();
@@ -137,6 +155,12 @@ const CreateListModal = (props: CreateListModalProps) => {
     try {
       if (!user || isLocked) return;
 
+      let colorHex = list.colorHex;
+      if ((!colorHex || colorHex === '#000000') && isValidHttpUrl(list.coverURL)) {
+        const swatches = await getCoverSwatches(list.coverURL!);
+        colorHex = swatches?.Vibrant?.color.hex() ?? colorHex;
+      }
+
       const data = {
         list_id: list.internal_id,
         name: list.name,
@@ -144,7 +168,7 @@ const CreateListModal = (props: CreateListModalProps) => {
         coverURL: list.coverURL,
         visibility: list.visibility,
         purpose: list.purpose,
-        colorHex: list.colorHex,
+        colorHex,
         official: user.isAdmin ? list.official : undefined,
         officialTag: user.isAdmin
           ? Array.isArray(list.officialTag)
@@ -243,15 +267,11 @@ const CreateListModal = (props: CreateListModalProps) => {
       return;
     }
 
-    try {
-      const res = await axios.post('/api/v1/tools/getColor', { url: url });
-      const data = res.data as Record<ColorType, { hex: string }>;
-      const colors = Object.values(data).map((color) => color.hex);
-      setColorPalette([...defaultColors, ...colors]);
-    } catch (err) {
-      console.error(err);
-      setColorPalette(defaultColors);
-    }
+    const swatches = await getCoverSwatches(url);
+    const colors = Object.values(swatches ?? {}).flatMap((swatch) =>
+      swatch ? [swatch.color.hex()] : []
+    );
+    setColorPalette([...defaultColors, ...colors]);
   };
 
   return (

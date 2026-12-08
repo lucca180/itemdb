@@ -1,7 +1,8 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { Flex, Text, Image, Badge, Center, Alert, Link, HStack, Button } from '@chakra-ui/react';
-import ItemCard from '@components/Items/ItemCard';
+import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import MainLink from '@components/Utils/MainLink';
 import { showScriptCTA } from '@utils/scriptUtils';
 import { capInfoIds, capsulesInfo } from '@utils/item/ncCapsulesInfo';
@@ -9,7 +10,14 @@ import type {
   HelpNeededLabels,
   PoolTextData,
 } from '@app/_components/Item/Drops/buildItemDropsContentProps';
-import type { ItemData, ItemOpenable, PrizePoolData } from '@types';
+import type { ItemData, ItemDrop, ItemOpenable, ItemV2For, PrizePoolData } from '@types';
+
+export const DROP_POOL_INITIAL_LIMIT = 60;
+
+type ToggleLabels = {
+  showMore: string;
+  showLess: string;
+};
 
 type UnknownCategoryLabels = {
   categories: string;
@@ -73,14 +81,16 @@ type DropPoolProps = {
   pool: PrizePoolData;
   itemOpenable: ItemOpenable;
   item: ItemData;
-  dropData: ItemData[];
+  dropMap: Map<number, ItemV2For<'card'>>;
   poolText: PoolTextData;
   unknownLabels: UnknownCategoryLabels;
+  toggleLabels: ToggleLabels;
   hideOdds?: boolean;
 };
 
 export const DropPool = (props: DropPoolProps) => {
-  const { pool, itemOpenable, item, dropData, poolText, unknownLabels } = props;
+  const { pool, itemOpenable, item, dropMap, poolText, unknownLabels, toggleLabels } = props;
+  const [showAll, setShowAll] = useState(false);
 
   const shouldHideOdds = props.hideOdds
     ? true
@@ -88,6 +98,26 @@ export const DropPool = (props: DropPoolProps) => {
 
   const isChoice = itemOpenable.isChoice;
   const itemDrops = itemOpenable.drops;
+
+  const resolvedDrops = useMemo(() => {
+    const entries: { drop: ItemDrop; dropItem: ItemV2For<'card'> }[] = [];
+
+    for (const id of pool.items) {
+      const drop = itemDrops[id];
+      if (!drop) continue;
+      const dropItem = dropMap.get(drop.item_iid);
+      if (!dropItem) continue;
+      entries.push({ drop, dropItem });
+    }
+
+    entries.sort((a, b) => b.drop.dropRate - a.drop.dropRate);
+    return entries;
+  }, [pool.items, itemDrops, dropMap]);
+
+  const hasMore = resolvedDrops.length > DROP_POOL_INITIAL_LIMIT;
+  const hiddenCount = resolvedDrops.length - DROP_POOL_INITIAL_LIMIT;
+  const visibleDrops =
+    hasMore && !showAll ? resolvedDrops.slice(0, DROP_POOL_INITIAL_LIMIT) : resolvedDrops;
 
   return (
     <Flex alignItems="center" key={pool.name} flexFlow="column" mb={3}>
@@ -109,25 +139,30 @@ export const DropPool = (props: DropPoolProps) => {
         </Text>
       )}
       <Flex gap={3} wrap="wrap" justifyContent="center">
-        {pool.items
-          .map((a) => itemDrops[a])
-          .sort((a, b) => b.dropRate - a.dropRate)
-          .map((drop) => {
-            const dropItem = dropData.find((a) => drop.item_iid === a.internal_id);
-            if (!dropItem) return null;
-            return (
-              <ItemCard
-                uniqueID={`drop-${pool.name}`}
-                key={`drop-${pool.name}-${dropItem.internal_id}`}
-                item={dropItem}
-                disablePrefetch
-                small
-                odds={!shouldHideOdds ? drop.dropRate : undefined}
-                isLE={drop.isLE}
-              />
-            );
-          })}
+        {visibleDrops.map(({ drop, dropItem }) => (
+          <ItemCardV2
+            uniqueID={`drop-${pool.name}`}
+            key={`drop-${pool.name}-${dropItem.internal_id}`}
+            item={dropItem}
+            disablePrefetch
+            small
+            odds={!shouldHideOdds ? drop.dropRate : undefined}
+            isLE={drop.isLE}
+          />
+        ))}
       </Flex>
+      {hasMore && (
+        <Button
+          size="sm"
+          mt={4}
+          aria-expanded={showAll}
+          onClick={() => setShowAll((current) => !current)}
+          data-umami-event="item-drops"
+          data-umami-event-label={showAll ? 'show-less' : 'show-more'}
+        >
+          {showAll ? toggleLabels.showLess : `${toggleLabels.showMore} (+${hiddenCount})`}
+        </Button>
+      )}
       {poolText.openingReports && (
         <Text textAlign={'center'} mt={4} fontSize="xs" color="gray.300">
           {poolText.openingReports}
@@ -185,4 +220,4 @@ export const HelpNeeded = ({ labels }: HelpNeededProps) => {
   );
 };
 
-export type { UnknownCategoryLabels };
+export type { ToggleLabels, UnknownCategoryLabels };

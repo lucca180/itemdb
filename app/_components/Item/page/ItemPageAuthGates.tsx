@@ -23,7 +23,9 @@ type ItemPageEditSectionProps = {
 };
 
 async function fetchItemOpenable(slug: string): Promise<ItemOpenable | null> {
-  const { data } = await axios.get<{ drops: ItemOpenable | null }>(`/api/v1/items/${slug}/drops`);
+  const { data } = await axios.get<{ drops: ItemOpenable | null }>(`/api/v1/items/${slug}/drops`, {
+    params: { includeUnknown: true },
+  });
   return data.drops ?? null;
 }
 

@@ -1,9 +1,20 @@
 'use client';
 
-import { Badge, Box, Collapsible, Flex, Heading, HStack, Link, List, Text } from '@chakra-ui/react';
+import {
+  Badge,
+  Box,
+  Collapsible,
+  Flex,
+  Heading,
+  HStack,
+  Link,
+  List,
+  Skeleton,
+  Text,
+} from '@chakra-ui/react';
 import Image from '@components/Utils/Image';
 import MainLink from '@components/Utils/MainLink';
-import type { StyleToken } from '@utils/petStyles/display';
+import type { PetStyleTradeSamples, StyleToken } from '@utils/petStyles/display';
 import type { LebronTrade } from '@types';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -13,6 +24,8 @@ import { wearablePreviewSources } from '@utils/cdnPreview';
 import { useFormatLongDate } from './formatLongDate';
 import { UTCDate } from '@date-fns/utc';
 import { isValidTradeDate } from '@app/_components/Item/NCTrade/ncTradeHistoryUtils';
+import { getOrCreatePrefetch } from '@app/_components/Item/prefetchCache';
+import { loadPetStyleTrades } from '@app/[locale]/rainbow-pool/pet-styles/actions';
 
 const PREVIEW_SIZE = 280;
 
@@ -170,8 +183,7 @@ function StyleTokenListRow({
 
       <Box mt={2} onClick={(e) => e.stopPropagation()}>
         <TradeHistoryCollapse
-          trades={token.trades}
-          tradeCount={token.ncTradeCount}
+          internalId={token.id}
           itemName={token.name}
           itemHref={`/item/${token.itemSlug}`}
         />
@@ -231,29 +243,43 @@ function StatLink({ href, label, count }: { href: string; label: string; count: 
   );
 }
 
+const tradesCache = new Map<number, Promise<PetStyleTradeSamples>>();
+
+/** Lebron reports load on hover/open, not with the page (their cache lives only minutes). */
+function prefetchPetStyleTrades(internalId: number, itemName: string) {
+  return getOrCreatePrefetch(tradesCache, internalId, () =>
+    loadPetStyleTrades(internalId, itemName)
+  );
+}
+
 function TradeHistoryCollapse({
-  trades,
-  tradeCount,
+  internalId,
   itemName,
   itemHref,
 }: {
-  trades: LebronTrade[];
-  tradeCount: number;
+  internalId: number;
   itemName: string;
   itemHref: string;
 }) {
   const t = useTranslations('PetStyles');
-  if (tradeCount <= 0) {
-    return (
-      <Text fontSize="xs" color="whiteAlpha.500" ps={1}>
-        {t('no-trade-reports')}
-      </Text>
-    );
-  }
+  const tGeneral = useTranslations('General');
+  const [data, setData] = useState<PetStyleTradeSamples | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = () => {
+    if (data) return;
+    setFailed(false);
+    prefetchPetStyleTrades(internalId, itemName)
+      .then(setData)
+      .catch(() => setFailed(true));
+  };
 
   return (
-    <Collapsible.Root>
+    <Collapsible.Root onOpenChange={({ open }) => open && load()}>
       <Collapsible.Trigger
+        onPointerEnter={() => {
+          prefetchPetStyleTrades(internalId, itemName).catch(() => {});
+        }}
         display="flex"
         alignItems="center"
         gap={1}
@@ -269,22 +295,40 @@ function TradeHistoryCollapse({
         <Text as="span" color="whiteAlpha.600">
           {t('trades')}{' '}
         </Text>
-        <Text as="span" fontWeight="bold">
-          {tradeCount}
-        </Text>
+        {data && (
+          <Text as="span" fontWeight="bold">
+            {data.count}
+          </Text>
+        )}
       </Collapsible.Trigger>
       <Collapsible.Content>
         <Flex flexFlow="column" gap={2} pt={2} ps={1}>
-          {trades.map((trade) => (
+          {!data && !failed && (
+            <>
+              <Skeleton height="56px" />
+              <Skeleton height="56px" />
+            </>
+          )}
+          {failed && (
+            <Text fontSize="xs" color="whiteAlpha.500">
+              {tGeneral('something-went-wrong')}
+            </Text>
+          )}
+          {data && data.count === 0 && (
+            <Text fontSize="xs" color="whiteAlpha.500">
+              {t('no-trade-reports')}
+            </Text>
+          )}
+          {data?.samples.map((trade) => (
             <TradeCard
               key={`${trade.tradeDate}-${trade.itemsSent}-${trade.itemsReceived}`}
               trade={trade}
               itemName={itemName}
             />
           ))}
-          {tradeCount > trades.length && (
+          {data && data.count > data.samples.length && (
             <Link asChild fontSize="xs" color="teal.200">
-              <MainLink href={itemHref}>{t('view-all-trades', { count: tradeCount })}</MainLink>
+              <MainLink href={itemHref}>{t('view-all-trades', { count: data.count })}</MainLink>
             </Link>
           )}
         </Flex>

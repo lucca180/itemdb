@@ -4,7 +4,13 @@ import type { ReactNode } from 'react';
 import logo from '@assets/logo_white_compressed.webp';
 
 /** Sync home shell — logo paints immediately; titles stream as children. */
-export function HomePageShell({ children }: { children?: ReactNode }) {
+export function HomePageShell({
+  aboveLogo,
+  children,
+}: {
+  aboveLogo?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <Flex
       data-testid="home-page-shell"
@@ -22,6 +28,7 @@ export function HomePageShell({ children }: { children?: ReactNode }) {
         bgGradient="linear-gradient(to top, rgba(0, 0, 0, 0) 0, rgba(74, 85, 104, 0.6) 80%)"
         zIndex={-1}
       />
+      {aboveLogo}
       <NextImage
         src={logo}
         alt="itemdb logo"

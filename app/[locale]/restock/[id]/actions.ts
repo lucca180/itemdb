@@ -3,7 +3,7 @@
 import { ItemService } from '@services/ItemService';
 import { resolveRestockShopRoute } from '@app/utils/resolveRestockShopRoute';
 import type { ItemV2For, SearchFilters, SearchStats, ShopInfo } from '@types';
-import { getRestockShopData, getRestockShopStats } from './loadRestockShop';
+import { getRestockShopItems, getRestockShopStats } from './loadRestockShop';
 
 function resolveShop(id: string, locale: string): ShopInfo | null {
   const route = resolveRestockShopRoute(id, locale);
@@ -18,7 +18,7 @@ export async function loadRestockShopItems(
   const shop = resolveShop(id, locale);
   if (!shop) return [];
 
-  const data = await getRestockShopData(shop);
+  const data = await getRestockShopItems(shop.id);
   return data.fullItems;
 }
 

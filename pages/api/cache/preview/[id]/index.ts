@@ -9,6 +9,9 @@ import { Items, Prisma } from '@prisma/generated/client';
 import { Chance } from 'chance';
 import { ItemRevalidateTags, revalidateItem } from '@utils/item/revalidateItem';
 import { ITEMDB_ALT_STYLES_URL } from '../alt-styles';
+import { outfitsSpeciesTag } from '@utils/appCacheTags';
+import { getOutfitSpeciesForWearable } from '@utils/item/outfitSpecies';
+import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method == 'OPTIONS') {
@@ -274,6 +277,16 @@ const processDTIData = async (
     data: dataArr,
     skipDuplicates: true,
   });
+
+  // New species-exclusive clothes show up on their species' outfits page on the next visit:
+  // expire at once (the next read waits for the query) instead of serving the old list once.
+  if (count > 0) {
+    const outfitSpecies = getOutfitSpeciesForWearable(
+      item,
+      dataArr.map((row) => row.species_name ?? '')
+    );
+    await triggerAppRevalidation({ tags: outfitSpecies.map(outfitsSpeciesTag), immediate: true });
+  }
 
   return count;
 };

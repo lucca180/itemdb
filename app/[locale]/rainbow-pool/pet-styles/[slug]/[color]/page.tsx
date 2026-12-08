@@ -16,7 +16,7 @@ import {
   stylesComboHref,
   withUnknownColorOption,
 } from '@utils/petStyles/paths';
-import { withLocalePrefix, type AppLocale, routing } from '@utils/locales';
+import { withLocalePrefix, type AppLocale } from '@utils/locales';
 import { getTranslations } from 'next-intl/server';
 import { MAIN_COLOR } from '../../../components/RainbowPoolShell';
 import { StylesComboContent } from '../../components/StylesComboContent';
@@ -152,15 +152,5 @@ async function PageContent({ params }: PageProps) {
         isUnknownColor={combo.isUnknown}
       />
     </>
-  );
-}
-
-export function generateStaticParams() {
-  return routing.locales.flatMap((locale) =>
-    [
-      { slug: 'aisha', color: 'faerie' },
-      { slug: 'acara', color: 'faerie' },
-      { slug: 'acara', color: 'unknown' },
-    ].map((path) => ({ locale, ...path }))
   );
 }

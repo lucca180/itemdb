@@ -85,7 +85,8 @@ async function syncPetColors() {
     prisma.colorSpecies.createMany({ data: newCombos, skipDuplicates: true }),
   ]);
 
-  if (colorsResult.count > 0) {
+  // Rainbow Pool caches live for days and rely on this tag for new colors and new combos.
+  if (colorsResult.count > 0 || combosResult.count > 0) {
     revalidateTag(PET_COLORS_CACHE_TAG, 'max');
   }
 

@@ -22,9 +22,6 @@ export type StyleToken = {
   inStudio: boolean;
   seekingCount: number;
   tradingCount: number;
-  ncTradeCount: number;
-  /** Sample Lebron NC trade reports for expand/collapse (combo page; same source as item page). */
-  trades: LebronTrade[];
   /** Lebron / itemdb NC trade value in caps (when known). */
   ncValue: NCValue | null;
   /** Wearable / token icon. */
@@ -37,6 +34,12 @@ export type StyleToken = {
   imageHash: string | null;
   itemSlug: string;
   releasedAt: string;
+};
+
+/** Lebron trade reports for one token (combo page trades panel, loaded on open). */
+export type PetStyleTradeSamples = {
+  samples: LebronTrade[];
+  count: number;
 };
 
 export type StyleComboTile = {

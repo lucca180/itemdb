@@ -1466,11 +1466,21 @@ export const restockShopInfo: { [id: string]: ShopInfo } = {
   },
 };
 
+// non-standard shops (synthetic negative IDs) use dedicated Neopets banner assets
+const SPECIAL_SHOPKEEPER_IMAGES: Record<string, string> = {
+  '-1': 'https://images.neopets.com/halloween/ghost_shop.gif',
+  '-2': 'https://images.neopets.com/winter/eskimo1.gif',
+  '-3': 'https://images.neopets.com/faerieland/tower_1.gif',
+};
+
 // newer shopkeeper banners are only published as png
 const PNG_SHOPKEEPER_IDS = new Set(['118']);
 
-export const getShopkeeperImage = (shopId: string | number) =>
-  `https://images.neopets.com/shopkeepers/w${shopId}.${PNG_SHOPKEEPER_IDS.has(String(shopId)) ? 'png' : 'gif'}`;
+export const getShopkeeperImage = (shopId: string | number) => {
+  const id = String(shopId);
+  if (SPECIAL_SHOPKEEPER_IMAGES[id]) return SPECIAL_SHOPKEEPER_IMAGES[id];
+  return `https://images.neopets.com/shopkeepers/w${id}.${PNG_SHOPKEEPER_IDS.has(id) ? 'png' : 'gif'}`;
+};
 
 export const removeOutliers = (arr: number[], n: number) => {
   if (arr.length < 2) return arr;

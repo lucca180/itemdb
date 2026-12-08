@@ -2,7 +2,8 @@ import { cache } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import { cacheLifeNotFound } from '@app/utils/cacheLifeNotFound';
 import { getItemForPage, getItemInternalId } from '@app/server/items';
-import { getAuctionData, getTradeData } from '@app/server/items/tradingHistoryData';
+import { getTradeData } from '@app/server/items/tradingHistoryData';
+import { getItemAuctionSummary } from '@app/server/items/auctionHistoryData';
 import { getLebronItemData } from '@pages/api/v1/items/[id_name]/[tradings]';
 import { ListService } from '@services/ListService';
 import { getItemPrices } from '@pages/api/v1/items/[id_name]/prices';
@@ -269,16 +270,7 @@ export const loadItemAuctions = cache(async (internalId: number) => {
   'use cache';
   applyItemSectionCacheTags(internalId, 'auction');
   cacheLife('itemSection');
-  const [data, soldData] = await Promise.all([
-    getAuctionData(internalId),
-    getAuctionData(internalId, true),
-  ]);
-
-  return {
-    recent: data.recent.slice(0, 20),
-    totalSold: data.sold,
-    soldMedianPrice: soldData.priceMedian,
-  };
+  return getItemAuctionSummary(internalId, 20);
 });
 
 export const loadItemTrades = cache(async (internalId: number, includeRelisting: boolean) => {

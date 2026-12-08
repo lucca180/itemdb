@@ -8,8 +8,7 @@ import { getStaticAppMetadata } from '@app/utils/appPage';
 import { getSpeciesOutfits } from '@pages/api/v1/tools/outfits';
 
 import type { ItemData } from '@types';
-import { fitCacheTag } from '@utils/appCacheTags';
-import { routing } from '@utils/locales';
+import { outfitsSpeciesTag } from '@utils/appCacheTags';
 import { OutfitPageContent } from './OutfitPageContent';
 import {
   buildOutfitPageProps,
@@ -49,12 +48,6 @@ export async function generateMetadata({ params }: OutfitPageProps): Promise<Met
   };
 }
 
-export function generateStaticParams() {
-  return routing.locales.flatMap((locale) =>
-    [{ species: 'aisha' }, { species: 'kougra' }].map((path) => ({ locale, ...path }))
-  );
-}
-
 export default async function OutfitPage({ params }: OutfitPageProps) {
   // Validated before the Suspense boundary so invalid species return a real 404 status
   const { species } = await params;
@@ -87,8 +80,10 @@ async function OutfitPageContentWrapper({ params }: OutfitPageProps) {
 
 async function loadSpeciesOutfits(speciesSlug: string): Promise<Record<string, ItemData[]>> {
   'use cache';
-  cacheTag(fitCacheTag(`outfits-${speciesSlug.toLowerCase()}`));
-  cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+  // The preview route revalidates this tag when a new species-exclusive wearable gets its data.
+  cacheTag(outfitsSpeciesTag(speciesSlug));
+  // Hours, not days: the item cards show prices, which carry no tags here.
+  cacheLife('hours');
 
   return getSpeciesOutfits(speciesSlug);
 }
