@@ -7,9 +7,9 @@
     "priceUpdates": 1205328,
     "auctionsSeen": 779654,
     "trades": 1844395,
-    "searches": 1339883,
+    "searches": 1552440,
     "openings": 231519,
-    "listItems": 5609561,
+    "listItems": 5609560,
     "lists": 12042,
     "newAccounts": 2934
   },
@@ -57,13 +57,13 @@
       "price": 0
     },
     {
-      "name": "Drakaras Wand",
-      "image": "https://images.neopets.com/items/4fd30e1604fb56.gif",
+      "name": "Spring Y28 Premium Goodie Bag",
+      "image": "https://images.neopets.com/items/np_prem_goodiebag_springy27.gif",
       "price": 0
     },
     {
-      "name": "Corrupted Staff of the Void",
-      "image": "https://images.neopets.com/items/bd_staff_void_corrupt.gif",
+      "name": "Drakaras Wand",
+      "image": "https://images.neopets.com/items/4fd30e1604fb56.gif",
       "price": 0
     }
   ],
@@ -268,12 +268,12 @@
       },
       {
         "item": {
-          "name": "Esophagor Shield",
-          "image": "https://images.neopets.com/items/bd_halloween_2004.gif",
+          "name": "Baby Gelert Buttery Waffles",
+          "image": "https://images.neopets.com/items/foo_gelertbaby_waffle.gif",
           "price": 0
         },
-        "start": 10000000,
-        "end": 75
+        "start": 8440000,
+        "end": 100
       }
     ]
   },
