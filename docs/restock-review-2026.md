@@ -201,6 +201,7 @@ As decisões estão na seção Decisões, com data. Em resumo:
     - os símbolos dos tipos;
     - os nomes em EN.
 - Fechar o conteúdo e o tom dos slides do capítulo 1 com a demo.
+- **Card final compartilhável (anotado em 08/12, para depois):** o Lucca achou o card final de compartilhar meio ruim. Rever o visual depois.
 
 **Antes do merge na `main`**
 

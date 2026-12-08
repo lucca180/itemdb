@@ -3,7 +3,7 @@
 import { Box, Flex, Grid, Image, Text } from '@chakra-ui/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { restockShopInfo } from '@utils/utils';
+import { getShopkeeperImage, restockShopInfo } from '@utils/utils';
 import {
   RestockReviewData,
   RestockerType,
@@ -13,14 +13,7 @@ import {
   getLongestStreak,
   getTypeRanking,
 } from './mockData';
-import {
-  COLORS,
-  SLIDE_THEMES,
-  SlideTheme,
-  displayFont,
-  pixelFont,
-  shopkeeperImage,
-} from './reviewTheme';
+import { COLORS, SLIDE_THEMES, SlideTheme, displayFont, pixelFont } from './reviewTheme';
 
 export type SlideProps = {
   data: RestockReviewData;
@@ -29,12 +22,17 @@ export type SlideProps = {
 
 const shopName = (id: number) => restockShopInfo[String(id)]?.name ?? '';
 
+/** Restock hours; anything under 1 h (down to 0 h of active time) reads "< 1". */
+export const formatReviewHours = (format: ReturnType<typeof useFormatter>, hours: number) =>
+  hours < 1 ? `< ${format.number(1)}` : format.number(hours);
+
 // review dates are calendar days, so format them in UTC to avoid shifting a day
 export const useReviewFormat = () => {
   const format = useFormatter();
 
   return {
     number: (value: number) => format.number(value),
+    hours: (value: number) => formatReviewHours(format, value),
     percent: (value: number) => format.number(value / 100, { style: 'percent' }),
     day: (iso: string) =>
       format.dateTime(new Date(`${iso}T12:00:00Z`), {
@@ -72,6 +70,7 @@ export const Display = ({
   letterSpacing = '-0.02em',
   textAlign,
   fit,
+  singleLine,
 }: {
   children: ReactNode;
   size: string;
@@ -81,14 +80,17 @@ export const Display = ({
   textAlign?: 'center';
   /** A single word never breaks: the font shrinks until it fits the width. */
   fit?: boolean;
+  /** Same as `fit`, for any text: it stays on one line and shrinks to fit the width. */
+  singleLine?: boolean;
 }) => {
   const ref = useRef<HTMLParagraphElement>(null);
   const [fitSize, setFitSize] = useState<string | null>(null);
-  const isSingleWord = fit && typeof children === 'string' && !/\s/.test(children.trim());
+  const shrinkToFit =
+    singleLine || (fit && typeof children === 'string' && !/\s/.test(children.trim()));
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!isSingleWord || !el) return;
+    if (!shrinkToFit || !el) return;
 
     // text width grows linearly with the font size, so one measurement is enough
     const update = () => {
@@ -102,20 +104,20 @@ export const Display = ({
     update();
     // the display font may still be loading on the first render
     document.fonts?.ready.then(update);
-  }, [isSingleWord, size, children]);
+  }, [shrinkToFit, size, children]);
 
   return (
     <Text
       ref={ref}
       className={displayFont.className}
       fontWeight={800}
-      fontSize={(isSingleWord && fitSize) || size}
+      fontSize={(shrinkToFit && fitSize) || size}
       lineHeight={lineHeight}
       letterSpacing={letterSpacing}
       color={color}
       textAlign={textAlign}
-      whiteSpace={isSingleWord ? 'nowrap' : undefined}
-      minW={isSingleWord ? 0 : undefined}
+      whiteSpace={shrinkToFit ? 'nowrap' : undefined}
+      minW={shrinkToFit ? 0 : undefined}
       m={0}
     >
       {children}
@@ -202,21 +204,31 @@ export const HoursSlide = ({ data, theme }: SlideProps) => {
   const t = useTranslations('RestockReview');
   const f = useReviewFormat();
 
+  // under a full day, "0 full days" says nothing: compare with the days that had a session
+  const activeDays = data.daily.filter((value) => value > 0).length;
+  const minutesPerDay = Math.round((data.hours * 60) / Math.max(1, activeDays));
+  const hoursText =
+    data.hours >= 24
+      ? t('hours-text', { days: Math.floor(data.hours / 24) })
+      : minutesPerDay < 1
+        ? t('hours-text-per-day-under')
+        : t('hours-text-per-day', { minutes: minutesPerDay });
+
   return (
     <>
       <Flex direction="column" gap="4px" mt="48px">
         <Text fontSize="18px" color={theme.muted}>
           {t('hours-before')}
         </Text>
-        <Display size="120px" lineHeight="0.9" color={theme.accent}>
-          {t('hours-value', { hours: f.number(data.hours) })}
+        <Display size="120px" lineHeight="0.9" color={theme.accent} singleLine>
+          {t('hours-value', { hours: f.hours(data.hours) })}
         </Display>
         <Text fontSize="18px" color={theme.muted}>
           {t('hours-after')}
         </Text>
       </Flex>
       <Text fontSize="15px" lineHeight="1.45">
-        {t('hours-text', { days: Math.floor(data.hours / 24) })}
+        {hoursText}
       </Text>
       <Grid templateColumns="repeat(3, minmax(0, 1fr))" gap="8px" mt="8px">
         <StatTile value={f.number(data.sessions)} label={t('sessions')} />
@@ -243,7 +255,7 @@ export const ShopSlide = ({ data, theme }: SlideProps) => {
         bg={COLORS.cream}
       >
         <Image
-          src={shopkeeperImage(top.id)}
+          src={getShopkeeperImage(top.id)}
           alt={t('shopkeeper-alt', { shop: name })}
           display="block"
           w="357px"
@@ -255,7 +267,7 @@ export const ShopSlide = ({ data, theme }: SlideProps) => {
       </Display>
       <Text fontSize="16px" lineHeight="1.45">
         {t.rich('shop-text', {
-          hours: f.number(top.hours),
+          hours: f.hours(top.hours),
           share: f.percent(data.topShopShare * 100),
           b: (chunk) => (
             <Text as="strong" color={theme.accent}>
@@ -281,7 +293,7 @@ export const ShopSlide = ({ data, theme }: SlideProps) => {
               </Text>
               {shopName(shop.id)}
             </Text>
-            <Text fontWeight={700}>{t('hours-value', { hours: f.number(shop.hours) })}</Text>
+            <Text fontWeight={700}>{t('hours-value', { hours: f.hours(shop.hours) })}</Text>
           </Flex>
         ))}
       </Flex>
@@ -958,7 +970,7 @@ export const useRestockTypeHero = (data: RestockReviewData): TypeHero => {
     (content.item
       ? { src: content.item.image, alt: content.item.name, fit: 'contain' }
       : {
-          src: shopkeeperImage(data.topShops[0].id),
+          src: getShopkeeperImage(data.topShops[0].id),
           alt: t('shopkeeper-alt', { shop }),
           fit: 'contain',
         })

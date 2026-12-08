@@ -17,7 +17,7 @@ import { routing } from '@utils/locales';
 import prisma from '@utils/prisma';
 
 type ReviewPageProps = {
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; as?: string }>;
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -49,12 +49,15 @@ async function loadReviewPageState(searchParams: ReviewPageProps['searchParams']
     return { isLive: false as const, nowMs };
   }
 
+  // ?as=<user_id> opens someone else's Restock chapter, for QA (same access as ?preview)
+  const reviewUserId = canPreview && query.as ? query.as : user?.id;
+
   let restock = null;
-  if (user) {
+  if (reviewUserId) {
     const wrapped = await prisma.restockWrapped.findUnique({
       where: {
         user_id_dateType: {
-          user_id: user.id,
+          user_id: reviewUserId,
           dateType: String(REVIEW_YEAR),
         },
       },
@@ -65,7 +68,8 @@ async function loadReviewPageState(searchParams: ReviewPageProps['searchParams']
 
   return {
     isLive: true as const,
-    isLoggedIn: Boolean(user),
+    // with ?as, the page renders as that user even when the viewer is logged out (dev only)
+    isLoggedIn: Boolean(reviewUserId),
     username: user?.username || user?.neopetsUser || null,
     restock,
   };

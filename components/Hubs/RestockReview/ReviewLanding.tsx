@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, Flex, Grid, Image, Text } from '@chakra-ui/react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { FaArrowRight, FaLock, FaPlay } from 'react-icons/fa';
 import { Link, useRouter } from '@i18n/navigation';
@@ -21,7 +21,6 @@ import {
   bodyFont,
   displayFont,
   pixelFont,
-  shopkeeperImage,
 } from '@components/Hubs/RestockReview/reviewTheme';
 
 const LOGO = '/logo_icon.svg';
@@ -50,18 +49,10 @@ const PreviewCard = ({
   onClick: () => void;
 }) => {
   const t = useTranslations('ReviewLanding');
-  const tRestock = useTranslations('RestockReview');
   const tGeneral = useTranslations('ReviewGeneral');
-  const format = useFormatter();
 
   const isGeneral = mode === 'general';
   const isRestock = mode === 'restock' && restock !== null;
-
-  const restockShopkeeper =
-    restock?.topShops?.[0]?.id != null
-      ? shopkeeperImage(restock.topShops[0].id)
-      : DEFAULT_RESTOCK_SHOPKEEPER;
-  const restockItems = restock?.topBought?.slice(0, 3) ?? [];
 
   return (
     <Box position="relative" flexShrink={0}>
@@ -207,7 +198,7 @@ const PreviewCard = ({
               bg={COLORS.panel}
               position="relative"
             >
-              <Image src={restockShopkeeper} alt="" w="100%" h="100%" objectFit="cover" />
+              <Image src={DEFAULT_RESTOCK_SHOPKEEPER} alt="" w="100%" h="100%" objectFit="cover" />
               <Box
                 position="absolute"
                 inset="0"
@@ -222,34 +213,13 @@ const PreviewCard = ({
                 fontSize={{ base: '22px', lg: '26px' }}
                 color={COLORS.lime}
               >
-                {t('restock-teaser-stat', {
-                  hours: format.number(restock.hours),
-                  sessions: format.number(restock.sessions),
-                })}
+                {t('chapter2-title', { year })}
               </Text>
             </Box>
 
             <Text fontSize="15px" fontWeight={700} color={COLORS.cream}>
-              {t('restock-teaser-sub', { type: tRestock(`type-${restock.type}`) })}
+              {t('restock-teaser-sub')}
             </Text>
-
-            {restockItems.length > 0 && (
-              <Flex gap="10px" mt="2px">
-                {restockItems.map((item) => (
-                  <Box
-                    key={item.name}
-                    flex="1"
-                    p="8px"
-                    borderRadius="12px"
-                    bg="rgba(243, 240, 230, 0.08)"
-                    display="flex"
-                    justifyContent="center"
-                  >
-                    <Image src={item.image} alt={item.name} w="46px" h="46px" borderRadius="6px" />
-                  </Box>
-                ))}
-              </Flex>
-            )}
 
             <Box flex="1" />
 

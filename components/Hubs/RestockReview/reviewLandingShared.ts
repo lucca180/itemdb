@@ -1,6 +1,6 @@
 import { GENERAL_REVIEW } from '@components/Hubs/RestockReview/generalData';
 import type { RestockReviewData } from '@components/Hubs/RestockReview/mockData';
-import { shopkeeperImage } from '@components/Hubs/RestockReview/reviewTheme';
+import { getShopkeeperImage } from '@utils/utils';
 
 export const REVIEW_YEAR = 2026;
 
@@ -20,7 +20,7 @@ export const REVIEW_RELIC_ITEMS = [
   GENERAL_REVIEW.openables[0].item,
 ];
 
-export const DEFAULT_RESTOCK_SHOPKEEPER = shopkeeperImage(58);
+export const DEFAULT_RESTOCK_SHOPKEEPER = getShopkeeperImage(58);
 
 /** Entrance of the landing stage: fades in while rising 14px, off when the user reduces motion. */
 export const RISE_IN_ANIMATION = {

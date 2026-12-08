@@ -71,6 +71,3 @@ export const SLIDE_THEMES: Record<SlideTheme, SlideThemeColors> = {
     buttonFg: COLORS.lossBg,
   },
 };
-
-export const shopkeeperImage = (shopId: number) =>
-  `https://images.neopets.com/shopkeepers/w${shopId}.gif`;
