@@ -64,6 +64,7 @@ export const getSearchStats = async (resQuery: string, params?: SearchStatsParam
     { key: 'canEat', column: 'canEat' },
     { key: 'canRead', column: 'canRead' },
     { key: 'canPlay', column: 'canPlay' },
+    { key: 'canOpen', column: 'canOpen' },
     { key: 'saleStatus', column: 'stats' },
   ];
   const facetColumns = Prisma.raw(groups.map((group) => `temp.${group.column}`).join(', '));

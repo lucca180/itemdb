@@ -194,6 +194,7 @@ export type SearchStats = {
   canEat: Record<string, number>;
   canRead: Record<string, number>;
   canPlay: Record<string, number>;
+  canOpen: Record<string, number>;
   status: Record<string, number>;
   zone_label: Record<string, number>;
   saleStatus: Record<string, number>;

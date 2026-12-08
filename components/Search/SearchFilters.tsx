@@ -194,6 +194,11 @@ const SearchFilters = (props: Props) => {
         <Badge colorPalette="orange">{t('General.playable')}</Badge>,
         stats?.canPlay?.true
       ),
+      badgeOption(
+        'canOpen',
+        <Badge colorPalette="orange">{t('General.openable')}</Badge>,
+        stats?.canOpen?.true
+      ),
     ],
     [
       badgeOption('ets', <Badge colorPalette="green">Easy to Sell</Badge>, stats?.saleStatus?.ets),
