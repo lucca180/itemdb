@@ -4,8 +4,8 @@ import { shopkeeperImage } from '@components/Hubs/RestockReview/reviewTheme';
 
 export const REVIEW_YEAR = 2026;
 
-/** Launch moment: Dec 15, 2026 at 12:00 UTC (09:00 BRT / 04:00 NST). */
-export const REVIEW_LAUNCH_AT_MS = Date.UTC(2026, 11, 15, 12, 0, 0);
+/** Launch moment: Dec 15, 2026 at 17:00 UTC (14:00 BRT / 09:00 NST), same as the Home teaser launch. */
+export const REVIEW_LAUNCH_AT_MS = Date.UTC(2026, 11, 15, 17, 0, 0);
 
 export const REVIEW_TYPE_ART_STRIP = [
   'https://images.neopets.com/images/nigel_car.gif',

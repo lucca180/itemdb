@@ -15,7 +15,6 @@ import {
   TRIVIA_ORDER,
   TriviaId,
   TriviaOption,
-  answersFor,
   getNeopianType,
 } from './generalData';
 import type { ReviewItem } from '@components/Hubs/RestockReview/mockData';
@@ -143,7 +142,7 @@ const RankList = <T extends { item: ReviewItem }>({
           </Display>
         </Box>
         <ItemThumb src={row.item.image} alt={row.item.name} />
-        <Text flex="1" fontSize="13px" fontWeight={500} lineHeight="1.2">
+        <Text flex="1" fontSize="13px" fontWeight={500} lineHeight="1.2" lineClamp={2}>
           {row.item.name}
         </Text>
         {label && (
@@ -161,13 +160,7 @@ const lightRow = 'rgba(15, 31, 24, 0.08)';
 export const GeneralIntroSlide = ({ data }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
-  const [a, b, c, d, e] = [
-    data.trivia.drop.options[0].item,
-    data.bookRush.examples[0].item,
-    data.mostViewed[0],
-    data.trivia.rise.options[0].item,
-    data.openables[0].item,
-  ];
+  const [a, b, c, d, e] = data.introItems;
 
   return (
     <>
@@ -335,20 +328,37 @@ export const GeneralAuctionsSlide = ({ data, theme }: GeneralSlideProps) => {
   );
 };
 
-// the zero line sits near the right edge: almost every category went down
-const ZERO_AT = 80;
+// bars stop growing past this %; the label still shows the real value
 const SCALE_MAX = 75;
+const cappedChange = (value: number) => Math.min(Math.abs(value), SCALE_MAX);
+
+/**
+ * One scale for both sides: the zero line sits where the biggest drop ends, so the biggest rise
+ * fills the rest of the row and no bar leaves the slide.
+ */
+const getInflationScale = (rows: GeneralReviewData['inflation']) => {
+  const values = rows.flatMap((row) => [row.typical, row.expensive]);
+  const maxDrop = Math.max(0, ...values.filter((v) => v < 0).map(cappedChange));
+  const maxRise = Math.max(0, ...values.filter((v) => v > 0).map(cappedChange));
+  const range = maxDrop + maxRise || 1;
+  return { zeroAt: (maxDrop / range) * 100, range };
+};
+
+type InflationScale = ReturnType<typeof getInflationScale>;
 
 const InflationBar = ({
   value,
   color,
   height,
+  scale,
 }: {
   value: number;
   color: string;
   height: string;
+  scale: InflationScale;
 }) => {
-  const width = (Math.min(Math.abs(value), SCALE_MAX) / SCALE_MAX) * ZERO_AT;
+  const { zeroAt, range } = scale;
+  const width = (cappedChange(value) / range) * 100;
 
   return (
     <Box position="relative" h={height}>
@@ -358,7 +368,7 @@ const InflationBar = ({
         h={height}
         borderRadius="3px"
         bg={color}
-        left={value < 0 ? `${ZERO_AT - width}%` : `${ZERO_AT}%`}
+        left={value < 0 ? `${zeroAt - width}%` : `${zeroAt}%`}
         w={`${Math.max(width, 0.8)}%`}
       />
     </Box>
@@ -368,6 +378,7 @@ const InflationBar = ({
 export const GeneralInflationSlide = ({ data, theme }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
+  const scale = getInflationScale(data.inflation);
 
   return (
     <>
@@ -388,7 +399,7 @@ export const GeneralInflationSlide = ({ data, theme }: GeneralSlideProps) => {
           position="absolute"
           top="-4px"
           bottom="-4px"
-          left={`${ZERO_AT}%`}
+          left={`${scale.zeroAt}%`}
           w="1px"
           bg={theme.track}
         />
@@ -405,13 +416,83 @@ export const GeneralInflationSlide = ({ data, theme }: GeneralSlideProps) => {
                 </Text>
               </Text>
             </Flex>
-            <InflationBar value={row.typical} color={theme.accent} height="8px" />
-            <InflationBar value={row.expensive} color={COLORS.coral} height="5px" />
+            <InflationBar value={row.typical} color={theme.accent} height="8px" scale={scale} />
+            <InflationBar value={row.expensive} color={COLORS.coral} height="5px" scale={scale} />
           </Flex>
         ))}
       </Flex>
       <Text fontSize="12px" color={theme.muted} lineHeight="1.4">
-        {t('inflation-note')}
+        {t('inflation-note', { date: f.day(data.finalCutoff) })}
+      </Text>
+    </>
+  );
+};
+
+export const GeneralFrontierSlide = ({ data, theme }: GeneralSlideProps) => {
+  const t = useTranslations('ReviewGeneral');
+  const f = useGeneralFormat();
+  const { frontier } = data;
+  const sides = [
+    { key: 'buyable', count: frontier.toBuyable, examples: frontier.buyableExamples },
+    { key: 'unbuyable', count: frontier.toUnbuyable, examples: frontier.unbuyableExamples },
+  ] as const;
+
+  return (
+    <>
+      <Eyebrow color={theme.fg}>{t('frontier-eyebrow')}</Eyebrow>
+      <Display size="34px">{t('frontier-title')}</Display>
+      <Grid templateColumns="1fr 1fr" gap="8px">
+        {sides.map((side) => (
+          <Flex
+            key={side.key}
+            direction="column"
+            gap="2px"
+            p="12px"
+            borderRadius="12px"
+            bg={COLORS.ink}
+            color={COLORS.cream}
+          >
+            <Display size="40px" lineHeight="1">
+              {f.number(side.count)}
+            </Display>
+            <Text fontSize="13px" fontWeight={500}>
+              {t(`frontier-to-${side.key}`, { limit: f.compact(1_000_000) })}
+            </Text>
+          </Flex>
+        ))}
+      </Grid>
+      <Flex direction="column" gap="7px">
+        {sides.flatMap((side) =>
+          side.examples.map(({ item, start, end }) => (
+            <Flex
+              key={item.name}
+              align="center"
+              gap="10px"
+              p="6px 12px 6px 6px"
+              borderRadius="12px"
+              bg="rgba(15, 31, 24, 0.1)"
+            >
+              <ItemThumb src={item.image} alt={item.name} size={36} />
+              <Flex direction="column" flex="1" gap="2px" minW={0}>
+                <Text fontSize="13px" fontWeight={700} lineHeight="1.2" lineClamp={1}>
+                  {item.name}
+                </Text>
+                <Text fontSize="12px">
+                  {f.compact(start)} → {f.compact(end)} NP
+                </Text>
+              </Flex>
+              <Text fontSize="16px" fontWeight={700}>
+                {end > start ? '↑' : '↓'}
+              </Text>
+            </Flex>
+          ))
+        )}
+      </Flex>
+      <Text fontSize="11px" lineHeight="1.4" opacity={0.75}>
+        {t('frontier-note', {
+          low: f.compact(frontier.low),
+          high: f.compact(frontier.high),
+        })}
       </Text>
     </>
   );
@@ -523,6 +604,166 @@ export const GeneralQuestLogSlide = ({ data, theme }: GeneralSlideProps) => {
   );
 };
 
+// validated on the cream slide (dataviz validator: CVD, contrast and lightness pass)
+const BOOK_LINES = { under1m: '#4E8F5E', under100k: '#D9572B' } as const;
+const CHART_W = 357;
+const CHART_H = 124;
+const CHART_LEFT = 34;
+const CHART_RIGHT = 4;
+// room above the highest peak for its label
+const CHART_TOP = 18;
+const CHART_BOTTOM = 18;
+
+type BookLine = keyof typeof BOOK_LINES;
+
+/** Value lines of the chart, picked for the final data (Oct 1 to Dec 6). */
+const BOOK_CHART_TICKS = [30_000_000, 300_000_000, 600_000_000];
+
+/**
+ * Cost of the cheap Book Award books, day by day. The scale hugs the data (it doesn't start at
+ * 0), with value lines at BOOK_CHART_TICKS and labels on the day of the update and each peak.
+ */
+const BookCollectionChart = ({ data, theme }: GeneralSlideProps) => {
+  const t = useTranslations('ReviewGeneral');
+  const f = useGeneralFormat();
+  const { points } = data.bookRush.collection;
+  const { updateDate } = data.bookRush;
+  const keys: BookLine[] = ['under1m', 'under100k'];
+
+  const values = points.flatMap((point) => keys.map((key) => point[key]));
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const bottom = Math.min(min, BOOK_CHART_TICKS[0]);
+  const lo = bottom - (max - bottom) * 0.04;
+  const span = Math.max(max, BOOK_CHART_TICKS.at(-1)!) - lo || 1;
+  const plotW = CHART_W - CHART_LEFT - CHART_RIGHT;
+  const plotH = CHART_H - CHART_TOP - CHART_BOTTOM;
+  const x = (i: number) => CHART_LEFT + (i / Math.max(points.length - 1, 1)) * plotW;
+  const y = (value: number) => CHART_TOP + plotH - ((value - lo) / span) * plotH;
+  const path = (key: BookLine) =>
+    points
+      .map((point, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(point[key]).toFixed(1)}`)
+      .join('');
+  const updateIndex = points.findIndex((point) => point.date >= updateDate);
+  const peakIndex = (key: BookLine) =>
+    points.reduce((best, point, i) => (point[key] > points[best][key] ? i : best), 0);
+  const last = points.length - 1;
+  const xLabels = [0, updateIndex, last].filter((i) => i >= 0);
+
+  // the update-day labels sit left of the dashed line, the peaks above their point
+  const tips = keys.flatMap((key) => {
+    const peak = peakIndex(key);
+    const near = (i: number): 'start' | 'middle' | 'end' =>
+      i > last * 0.85 ? 'end' : i < last * 0.15 ? 'start' : 'middle';
+    return [
+      ...(updateIndex >= 0 ? [{ key, i: updateIndex, dx: -6, anchor: 'end' as const }] : []),
+      { key, i: peak, dx: 0, anchor: near(peak) },
+    ];
+  });
+
+  return (
+    <Flex direction="column" gap="6px">
+      <Text fontSize="13px" fontWeight={700}>
+        {t('books-chart-title')}
+      </Text>
+      <Flex gap="12px" fontSize="11px" color={theme.muted}>
+        {(['under100k', 'under1m'] as const).map((key) => (
+          <Flex key={key} align="center" gap="6px">
+            <Box w="12px" h="3px" borderRadius="2px" bg={BOOK_LINES[key]} />
+            {t(`books-chart-${key}`)}
+          </Flex>
+        ))}
+      </Flex>
+      <svg
+        viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+        width="100%"
+        role="img"
+        aria-label={t('books-chart-title')}
+        style={{ display: 'block', overflow: 'visible' }}
+      >
+        {BOOK_CHART_TICKS.map((tick) => (
+          <g key={tick}>
+            <line
+              x1={CHART_LEFT}
+              x2={CHART_W - CHART_RIGHT}
+              y1={y(tick)}
+              y2={y(tick)}
+              stroke={theme.track}
+              strokeWidth={1}
+            />
+            <text
+              x={CHART_LEFT - 5}
+              y={y(tick) + 3}
+              textAnchor="end"
+              style={{ fontSize: 10 }}
+              fill={theme.muted}
+            >
+              {f.compactInt(tick)}
+            </text>
+          </g>
+        ))}
+        {updateIndex >= 0 && (
+          <line
+            x1={x(updateIndex)}
+            x2={x(updateIndex)}
+            y1={4}
+            y2={CHART_TOP + plotH}
+            stroke={theme.fg}
+            strokeWidth={1}
+            strokeDasharray="3 3"
+            opacity={0.5}
+          />
+        )}
+        {keys.map((key) => (
+          <path
+            key={key}
+            d={path(key)}
+            fill="none"
+            stroke={BOOK_LINES[key]}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+        {tips.map(({ key, i, dx, anchor }) => (
+          <g key={`${key}-${i}`}>
+            <circle
+              cx={x(i)}
+              cy={y(points[i][key])}
+              r={4}
+              fill={BOOK_LINES[key]}
+              stroke={theme.bg}
+              strokeWidth={2}
+            />
+            <text
+              x={x(i) + dx}
+              y={y(points[i][key]) - 8}
+              textAnchor={anchor}
+              style={{ fontSize: 11 }}
+              fontWeight={700}
+              fill={theme.fg}
+            >
+              {f.compact(points[i][key])}
+            </text>
+          </g>
+        ))}
+        {xLabels.map((i, n) => (
+          <text
+            key={i}
+            x={x(i)}
+            y={CHART_H - 4}
+            textAnchor={n === 0 ? 'start' : n === xLabels.length - 1 ? 'end' : 'middle'}
+            style={{ fontSize: 10 }}
+            fill={theme.muted}
+          >
+            {f.day(points[i].date)}
+          </text>
+        ))}
+      </svg>
+    </Flex>
+  );
+};
+
 export const GeneralBookRushSlide = ({ data, theme }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
   const f = useGeneralFormat();
@@ -531,49 +772,48 @@ export const GeneralBookRushSlide = ({ data, theme }: GeneralSlideProps) => {
   return (
     <>
       <Eyebrow color={theme.accent}>{t('books-eyebrow')}</Eyebrow>
-      <Display size="64px" lineHeight="0.92">
+      <Display size="52px" lineHeight="0.92">
         {f.day(bookRush.updateDate)}
       </Display>
-      <Text fontSize="16px" lineHeight="1.45">
+      <Text fontSize="15px" lineHeight="1.4">
         {t.rich('books-text', {
-          date: f.longDay(bookRush.updateDate),
+          days: bookRush.days,
           count: f.number(bookRush.books),
           b: (chunk) => <Bold color={theme.accent}>{chunk}</Bold>,
         })}
       </Text>
-      <Flex direction="column" gap="8px">
+      <Grid templateColumns="repeat(3, 1fr)" gap="8px">
         {bookRush.examples.map(({ item, start, end }) => (
           <Flex
             key={item.name}
-            align="center"
-            gap="10px"
-            p="8px 12px 8px 8px"
+            direction="column"
+            gap="4px"
+            p="8px"
             borderRadius="12px"
             bg={lightRow}
+            minW={0}
           >
-            <ItemThumb src={item.image} alt={item.name} size={44} />
-            <Flex direction="column" flex="1" gap="2px">
-              <Text fontSize="14px" fontWeight={700} lineHeight="1.2">
-                {item.name}
-              </Text>
-              <Text fontSize="12px" color={theme.muted}>
-                {f.compact(start)} → {f.compact(end)} NP
+            <Flex align="center" justify="space-between" gap="4px">
+              <ItemThumb src={item.image} alt={item.name} size={40} />
+              <Text
+                className={displayFont.className}
+                fontWeight={800}
+                fontSize="20px"
+                color={theme.accent}
+              >
+                ×{f.number(Math.round(end / start))}
               </Text>
             </Flex>
-            <Text
-              className={displayFont.className}
-              fontWeight={800}
-              fontSize="20px"
-              color={theme.accent}
-            >
-              ×{f.number(Math.round(end / start))}
+            <Text fontSize="12px" fontWeight={700} lineHeight="1.2" lineClamp={2} minH="2.4em">
+              {item.name}
+            </Text>
+            <Text fontSize="11px" color={theme.muted}>
+              {f.compact(start)} → {f.compact(end)}
             </Text>
           </Flex>
         ))}
-      </Flex>
-      <Text fontSize="12px" color={theme.muted}>
-        {t('books-note', { date: f.longDay(data.finalCutoff) })}
-      </Text>
+      </Grid>
+      <BookCollectionChart data={data} theme={theme} />
     </>
   );
 };
@@ -646,8 +886,11 @@ export const TriviaSlide = ({ data, theme, id, picked, onPick }: TriviaSlideProp
   const revealed = picked !== undefined;
   const current = TRIVIA_ORDER.indexOf(id) + 1;
 
-  const change = (option: TriviaOption) =>
-    f.signedPercent(((option.end - option.start) / option.start) * 100);
+  // NP gained or lost: the options are ranked by NP, so a % could point at another item
+  const delta = (option: TriviaOption) => {
+    const value = option.end - option.start;
+    return `${value > 0 ? '+' : '−'}${f.compact(Math.abs(value))}`;
+  };
 
   return (
     <>
@@ -691,7 +934,7 @@ export const TriviaSlide = ({ data, theme, id, picked, onPick }: TriviaSlideProp
                 </Text>
                 {revealed && (
                   <Text fontSize="12px" fontWeight={500}>
-                    {`${f.compact(option.start)} → ${f.compact(option.end)} NP (${change(option)})`}
+                    {`${f.compact(option.start)} → ${f.compact(option.end)} NP (${delta(option)})`}
                   </Text>
                 )}
               </Flex>
@@ -713,7 +956,7 @@ export const TriviaSlide = ({ data, theme, id, picked, onPick }: TriviaSlideProp
             item: answer.item.name,
             start: f.compact(answer.start),
             end: f.compact(answer.end),
-            pct: change(answer),
+            delta: f.compact(Math.abs(answer.end - answer.start)),
             b: (chunk: ReactNode) => <strong>{chunk}</strong>,
           })}
         </Text>
@@ -994,6 +1237,7 @@ const STEPS: Step[] = [
   { kind: 'slide', theme: 'dark', Slide: GeneralAuctionsSlide },
   { kind: 'question', theme: 'lime', id: 'jackpot' },
   { kind: 'slide', theme: 'dark', Slide: GeneralInflationSlide },
+  { kind: 'slide', theme: 'lime', Slide: GeneralFrontierSlide },
   { kind: 'question', theme: 'cream', id: 'sdb' },
   { kind: 'slide', theme: 'lime', Slide: GeneralStampAlbumSlide },
   { kind: 'question', theme: 'cream', id: 'quest-pool' },
@@ -1014,23 +1258,17 @@ type GeneralStoriesProps = {
   data?: GeneralReviewData;
   onExit?: () => void;
   onNextChapter?: () => void;
-  /** Shows the demo debug toolbar & top notice (default true for /demo). */
-  demo?: boolean;
 };
 
 export const GeneralStories = ({
   data = GENERAL_REVIEW,
   onExit,
   onNextChapter,
-  demo = true,
 }: GeneralStoriesProps) => {
   const t = useTranslations('ReviewGeneral');
-  const f = useReviewFormat();
   // lives here so answers survive going back and forth between slides
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
-  // demo only: remounts the player on the result slide with the answers of one type
-  const [debugJump, setDebugJump] = useState<{ key: number; index: number } | null>(null);
-  const track = useMemo(() => reviewTracker(demo ? null : 'general'), [demo]);
+  const track = useMemo(() => reviewTracker('general'), []);
   // the result is logged again only if the answers changed it
   const loggedResult = useRef<string | null>(null);
 
@@ -1041,27 +1279,6 @@ export const GeneralStories = ({
     loggedResult.current = type;
     track('review-result', { type, answered: Object.keys(answers.personality).length });
   };
-
-  const jumpToResult = (type: NeopianType | null) => {
-    setAnswers({ personality: type ? answersFor(type) : {}, trivia: {} });
-    setDebugJump((prev) => ({ key: (prev?.key ?? 0) + 1, index: RESULT_INDEX }));
-  };
-
-  const debugButtons = (
-    <>
-      <Text fontSize="11px" fontWeight={700} color="whiteAlpha.700">
-        Debug
-      </Text>
-      {NEOPIAN_TYPES.map((type) => (
-        <Button key={type} size="2xs" variant="subtle" onClick={() => jumpToResult(type)}>
-          {t(`type-${type}`)}
-        </Button>
-      ))}
-      <Button size="2xs" variant="subtle" onClick={() => jumpToResult(null)}>
-        {t('result-generic', { year: data.year })}
-      </Button>
-    </>
-  );
 
   const stories: Story[] = STEPS.map((step) => ({
     theme: step.theme,
@@ -1117,13 +1334,9 @@ export const GeneralStories = ({
   return (
     <ReviewTrackContext value={track}>
       <StoriesPlayer
-        key={debugJump?.key ?? 0}
-        initialIndex={debugJump?.index}
         brand={t('brand', { year: data.year })}
-        notice={demo ? t('demo-notice', { date: f.day(data.dataUntil) }) : null}
         onExit={onExit}
         stories={stories}
-        toolbar={demo ? debugButtons : undefined}
         onSlideChange={handleSlideChange}
         share={{
           fileName: `itemdb-review-${data.year}`,

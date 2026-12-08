@@ -69,6 +69,8 @@ export type GeneralReviewData = {
     newAccounts: number;
   };
   /** Item pages with the most views since `viewsSince`, in order. The views stay private. */
+  /** Item stamps on the opening slide, picked by hand (EDITORIAL in the script). */
+  introItems: ReviewItem[];
   mostViewed: ReviewItem[];
   openables: RankedItem[];
   ncTraded: RankedItem[];
@@ -84,6 +86,20 @@ export type GeneralReviewData = {
   };
   /** Median price change (%) of the official checklist items worth at least 1,000 NP. */
   inflation: { category: InflationCategory; typical: number; expensive: number }[];
+  /**
+   * Buyable (under 1M NP) / unbuyable border: NP items whose first price of the year (Jan-Mar)
+   * and last one (Oct to the cutoff) sit on different sides of the `low`-`high` zone.
+   */
+  frontier: {
+    low: number;
+    high: number;
+    /** NP items with a price in both windows. */
+    items: number;
+    toUnbuyable: number;
+    toBuyable: number;
+    unbuyableExamples: { item: ReviewItem; start: number; end: number }[];
+    buyableExamples: { item: ReviewItem; start: number; end: number }[];
+  };
   /** "All Collectibles" list: every page of the album. */
   stampAlbum: {
     items: number;
@@ -107,8 +123,18 @@ export type GeneralReviewData = {
   bookRush: {
     /** Day of the Neopets update that gave more prizes for reading. */
     updateDate: string;
+    /** Books and examples use the prices this many days after the update. */
+    days: number;
     books: number;
     examples: { item: ReviewItem; start: number; end: number }[];
+    /**
+     * Cost of buying every Book Award book that cost under 100k / under 1M on Oct 1, day by day
+     * (NST) from Oct 1 to the cutoff.
+     */
+    collection: {
+      books: { under100k: number; under1m: number };
+      points: { date: string; under100k: number; under1m: number }[];
+    };
   };
   trivia: Record<TriviaId, Trivia>;
   neopianTypes: NeopianTypesData;
@@ -146,7 +172,3 @@ export const getNeopianType = (answers: PersonalityAnswers): NeopianType | null 
 
   return picks.findLast((pick) => counts.get(pick!) === best) ?? null;
 };
-
-/** Answers that lead straight to a type, for the demo debug shortcuts. */
-export const answersFor = (type: NeopianType): PersonalityAnswers =>
-  Object.fromEntries(PERSONALITY_QUESTIONS.map(({ id }) => [id, type]));

@@ -19,19 +19,21 @@ Em 13/11/2026 começou a análise para ampliar o escopo a quem não usa o restoc
 
 ## Status
 
-Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, o que está fechado e o que falta até o lançamento em 15/12. As seções seguintes guardam a análise e o histórico de cada decisão.
+Atualizado em 06/12/2026. Esta seção é o retrato atual: o que já foi feito, o que está fechado e o que falta até o lançamento em 15/12. As seções seguintes guardam a análise e o histórico de cada decisão.
 
 | Área | Situação |
 | --- | --- |
-| Demo dos dois capítulos (`/demo`) | Pronta, com dados reais no capítulo 1 (até 13 a 20/11) e de exemplo no capítulo 2 |
+| Demo dos dois capítulos (`/demo`) | Pronta, com dados reais no capítulo 1 (até 13/11) e de exemplo no capítulo 2 |
+| Página final (`/review`; em PT, `/pt/review`) | Pronta: contagem regressiva até 15/12, depois os capítulos com os dados de quem está logado |
 | Slides de resultado e imagens para compartilhar | Prontos nos dois capítulos |
 | Regra do tipo de restocker | Fechada em 02/12 |
 | Script em lote do Restock | Pronto e testado com 25 pessoas; nada gravado no banco |
-| Dados finais do capítulo 1 (corte 06/12) | Falta: sem script, os números estão fixos no código |
-| Página final (rota, dados reais, login) | Falta |
-| Eventos no Umami | Falta |
-| Página pública do resumo da comunidade | Falta |
+| Script do capítulo 1 | Pronto; rodada completa em 04/12 sem consulta acima de 60 s |
+| Eventos no Umami | Prontos (5 eventos) |
+| Página pública do resumo da comunidade | Não entra em 2026 (decidido em 04/12) |
+| Divulgação no site | Em aberto, para depois |
 | Textos | Quiz com partes "em revisão" |
+| Branch atualizada com a `main` | Feito em 06/12 (dashboard do restock no App Router, Restock Summary, limpeza de dependências) |
 
 ### O que já foi feito
 
@@ -47,13 +49,14 @@ Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, 
     - Títulos de uma palavra só (tipos e stories compartilháveis) diminuem a fonte em vez de quebrar a linha.
 - Compartilhar em todo slide, menos nos de compartilhar: gera a imagem do próprio slide em 1080×1920, sem barra de progresso nem botões, com Baixar, Copiar e Enviar (`useShareImage` e `SharePreview`, via `html-to-image` no navegador).
 - Tema e fontes em `reviewTheme.ts`: Bricolage Grotesque, DM Sans e Silkscreen via `next/font/google`.
-- Textos em EN e PT nos namespaces `RestockReview` e `ReviewGeneral`, com números abreviados (k, m, bi e tri em PT; k, m, b e t em EN) e datas no formato de cada idioma.
+- Textos em EN e PT nos namespaces `RestockReview`, `ReviewGeneral` e `ReviewLanding`, com números abreviados (k, m, bi e tri em PT; k, m, b e t em EN) e datas no formato de cada idioma.
 
-**Capítulo 1: Neopia em 2026** (`GeneralSlides.tsx` e `generalData.ts`, 18/11 a 02/12)
+**Capítulo 1: Neopia em 2026** (`GeneralSlides.tsx` e `generalData.ts`, 18/11 a 04/12)
 
-- 22 passos: abertura, 7 perguntas do quiz de personalidade, 10 slides de dados, 2 perguntas bônus (maior alta e maior queda), resultado e compartilhar. Cada pergunta vem logo antes do slide de dados do mesmo tema (seção Quiz de personalidade).
-- Slides de dados: números do ano, itens mais vistos, aberturas mais reportadas, NC mais trocados, itens mais procurados, leilões, inflação por categoria, álbum de selos, efeito quest log e corrida dos livros.
-- Os números vêm de consultas só de leitura feitas entre 13/11 e 20/11 e estão fixos em `generalData.ts`.
+- 22 passos: abertura, 7 perguntas do quiz de personalidade, 10 slides de dados (a fronteira entrou em 08/12), 2 perguntas bônus (maior alta e maior queda), resultado e compartilhar. Cada pergunta vem logo antes do slide de dados do mesmo tema (seção Quiz de personalidade).
+- Ordem: abertura → (hora livre) números do ano, mais vistos, mais abertos → (proposta de troca) NC mais trocados → (item dos sonhos) leilões → (100m NP) inflação, fronteira → (SDB) álbum de selos → (pool do quest log) efeito quest log → (livros) corrida dos livros → bônus → resultado → compartilhar.
+- Os números vêm de `app/[locale]/review/general-2026.json` (desde 04/12), gerado pelo script do capítulo 1 (seção Plano técnico). O JSON de hoje tem dados até 13/11.
+- **Mais vistos** (04/12): ranking por pageviews da página do item, que é o que o slide diz. O `/metrics` do Umami conta visitantes; o ranking usa o `/metrics/expanded`. Até 13/11, o top 5 é o mesmo nas duas contagens.
 - Quiz com 4 tipos (Investidor, Colecionador, Fashionista e Neopiano Raiz). A resposta pode ser trocada até o fim. Empate vai para o tipo escolhido na última pergunta respondida entre os empatados. Quem pula alguma pergunta recebe o resultado genérico.
 - **Resultado** (02/12):
     - Arte do tipo com altura fixa de 145px, com o nome por cima e um degradê embaixo.
@@ -64,7 +67,7 @@ Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, 
 - **Imagem para compartilhar** (02/12): carta colecionável (`TypeTradingCard` em `ReviewShare.tsx`) com a arte do tipo, o nome, o ano, a piada como texto da carta, as respostas por tipo, o convite para fazer o quiz e itemdb.com.br. O resultado genérico usa o logo do itemdb no lugar da arte.
 - Debug na demo: atalhos no canto da tela para o resultado de cada tipo e o genérico.
 
-**Capítulo 2: Restock** (`ReviewSlides.tsx`, `ReviewStories.tsx`, `ReviewShare.tsx`, `mockData.ts`, 02/11 a 02/12)
+**Capítulo 2: Restock** (`ReviewSlides.tsx`, `ReviewStories.tsx`, `ReviewShare.tsx`, `mockData.ts`, 02/11 a 04/12)
 
 - 11 slides, nesta ordem:
     1. Abertura.
@@ -78,6 +81,8 @@ Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, 
     9. Comunidade.
     10. Tipo de restocker.
     11. Compartilhar.
+- **Compra mais rápida sem dado** (04/12): quem não tem compra com horário de restock confiável (`fastest` nulo) não vê esse slide, e fica com 10 (`getRestockSlides` em `ReviewStories.tsx`). Se a pessoa for Sniper, a imagem do tipo usa o lojista da loja principal.
+- **Mapa de calor sem melhor dia** (04/12): sem dia com lucro (`bestDay` nulo), o mapa continua, sem o card do melhor dia e sem o dia destacado.
 - **Comunidade:** usa a métrica em que a pessoa foi melhor. Abaixo de 50%, mostra um texto neutro (`getBestPercentile`).
 - **O que escapou:** quem não perdeu nenhum item vê "Nada escapou", com um 0 grande (02/12). Se a pessoa perdeu itens, mas nenhum tem preço, o slide mostra o item sem a linha de NP.
 - **Tipo de restocker:** 6 tipos com texto próprio. Os textos começaram como rascunho em 25/11 e o EN foi revisado em 26/11. Desde 02/12:
@@ -94,16 +99,31 @@ Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, 
 - **Imagem para compartilhar** (02/12): a mesma carta colecionável do capítulo 1, com @username, a arte, o texto do tipo, os percentis ("Percentil na comunidade") e itemdb.com.br/restock com o período.
 - Debug na demo: atalhos que pulam para o slide do tipo com cada resultado (`withType` em `ReviewStories.tsx`).
 
+**Página final** (`app/[locale]/review/page.tsx`, `ReviewLanding.tsx`, `ReviewPrelaunch.tsx`, 02/12 a 04/12)
+
+- Antes de 15/12 às 17:00 UTC, 14:00 BRT (`REVIEW_LAUNCH_AT_MS`, o mesmo horário do lançamento do teaser da home), mostra a contagem regressiva e a enquete de leilão (`/api/review-2026/poll`). A contagem usa o relógio do servidor e recarrega a página quando chega a zero.
+- Depois do lançamento:
+    - quem está logado e tem a linha de `RestockWrapped` (`dateType = '2026'`) vê os dois capítulos;
+    - quem está logado sem essa linha vê só o capítulo 1;
+    - quem está deslogado vê o capítulo 1 e o convite para fazer login (`/login?redirect=/review`).
+- Admin pode ver os dois estados com `?preview=prelaunch` e `?preview=live`.
+- Na página final, sem dados de exemplo, sem avisos de demo e sem debug (`demo={false}`).
+
+**Eventos no Umami** (`reviewAnalytics.ts`, 02/12)
+
+- Todos via `trackEventWhenReady`, com o capítulo (`general` ou `restock`). A demo não envia nada.
+- `review-slide` (slide e total), `review-share` (ação, imagem do slide ou carta, número do slide), `review-answer` (pergunta e tipo escolhido), `review-trivia` (pergunta e se acertou) e `review-result` (tipo; no capítulo 1, também quantas respostas).
+
 **Dados do Restock** (25/11 a 02/12)
 
-- **Duração corrigida** (25/11): as abas simultâneas não somam mais o mesmo tempo (`getMergedDuration`), e intervalos de mais de 5 min sem refresh saem da conta (`getSessionActiveIntervals`), em `utils/restock.ts`. Vale também para o dashboard (seção Bugs).
+- **Duração corrigida** (25/11): as abas simultâneas não somam mais o mesmo tempo (`getMergedDuration`), e intervalos de mais de 5 min sem refresh saem da conta (`getSessionActiveIntervals`), em `utils/restock.ts`. Vale também para o dashboard: desde 06/12, no dashboard novo do App Router (`app/[locale]/restock/dashboard/loadRestockDashboardStats.ts`), no período atual, no ranking de lojas e no resumo do período anterior (seção Bugs).
 - **Regra do tipo de restocker fechada** (02/12), com simulação em 150 pessoas (seção Tipo de restocker).
-- **Script em lote** (02/12), em `scripts/restock-review-2026/`. Está em quatro etapas e foi testado com 25 pessoas; nenhuma linha foi gravada no banco (seção Plano técnico).
+- **Script em lote** (02/12), em `scripts/restock-review-2026/`. Está em quatro etapas e foi testado com 25 pessoas; nenhuma linha foi gravada no banco (seção Plano técnico). O resumo da comunidade vai para `app/[locale]/review/restock-community-2026.json`.
 
 **Branch e commits**
 
-- Branch `feat/restock-review-2026`, sincronizada com a `main` e enviada em 02/12 (merge `4197c65f`).
-- Commits até agora:
+- Branch `feat/restock-review-2026`, enviada em 04/12. Está 20 commits atrás da `main`.
+- Commits:
 
     | Data | Commit | O que entrou |
     | --- | --- | --- |
@@ -114,8 +134,11 @@ Atualizado em 02/12/2026. Esta seção é o retrato atual: o que já foi feito, 
     | 25/11 | `387e9956` | Correção da duração das sessões |
     | 26/11 | `0b341bf8` | Tipos de restocker, compartilhar por slide e textos revisados |
     | 02/12 | `a0971cf0` | Arte e percentis nos slides de resultado, carta colecionável, Investidor |
+    | 02/12 | `f015cf49` | Script em lote do Restock, regra do tipo e "Nada escapou" |
+    | 02/12 | `a860b763` | Página final com contagem regressiva e enquete de leilão |
+    | 04/12 | `695a1742` | Eventos no Umami, script do capítulo 1 e JSON |
+    | 04/12 | `ab128043` | Capítulo 1 lendo o JSON, sem o slide de novatos, `fastest`/`bestDay` nulos, mais vistos por pageviews e leilões por mês |
 
-- Ainda sem commit em 02/12: o script em lote, a regra do tipo no doc e no comentário de `typeScores`, o "Nada escapou" e este status.
 - Fora do git, só na máquina local:
     - as explorações de design `/demo/result` e `/demo/share` (`ResultDirections.tsx`, `ShareDirections.tsx`, `RestockShareDirections.tsx`, `shareDemoParts.tsx`);
     - os scripts da simulação do tipo (`local-scripts/review-types/`);
@@ -134,52 +157,42 @@ As decisões estão na seção Decisões, com data. Em resumo:
     - entra o que chegou até 06/12;
     - o lote roda a partir de 07/12;
     - não há reprocessamento depois;
-    - o lançamento é em 15/12.
-- **Onde guardar:** uma linha por pessoa em `RestockWrapped` (`dateType = '2026'`), sem migração. Os dados da comunidade ficam num JSON no repo.
+    - o lançamento é em 15/12, às 17:00 UTC (14:00 BRT), junto com o teaser da home.
+- **Onde guardar:** uma linha por pessoa em `RestockWrapped` (`dateType = '2026'`), sem migração. Os dados da comunidade ficam em JSONs no repo, ao lado da página: `general-2026.json` (capítulo 1) e `restock-community-2026.json` (resumo do Restock, hoje só para conferência).
+- **Página pública do resumo da comunidade:** não entra em 2026.
 - **Compartilhamento:** imagens geradas no navegador, sem `next/og`. Cada slide gera a sua, e o story final é a carta colecionável. O selo para petpage saiu.
+- **Capítulo 1:** os 9 slides de dados e a ordem acima; as 7 perguntas, os 4 tipos, o desempate, o resultado genérico e o dado do ano de cada tipo; mais vistos por pageviews.
 - **Capítulo 2:**
     - as definições de mapa de calor, melhor dia, o que escapou e lucro estimado;
     - a regra do tipo de restocker;
-    - "Nada escapou" para quem não perdeu nada.
-- **Capítulo 1:** as 7 perguntas, os 4 tipos (Especulador virou Investidor em 02/12), o desempate, o resultado genérico e o dado do ano de cada tipo.
+    - "Nada escapou" para quem não perdeu nada;
+    - sem `fastest`, o slide da compra mais rápida sai; sem `bestDay`, o mapa fica sem o melhor dia.
 - **Slides de resultado:** arte com altura fixa e percentis ou respostas no rodapé, sem encolher. As imagens de cada tipo também estão fechadas.
 
 ### O que falta
 
 **Até 06/12 (antes do lote)**
 
-1. **Commit** do trabalho de 02/12 (lista acima).
-2. **Compra mais rápida e mapa de calor sem dado.** O lote pode gravar `fastest` e `bestDay` como `null`, e os dois slides ainda não tratam esse caso:
-    - `fastest` fica `null` quando nenhuma compra tem o horário do restock confiável;
-    - `bestDay` fica `null` quando nenhum dia teve lucro.
-
-    Na amostra de 24 pessoas nenhum dos dois veio vazio, mas pode acontecer. Falta decidir o comportamento, como foi feito com o "Nada escapou".
-3. **Dados finais do capítulo 1.** Os números de `generalData.ts` vêm de consultas manuais de 13 a 20/11 e não existe script para refazê-las. Falta:
-    - um script (ou a lista de consultas) para recalcular tudo com os dados até 06/12;
-    - nos livros, usar o preço de 06/12, e não a mediana de set a nov (seção Inflação por categoria).
-4. **Onde ficam os JSONs da comunidade no repo.** Hoje o lote grava o `community.json` (total comprado, item mais comprado, loja mais movimentada, quartis de sessões e quantos ficaram de fora por não comprar) só em `local-scripts/`, e o capítulo 1 continua em `generalData.ts`.
-5. **Página final:**
-    - rota definitiva no lugar de `/demo`, com metadados de SEO e sem `noindex`;
-    - ler a linha de `RestockWrapped` (`dateType = '2026'`) de quem está logado e passá-la ao capítulo 2;
-    - esconder o capítulo 2 para quem não tem essa linha;
-    - quem está deslogado vê só o capítulo 1, com o convite para fazer login;
-    - tirar `MOCK_REVIEW` da página, os avisos de demo (`hub-notice` e `hub-note`) e o debug dos dois capítulos (`withType` e os atalhos);
-    - o `hub-note` ainda diz "quem tem sessões de restock no ano" e não fala da compra mínima.
-6. **Eventos no Umami:** `review-slide` (número do slide) e `review-share` (formato e ação). Precisam usar `trackEvent`: um `data-umami-event` em link força um recarregamento completo em produção.
-7. **Página pública do resumo da comunidade**, decidida para 2026 e ainda não começada. O `community.json` já traz os números.
-8. **Divulgação (em aberto):** onde o link do Review aparece no site (menu, home, dashboard do restock). O `CTACard` de 2024/2025 não é mais usado.
+1. **Inflação dos livros.** Com o preço do corte nos livros, a rodada de 04/12 (dados até 13/11) deu +160,5% na mediana dos livros e +43,1% nos Booktastic, contra +3,8% e −15,6% no JSON de hoje. O título do slide ("Os itens caros ficaram mais baratos") precisa ser revisto com os números finais.
+2. **Nome longo nos rankings.** O "26th Anniversary Kougra Black Friday GBMC" agora vem do banco como "...Gift Box Mystery Capsule" e aparece nos slides de aberturas e de NC. Conferir a quebra de linha com os dados finais.
+3. **Divulgação (em aberto, para depois):** onde o link do Review aparece no site (menu, home, dashboard do restock), a partir de quando e até quando. Hoje nada aponta para `/review`.
 
 **07/12 a 09/12 (lote)**
 
 1. Apagar as saídas do teste em `local-scripts/restock-review-2026/` (principalmente `extract.jsonl`, senão a extração pula as 25 pessoas do teste).
 2. Rodar `extract.ts` (uns 20 min), `lookup.ts` e `build.ts`.
-3. Conferir a distribuição dos tipos, alguns Reviews e o `community.json`.
+3. Conferir a distribuição dos tipos, alguns Reviews e o `restock-community-2026.json`.
 4. Rodar `save.ts --apply` (Lucca; é o único passo que escreve no banco).
-5. Recalcular o capítulo 1 (item 3 acima).
+5. Capítulo 1:
+    - exportar do Umami a resposta de `GET /api/websites/{id}/metrics/expanded?type=path&search=/item/&limit=5000`, de 09/03 ao corte, e a contagem do evento `omni-search`;
+    - rodar `scripts/review-2026-general/build.ts --umami=<arquivo>`;
+    - conferir as escolhas editoriais (bônus, exemplos, símbolos) com os candidatos que o script imprime;
+    - commitar o `general-2026.json`.
 
 **09/12 a 12/12 (testes)**
 
-- Testar com os dados finais em EN e PT, no desktop e no celular (375px).
+- Testar com os dados finais em EN e PT, no desktop e no celular (375px), pela `/review?preview=live` e `/pt/review?preview=live` (só admin).
+- Conferir algum Review real sem `fastest` ou sem `bestDay`. Os dados de exemplo sempre trazem os dois.
 - Conferir Baixar e Enviar e a imagem gerada num navegador comum. No navegador dos testes, só a cópia foi conferida.
 - **Textos ainda em revisão no quiz:**
     - a abertura;
@@ -192,8 +205,9 @@ As decisões estão na seção Decisões, com data. Em resumo:
 **Antes do merge na `main`**
 
 - Decidir o que fazer com as explorações de design (`/demo/result` e `/demo/share`): apagar ou guardar fora da branch.
-- Abrir o PR da branch.
-- Voltar o `stash@{0}` quando estiver na `main`.
+- Decidir se a `/demo` sai ou fica (tem `noindex`).
+- Trazer a `main` para a branch (20 commits) e abrir o PR.
+- Voltar o `stash@{0}` (drops-pool) quando estiver na `main`.
 
 ## Retrospectiva 2024/2025
 
@@ -231,7 +245,7 @@ O Umami só começa em 09/03/2026 e não há nenhum evento do Review. Não sabem
 
 - Dados que só o itemdb tem: item favorito, compra mais rápida, itens perdidos e o NP que deixou de ganhar.
 - Tom bem-humorado ("Must be bots am I right?").
-- O Restock Card do dashboard tem copiar, baixar e compartilhar nativo.
+- O Restock Card do dashboard tem copiar, baixar e compartilhar nativo. Em 06/12 ele foi trocado pelo Restock Summary, gerado no servidor com `next/og` (`utils/restockSummary/renderRestockSummaryCard.tsx`).
 
 **O que não funcionou**
 
@@ -239,7 +253,7 @@ O Umami só começa em 09/03/2026 e não há nenhum evento do Review. Não sabem
 - Todo texto em inglês fixo. O namespace de tradução é carregado, mas não é usado.
 - Nenhum botão de compartilhar na página do Review. O Restock Card é outra coisa, de um período qualquer, em 325×450, gerado no navegador.
 - Entrada por fila de espera, com barreira de contribuição (precificar trades ou votar).
-- O `CTACard` que divulgava o Review não é mais usado em lugar nenhum.
+- O `CTACard` que divulgava o Review não é mais usado em lugar nenhum. Em 06/12 ele foi apagado, junto com as páginas `2024.tsx` e `2025.tsx`, o `RestockWrappedModal` e a API `pages/api/v1/restock/wrapped.ts`, na migração do dashboard para o App Router.
 
 ## Bugs e dívidas técnicas
 
@@ -247,7 +261,7 @@ O código atual tem seis problemas que precisam ser resolvidos antes de reaprove
 
 | # | Problema | Onde | Efeito |
 | --- | --- | --- | --- |
-| 1 | ~~Sessões em abas simultâneas são somadas na duração~~ **Corrigido em 25/11** (`getMergedDuration` em `utils/restock.ts`) | `calculateStats` (`pages/api/v1/restock/index.ts`) | Média de 920 h por pessoa em 2025; máximo de 24.230 h, mais que as 8.760 h do ano. Em 2026, com a correção: média de 253 h → 92 h, máximo de 6.802 h → 1.590 h. Intervalos de mais de 5 min sem refresh também saem da conta (`getSessionActiveIntervals`): numa amostra de 150 pessoas, a média caiu de 102 h para 58 h e o máximo de 1.590 h para 775 h |
+| 1 | ~~Sessões em abas simultâneas são somadas na duração~~ **Corrigido em 25/11** (`getMergedDuration` em `utils/restock.ts`) | `calculateStats` (`pages/api/v1/restock/index.ts`) e, desde 06/12, `loadRestockDashboardStats.ts` (dashboard no App Router) | Média de 920 h por pessoa em 2025; máximo de 24.230 h, mais que as 8.760 h do ano. Em 2026, com a correção: média de 253 h → 92 h, máximo de 6.802 h → 1.590 h. Intervalos de mais de 5 min sem refresh também saem da conta (`getSessionActiveIntervals`): numa amostra de 150 pessoas, a média caiu de 102 h para 58 h e o máximo de 1.590 h para 775 h |
 | 2 | O `create` da fila não passa `year` e grava o padrão 2024 | `getWrapped`, `pages/api/v1/restock/wrapped.ts` | 128 registros "2024 / não pronto" que o PATCH põe de novo na fila todo mês |
 | 3 | Elegibilidade usa `lt: new Date(year, 11, 1)` e filtra por `addedAt` | `getWrapped` | Quem só tem sessões em dezembro fica de fora |
 | 4 | Sem compras no ano, `favoriteItem` lança erro | `getWrapped` | A página mostra "An error occurred" |
@@ -257,6 +271,8 @@ O código atual tem seis problemas que precisam ser resolvidos antes de reaprove
 O histórico de 2024 e 2025 fica como está. As correções valem para o cálculo de 2026.
 
 Situação em 02/12: o bug 1 foi corrigido no código compartilhado com o dashboard. Os bugs 2 a 6 ficam na fila antiga (`wrapped.ts`), que o Review 2026 não usa: o script em lote novo não tem fila nem processamento mês a mês, usa `startedAt` em NST até 06/12, deixa de fora quem não comprou nada e guarda os preços só durante a execução. O lote antigo também buscava o histórico de preços com o id errado (seção Plano técnico).
+
+Situação em 06/12: a `main` apagou o `wrapped.ts` na migração do dashboard para o App Router, então os bugs 2 a 6 deixaram de existir no código. Os 128 registros "2024 / não pronto" continuam em `RestockWrapped`, mas nada os lê nem os põe de novo na fila. O dashboard novo tinha a própria conta de duração, ainda somando as sessões; a correção do bug 1 foi levada para ele no mesmo dia.
 
 ## Proposta 2026: stories e dados novos
 
@@ -339,7 +355,7 @@ As consultas em `RestockSession` são lentas: a lista de pessoas sai só do índ
 
 ## Compartilhamento
 
-~~As imagens passam a ser geradas no servidor com `next/og`.~~ Decidido em 25/11: as imagens continuam sendo geradas no navegador (`html-to-image`). Cada slide gera a imagem dele, e o story final de cada capítulo é a carta colecionável (desde 02/12; seção Status).
+~~As imagens passam a ser geradas no servidor com `next/og`.~~ Decidido em 25/11: as imagens continuam sendo geradas no navegador (`html-to-image`). Em 06/12 a `main` tirou `@hugocxl/react-to-image` e `html-to-image` do `package.json` (sem uso depois do fim do Restock Card); a branch as devolveu, com as mesmas versões. Trocar por `next/og` só daria para as cartas de compartilhar, não para a imagem de cada slide, e ficou para depois do lançamento. Cada slide gera a imagem dele, e o story final de cada capítulo é a carta colecionável (desde 02/12; seção Status).
 
 | Formato | Tamanho | Para quê |
 | --- | --- | --- |
@@ -349,7 +365,7 @@ O selo para petpage saiu do Review em 25/11 e não vai ser usado.
 
 **Resumo da comunidade**
 
-Uma página aberta a todos, "o restock do itemdb em 2026": total comprado por todos, item mais comprado e loja mais movimentada. Atende quem não tem Review, funciona como porta de entrada e ajuda no SEO.
+~~Uma página aberta a todos, "o restock do itemdb em 2026": total comprado por todos, item mais comprado e loja mais movimentada. Atende quem não tem Review, funciona como porta de entrada e ajuda no SEO.~~ Não entra em 2026 (decidido em 04/12).
 
 ## Plano técnico
 
@@ -357,7 +373,7 @@ O Review de 2026 é calculado uma vez, em lote, para todas as cerca de 1.000 pes
 
 **Processamento**
 
-1. Corrigir a duração em `calculateStats`: juntar os intervalos sobrepostos das sessões antes de somar. **Feito em 25/11.**
+1. Corrigir a duração em `calculateStats`: juntar os intervalos sobrepostos das sessões antes de somar. **Feito em 25/11**, e no dashboard novo (`loadRestockDashboardStats.ts`) em 06/12.
 2. Script em lote, rodado a partir de 07/12, com os dados que chegaram de 01/01 a 06/12 (em NST). **Escrito em 02/12** (abaixo).
 3. Para cada pessoa, salvar o agregado do ano, o mapa de calor diário, o melhor dia e o tipo de restocker. A maior sequência sai do mapa de calor, na página.
 4. Uma segunda passada sobre os agregados calcula as distribuições da comunidade (percentis e quartis dos tipos) e o resumo público. **Feito no `build.ts`.**
@@ -371,14 +387,21 @@ O Review de 2026 é calculado uma vez, em lote, para todas as cerca de 1.000 pes
 | --- | --- | --- | --- |
 | 1 | `extract.ts` | leitura | Lista as pessoas só pelo índice de `RestockSession` e lê as sessões de uma pessoa por vez. Guarda tempo ativo, lojas, reação, dias com sessão, compras e itens perdidos, sem preços. Retoma de onde parou |
 | 2 | `lookup.ts` | leitura | Nome e imagem dos itens, preços confirmados (`manual_check` nulo: o último antes de 2026 e os de 2026) e usernames |
-| 3 | `build.ts` | nenhum | Monta o Review de cada pessoa (preço da época da compra), os percentis da comunidade e o tipo. Gera `reviews.jsonl` e `community.json` (resumo público e cortes usados). Pode rodar quantas vezes precisar |
+| 3 | `build.ts` | nenhum | Monta o Review de cada pessoa (preço da época da compra), os percentis da comunidade e o tipo. Gera `reviews.jsonl` e o resumo da comunidade (resumo público e cortes usados), em `app/[locale]/review/restock-community-2026.json`. Pode rodar quantas vezes precisar |
 | 4 | `save.ts` | **escrita** | Grava uma linha por pessoa em `RestockWrapped` (`dateType = '2026'`). Só simula; grava com `--apply` |
 
-Preço da época: o último preço confirmado até o momento da compra; para item sem preço anterior, o primeiro até 30 dias depois. Quem não comprou nada no ano não ganha Review do Restock nem entra nos percentis da comunidade (decidido em 02/12; o `community.json` guarda quantas pessoas ficaram de fora). Mesmo com compras, a compra mais rápida, o item perdido e o melhor dia podem vir `null`: sem compra com horário confiável, sem item esgotado clicado ou sem dia com lucro.
+Preço da época: o último preço confirmado até o momento da compra; para item sem preço anterior, o primeiro até 30 dias depois. Quem não comprou nada no ano não ganha Review do Restock nem entra nos percentis da comunidade (decidido em 02/12; o resumo da comunidade guarda quantas pessoas ficaram de fora). Mesmo com compras, a compra mais rápida, o item perdido e o melhor dia podem vir `null`: sem compra com horário confiável, sem item esgotado clicado ou sem dia com lucro.
 
 Teste com 25 pessoas em 02/12: extração em 31 s (0,3 a 1,4 s por pessoa), 421 mil preços para 10 mil itens em 28 s, Review de ~2,3 KB por pessoa. O lote completo deve levar uns 20 min na etapa 1.
 
 O lote antigo (`processMonth`, 2024/2025) buscava o histórico de preços com o `item_id` do Neopets no lugar do id interno, então o preço da época provavelmente veio errado ou vazio nessas edições.
+
+**Script do capítulo 1 (04/12):** `scripts/review-2026-general/build.ts`, só leitura. Recalcula todos os números do capítulo 1 e grava `app/[locale]/review/general-2026.json`, que a página lê.
+
+- `--until=AAAA-MM-DD` define o último dia NST que entra (padrão: 06/12); `--out` grava em outro lugar, para comparar.
+- `--umami=<arquivo>` traz as buscas e os mais vistos: `{ "searches": N, "pages": [...] }`, com `pages` sendo a resposta do `/metrics/expanded` (acima, em O que falta). O script soma `/item/` e `/<idioma>/item/` e ordena por pageviews. Sem o arquivo, mantém os valores do JSON.
+- Os leilões vendidos são lidos mês a mês (3 a 8 s por mês): o filtro de vendido depende de `otherInfo`, que não tem índice, e o ano numa consulta só passava do limite de 60 s.
+- Rodada completa em 04/12, com dados até 13/11: cerca de 2 min 25 s. A consulta mais longa é a carga dos preços (34 a 41 s, uma consulta só).
 
 **Páginas e imagens**
 
@@ -391,19 +414,22 @@ O lote antigo (`processMonth`, 2024/2025) buscava o histórico de preços com o 
 
 | Evento | Quando dispara | Dados |
 | --- | --- | --- |
-| `review-slide` | Cada slide visto | número do slide |
-| `review-share` | Baixar, copiar ou compartilhar nativo | formato e ação |
+| `review-slide` | Cada slide visto | capítulo, número do slide e total |
+| `review-share` | Baixar, copiar ou compartilhar nativo (só quando a imagem saiu) | capítulo, ação, imagem (slide ou carta) e número do slide |
+| `review-answer` | Resposta de uma pergunta do quiz | capítulo, pergunta e tipo escolhido |
+| `review-trivia` | Resposta de uma pergunta bônus | capítulo, pergunta e se acertou |
+| `review-result` | Slide de resultado visto | capítulo, tipo e, no capítulo 1, quantas respostas |
 
 
 ## Calendário
 
-| Etapa | Período | Situação em 02/12 |
+| Etapa | Período | Situação em 04/12 |
 | --- | --- | --- |
 | Decisões e protótipos | 02/11 a 13/11 | Feito |
 | Correções e script em lote | 09/11 a 27/11 | Feito com atraso: correção em 25/11, script em 02/12 |
-| Stories, imagens e i18n | 16/11 a 09/12 | Demo pronta; falta a página final |
+| Stories, imagens e i18n | 16/11 a 09/12 | Demo e página final prontas; faltam os ajustes de texto |
 | Corte final dos dados | 06/12 (último dia que entra) | |
-| Processamento em lote | 07/12 a 09/12 | Restock pronto para rodar; capítulo 1 sem script |
+| Processamento em lote | 07/12 a 09/12 | Os dois scripts prontos para rodar |
 | Testes em EN e PT com os dados finais | 09/12 a 12/12 | |
 | **Lançamento** | **15/12** | |
 
@@ -413,7 +439,7 @@ O lançamento fica em 15/12, duas semanas antes das edições anteriores (28/12 
 
 - [x] **Barreira de contribuição:** liberado para todos, sem fila nem contribuição.
 - [x] **Link público:** não entra em 2026.
-- [x] **Resumo da comunidade:** entra em 2026. O **selo para petpage** saiu em 25/11.
+- [x] **Resumo da comunidade:** entrava em 2026; em 04/12 a página pública saiu do Review 2026. O `restock-community-2026.json` continua sendo gerado pelo lote, para conferência. O **selo para petpage** saiu em 25/11.
 - [x] **Data de lançamento:** 15/12.
 - [x] **Corte final (decidido em 18/11):** entram só os dados que chegaram até 06/12/2026. O script em lote pode rodar a partir de 07/12 e gera os dados finais dos dois capítulos.
 - [x] **Onde guardar (decidido em 25/11):** uma linha por pessoa em `RestockWrapped` com `dateType = '2026'` e o JSON do Review em `sessionText`, sem migração. Os dados da comunidade (percentis, limites dos tipos, resumo, capítulo Geral) ficam num JSON versionado no repo.
@@ -433,6 +459,18 @@ O lançamento fica em 15/12, duas semanas antes das edições anteriores (28/12 
 - [x] **Investidor (decidido em 02/12):** o Especulador do quiz passou a se chamar Investidor (EN: Investor), com as mesmas respostas.
 - [x] **Script em lote (decidido em 02/12):** fica no repo, em `scripts/restock-review-2026/`, com as saídas em `local-scripts/` (fora do git). Só o `save.ts --apply` escreve no banco, e quem roda é o Lucca.
 - [x] **Números abreviados:** k, m, bi e tri em PT (984k, 1,1m, 28 bi) e k, m, b e t em EN, no lugar de "mil", "mi" e "bi" do formato compacto padrão.
+- [x] **Slide de novatos (decidido em 04/12):** o slide "novatos mais vistos" saiu, porque repetia o de mais vistos (2 dos 5 itens eram os mesmos). A "maior queda entre dois preços seguidos" chegou a ser testada no lugar e também saiu, porque repetia o bônus de maior queda. O capítulo 1 ficou com 21 passos.
+- [x] **Mais vistos por pageviews (decidido em 04/12):** o ranking usa pageviews do `/metrics/expanded` do Umami, e não visitantes.
+- [x] **`fastest` e `bestDay` nulos (decidido em 04/12):** sem compra com horário confiável, o slide da compra mais rápida sai; sem dia com lucro, o mapa de calor fica sem o card e sem o destaque do melhor dia.
+- [x] **Cálculo da inflação (decidido em 08/12):** para cada item, o primeiro preço do ano (jan–mar) contra o último (out até o corte de 06/12); quem não tem preço em uma das duas janelas fica de fora, inclusive os livros (acabou o caso especial do preço no corte). O slide mostra a mediana das variações, então cada item pesa igual, qualquer que seja o preço. O script também imprime média geométrica, média geométrica sem os 10% de cada ponta, média simples e variação do valor somado, para comparar.
+- [x] **Trivia automática (decidido em 08/12):** as opções de maior alta e maior queda são os 4 itens que mais ganharam ou perderam NP no ano (mesma regra de preço da trivia, com pelo menos 5 atualizações), e a resposta certa é o primeiro. O `EDITORIAL` guarda só a ordem de exibição.
+- [x] **Nomes nos rankings (decidido em 08/12):** cortados em 2 linhas (`lineClamp`).
+- [x] **Trivia em NP (decidido em 08/12):** as opções e a resposta mostram o NP ganho ou perdido, não o %, porque a ordem é por NP (na queda, Tar Pit Stamp perdeu mais NP, mas Kreludan Engineering caiu mais em %).
+- [x] **Slide da fronteira (decidido em 08/12):** novo slide logo depois da inflação (capítulo 1 com 22 passos). Buyable = abaixo de 1M NP. Conta os itens NP cujo primeiro preço do ano (jan–mar) e último (out–06/12) ficam em lados diferentes da zona de 950k–1,1M, que é ignorada porque os preços perto de 1M vão e voltam. Com os dados finais: 900 viraram buyable e 148 viraram unbuyable, de 39.681 itens. Os exemplos são os maiores saltos com pelo menos 5 atualizações no ano; conferir no log do script.
+- [x] **Gráfico da corrida dos livros (decidido em 08/12):** custo, dia a dia de 01/10 a 06/12, de comprar os livros da Book Award que valiam menos de 100k (2.664) e menos de 1M (3.123) em 01/10. A checklist inteira não aparece porque os livros de bilhões deixam a soma parada (~21 bi) e escondem a corrida. Pico dos livros abaixo de 100k: 33m → 220m em 16/11 → 150m em 06/12.
+- [x] **Corrida dos livros em 15 dias (decidido em 08/12):** a contagem ("mais de X livros valiam 5× o preço de outubro") e os exemplos usam o preço do fim de 17/11, 15 dias depois da atualização, e não o de 06/12: 1.236 livros. Exemplos trocados por livros que valiam 100k+ em outubro: Elon Hughlis Autobiography (400k → 3,35m), Brain Tree Encyclopedia (320k → 2,05m) e Stardust Harvesting Guide (1,4m → 7,75m). A nota perdeu o "número final sai em…".
+- [x] **Fim da `/demo` (decidido em 08/12):** os slides foram fechados e a `/demo` saiu, junto com as explorações de design (`/demo/button`, `/demo/result`, `/demo/share` e os `*Directions.tsx`, que seguem guardados no stash "restock-review-2026: WIP demos..."), o `ReviewHub`, o `MOCK_REVIEW`, os atalhos de debug e o aviso de demo do player. Os capítulos só existem na `/review`; para testar antes de 15/12, admin usa `?preview=live`.
+- [x] **Textos de 08/12:** inflação com o título "Os preços caíram, os livros dispararam" (EN "Prices fell, books took off"); fronteira sem o parágrafo que explicava buyable/unbuyable, com "(< 1m)" e "(> 1m)" nos cards e o rodapé "Preços entre 950k e 1,1m NP não contam por serem muito instáveis".
 
 Os protótipos e a demo já foram feitos (seção Status).
 
@@ -449,7 +487,7 @@ O capítulo **Pessoal** foi descartado de vez, inclusive como encarte dentro do 
 
 ### Inflação por categoria
 
-Consultas só de leitura em 18/11/2026. As cestas são as checklists oficiais: Book Award (lista 664), Booktastic Book Award (663), Gourmet Food (72), listas com `official_tag` Stamps e Quest Log, só itens NP. O preço inicial é a mediana dos preços confirmados de dez/2025 a jan/2026, e o final é a mediana de set a nov/2026. Entram só itens que valiam a partir de 1.000 NP no início; abaixo disso o preço oscila entre 1 e 600 NP e distorce as porcentagens.
+Consultas só de leitura em 18/11/2026. **Desde 08/12 o cálculo é outro** (seção Decisões): primeiro preço de jan–mar contra o último de out–06/12. Com os dados finais: Book Award +127% (típico) e −37,6% (1 mi+), Booktastic +1,5% e −66%, Gourmet +2,9% e −68,6%, Selos −32,3% e −50,1%, Quest Log −55,1% e −86,5%. A tabela abaixo é a de 18/11, com o cálculo antigo. As cestas são as checklists oficiais: Book Award (lista 664), Booktastic Book Award (663), Gourmet Food (72), listas com `official_tag` Stamps e Quest Log, só itens NP. O preço inicial é a mediana dos preços confirmados de dez/2025 a jan/2026, e o final é a mediana de set a nov/2026. Entram só itens que valiam a partir de 1.000 NP no início; abaixo disso o preço oscila entre 1 e 600 NP e distorce as porcentagens.
 
 | Categoria | Item típico (mediana) | Itens de 1 mi NP+ | Custo da checklist completa |
 | --- | --- | --- | --- |

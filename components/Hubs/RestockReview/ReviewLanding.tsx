@@ -335,7 +335,6 @@ export const ReviewLanding = ({
   if (chapter === 'general') {
     return (
       <GeneralStories
-        demo={false}
         onExit={() => openChapter(null)}
         onNextChapter={restock ? () => openChapter('restock') : undefined}
       />
@@ -343,7 +342,7 @@ export const ReviewLanding = ({
   }
 
   if (chapter === 'restock' && restock) {
-    return <ReviewStories data={restock} demo={false} onExit={() => openChapter(null)} />;
+    return <ReviewStories data={restock} onExit={() => openChapter(null)} />;
   }
 
   const displayHandle = restock?.username || username;

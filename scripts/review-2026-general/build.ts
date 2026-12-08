@@ -17,7 +17,7 @@
  *           the order. Without --umami, the JSON values are kept
  * --out     writes somewhere else, e.g. to compare a test run with the current JSON
  *
- * The editorial picks (trivia options, examples, type symbols) are listed in EDITORIAL below: the
+ * The editorial picks (examples, type symbols, trivia display order) are listed in EDITORIAL below: the
  * script recomputes their numbers and prints the top candidates, so a person can check the picks
  * still hold before the JSON is committed.
  */
@@ -68,12 +68,12 @@ const INFLATION_LISTS: Record<InflationCategory, { ids?: number[]; tag?: string 
   stamps: { tag: 'Stamps' },
   questlog: { tag: 'Quest Log' },
 };
-/** The book rush of Nov/2026 makes the Sep-Nov median meaningless: books use the cutoff price. */
-const CUTOFF_PRICE_CATEGORIES: InflationCategory[] = ['books', 'booktastic'];
 const STAMP_ALBUM_LIST = 9882;
 /** Neopets update that gave more prizes for reading. */
 const BOOK_RUSH_DATE = '2026-11-02';
 const BOOK_RUSH_MULTIPLIER = 5;
+/** The book rush counts the prices this many days after the update (inclusive, NST). */
+const BOOK_RUSH_DAYS = 15;
 /** "New" items follow the item page "first seen" rule. */
 const NEW_ITEM_MIN_ID = 85020;
 const RANKING_SIZE = 5;
@@ -83,29 +83,26 @@ const AUCTION_CAP = 2_147_483_647;
 type ItemRef = { name: string; image?: string };
 
 const EDITORIAL = {
-  triviaRise: [
-    { name: 'Day and Night Collectable Scarab' },
-    { name: 'Bank Manager Stamp' },
-    { name: 'Wise Gnorbu Stamp' },
-    { name: 'Toothygrin' },
-  ],
+  /** Display order of the trivia options (computed, the biggest first); the answer isn't first. */
   triviaRiseOrder: [2, 0, 3, 1],
-  triviaDrop: [
-    { name: 'The Darkest Faerie Stamp' },
-    { name: 'Igneot Stamp' },
-    { name: 'Jorett Stamp' },
-    { name: 'Faerie Slingshot' },
-  ],
   triviaDropOrder: [1, 3, 0, 2],
   questLogExamples: [
     { name: 'Zafara Double Agent' },
     { name: 'Toothbrush Sword' },
     { name: 'Small Fyora Spring Gift Boxes' },
   ],
+  /** The item stamps on the opening slide of the chapter, in slide order. */
+  introItems: [
+    { name: 'Cool Negg' },
+    { name: 'Hungry Fungus' },
+    { name: '26th Anniversary Kougra Black Friday Gift Box Mystery Capsule' },
+    { name: 'ARGH!!!! DONNA STAMP' },
+    { name: 'Elon Hughlis Autobiography: The Awesomeness of Me!' },
+  ],
   bookRushExamples: [
-    { name: 'Muffin Baking Book' },
-    { name: 'Bacon Guide to Bacon' },
-    { name: 'The Bruce and The Darblat' },
+    { name: 'Elon Hughlis Autobiography: The Awesomeness of Me!' },
+    { name: 'Brain Tree Encyclopedia' },
+    { name: 'Stardust Harvesting Guide' },
   ],
   speculator: { name: 'Love Bomb' },
   collector: { name: 'Oscar Stamp' },
@@ -425,14 +422,26 @@ const listItemIds = async ({ ids, tag }: { ids?: number[]; tag?: string }) => {
   return rows.map((row) => row.iid);
 };
 
+/** Geometric mean of the price ratios as a % change, dropping `trim` of each end first. */
+const geoMeanChange = (rows: { start: number; end: number }[], trim = 0) => {
+  if (!rows.length) return null;
+  const logs = rows.map((row) => Math.log(row.end / row.start)).sort((a, b) => a - b);
+  const cut = Math.floor(logs.length * trim);
+  const kept = logs.slice(cut, logs.length - cut);
+  return (Math.exp(kept.reduce((sum, value) => sum + value, 0) / kept.length) - 1) * 100;
+};
+
 /**
- * Median price change of the checklist items worth at least 1,000 NP at the start (typical) and
- * at least 1M NP (expensive). Start: median of Dec-Jan; end: median from September to the cutoff,
- * or the price at the cutoff for books.
+ * Price change of the checklist items worth at least 1,000 NP at the start (typical) and at least
+ * 1M NP (expensive): the first price of the year (Jan-Mar) against the last one (Oct to the
+ * cutoff). Items without a price in one of the two windows are left out. The slide shows the
+ * median of the item changes, so every item weighs the same, whatever its price; the log also
+ * prints other ways to sum them up, to compare.
  */
 const getInflation = async () => {
-  const janEnd = nstMs(`${YEAR}-02-01`);
-  const sepStart = nstMs(`${YEAR}-09-01`);
+  const firstFrom = START.getTime();
+  const firstTo = nstMs(`${YEAR}-04-01`);
+  const lastFrom = nstMs(`${YEAR}-10-01`);
   const result: GeneralReviewData['inflation'] = [];
 
   for (const [category, source] of Object.entries(INFLATION_LISTS) as [
@@ -440,23 +449,41 @@ const getInflation = async () => {
     (typeof INFLATION_LISTS)[InflationCategory],
   ][]) {
     const ids = await listItemIds(source);
-    const atCutoff = CUTOFF_PRICE_CATEGORIES.includes(category);
-    const changes = ids
+    const rows = ids
       .map((iid) => {
-        const start = medianBetween(iid, PRICES_FROM.getTime(), janEnd);
-        const end = atCutoff
-          ? priceAt(iid, END.getTime() - 1)
-          : medianBetween(iid, sepStart, END.getTime());
-        return start && end ? { start, change: pctChange(start, end) } : null;
+        const start = pricesBetween(iid, firstFrom, firstTo)[0];
+        const end = pricesBetween(iid, lastFrom, END.getTime()).at(-1);
+        return start && end ? { start, end, change: pctChange(start, end) } : null;
       })
       .filter((row) => row !== null);
 
-    const typical = median(changes.filter((row) => row.start >= 1000).map((row) => row.change));
-    const expensive = median(
-      changes.filter((row) => row.start >= 1_000_000).map((row) => row.change)
-    );
-    log(`inflation ${category}: ${ids.length} items, ${changes.length} priced`);
-    result.push({ category, typical: round1(typical ?? 0), expensive: round1(expensive ?? 0) });
+    const summary = (min: number) => {
+      const group = rows.filter((row) => row.start >= min);
+      const sumStart = group.reduce((sum, row) => sum + row.start, 0);
+      const sumEnd = group.reduce((sum, row) => sum + row.end, 0);
+      return {
+        n: group.length,
+        median: median(group.map((row) => row.change)),
+        geoMean: geoMeanChange(group),
+        geoMeanTrim10: geoMeanChange(group, 0.1),
+        mean: group.length ? group.reduce((sum, row) => sum + row.change, 0) / group.length : null,
+        byValue: sumStart ? pctChange(sumStart, sumEnd) : null,
+      };
+    };
+    const typical = summary(1000);
+    const expensive = summary(1_000_000);
+    const show = (row: ReturnType<typeof summary>) =>
+      `n=${row.n} median ${row.median?.toFixed(1)} | geoMean ${row.geoMean?.toFixed(1)} | ` +
+      `geoMean trim10% ${row.geoMeanTrim10?.toFixed(1)} | mean ${row.mean?.toFixed(1)} | ` +
+      `by value ${row.byValue?.toFixed(1)}`;
+    log(`inflation ${category}: ${ids.length} items, ${rows.length} with both prices`);
+    log(`  typical   ${show(typical)}`);
+    log(`  expensive ${show(expensive)}`);
+    result.push({
+      category,
+      typical: round1(typical.median ?? 0),
+      expensive: round1(expensive.median ?? 0),
+    });
   }
 
   return result;
@@ -563,7 +590,7 @@ const getQuestLog = async () => {
   };
 };
 
-/** Books worth more than 5x their October median at the cutoff. */
+/** Books worth more than 5x their October median at the end of the BOOK_RUSH_DAYS day. */
 const getBookRush = async () => {
   const books = (
     await query<{ iid: number }>(
@@ -572,9 +599,10 @@ const getBookRush = async () => {
   ).map((row) => row.iid);
   const octStart = nstMs(`${YEAR}-10-01`);
   const octEnd = nstMs(`${YEAR}-11-01`);
+  const countedAt = nstMs(BOOK_RUSH_DATE, BOOK_RUSH_DAYS + 1) - 1;
   const rushed = books.filter((iid) => {
     const before = medianBetween(iid, octStart, octEnd);
-    const now = priceAt(iid, END.getTime() - 1);
+    const now = priceAt(iid, countedAt);
     return before && now && now > before * BOOK_RUSH_MULTIPLIER;
   });
 
@@ -584,12 +612,128 @@ const getBookRush = async () => {
       return {
         item: toItem(iid),
         start: medianBetween(iid, octStart, octEnd) ?? 0,
-        end: priceAt(iid, END.getTime() - 1) ?? 0,
+        end: priceAt(iid, countedAt) ?? 0,
       };
     })
   );
 
-  return { updateDate: BOOK_RUSH_DATE, books: rushed.length, examples };
+  return {
+    updateDate: BOOK_RUSH_DATE,
+    days: BOOK_RUSH_DAYS,
+    books: rushed.length,
+    examples,
+    collection: await getBookCollectionSeries(),
+  };
+};
+
+/** Book Award books grouped by their price on the first day of the chart. */
+const BOOK_CHART_FROM = `${YEAR}-10-01`;
+const BOOK_CHART_GROUPS = { under100k: 100_000, under1m: 1_000_000 } as const;
+
+/**
+ * Cost of buying every Book Award book that cost under 100k (and under 1M) on Oct 1: the sum of
+ * each book's last price, day by day from Oct 1 to the cutoff. The full checklist hides the rush:
+ * the few books worth billions keep its total flat.
+ */
+const getBookCollectionSeries = async (): Promise<GeneralReviewData['bookRush']['collection']> => {
+  const ids = await listItemIds(INFLATION_LISTS.books);
+  await loadPricesBefore(ids);
+  const fromMs = nstMs(BOOK_CHART_FROM);
+  const groups = Object.fromEntries(
+    Object.entries(BOOK_CHART_GROUPS).map(([key, max]) => [
+      key,
+      ids.filter((iid) => {
+        const price = priceAt(iid, fromMs);
+        return price !== null && price < max;
+      }),
+    ])
+  ) as Record<keyof typeof BOOK_CHART_GROUPS, number[]>;
+  const sumAt = (group: number[], ms: number) =>
+    group.reduce((sum, iid) => sum + (priceAt(iid, ms) ?? 0), 0);
+
+  const points: GeneralReviewData['bookRush']['collection']['points'] = [];
+  for (let day = 0; ; day++) {
+    const dayEnd = nstMs(BOOK_CHART_FROM, day + 1);
+    if (dayEnd > END.getTime()) break;
+    const date = new TZDate(dayEnd - 1, NST_TZ).toISOString().slice(0, 10);
+    points.push({
+      date,
+      under100k: sumAt(groups.under100k, dayEnd - 1),
+      under1m: sumAt(groups.under1m, dayEnd - 1),
+    });
+  }
+  const peak = (key: keyof typeof BOOK_CHART_GROUPS) =>
+    points.reduce((best, point) => (point[key] > best[key] ? point : best), points[0]);
+  log(
+    `book collection: ${groups.under100k.length} books under 100k, ${groups.under1m.length} under 1M;`,
+    `under 100k ${points[0].under100k} -> peak ${peak('under100k').under100k} on ${peak('under100k').date} -> ${points.at(-1)!.under100k};`,
+    `under 1M ${points[0].under1m} -> peak ${peak('under1m').under1m} on ${peak('under1m').date} -> ${points.at(-1)!.under1m}`
+  );
+  return { books: { under100k: groups.under100k.length, under1m: groups.under1m.length }, points };
+};
+
+/**
+ * Buyable/unbuyable border: items under 1M NP are buyables. An item crossed it when its first
+ * price of the year (Jan-Mar) and its last one (Oct to the cutoff) sit on different sides of the
+ * 950k-1.1M zone, which is ignored because prices near 1M go back and forth across it.
+ */
+const FRONTIER_LOW = 950_000;
+const FRONTIER_HIGH = 1_100_000;
+const FRONTIER_EXAMPLES = 2;
+
+const getFrontier = async (): Promise<GeneralReviewData['frontier']> => {
+  const np = new Set(
+    (await query<{ iid: number }>(`SELECT internal_id iid FROM Items WHERE isNC = 0`)).map(
+      (row) => row.iid
+    )
+  );
+  const firstTo = nstMs(`${YEAR}-04-01`);
+  const lastFrom = nstMs(`${YEAR}-10-01`);
+  const rows = [...prices.keys()]
+    .filter((iid) => np.has(iid))
+    .map((iid) => {
+      const start = pricesBetween(iid, START.getTime(), firstTo)[0];
+      const end = pricesBetween(iid, lastFrom, END.getTime()).at(-1);
+      const updates = pricesBetween(iid, START.getTime(), END.getTime()).length;
+      return start && end ? { iid, start, end, updates } : null;
+    })
+    .filter((row) => row !== null);
+
+  const toUnbuyable = rows
+    .filter((row) => row.start < FRONTIER_LOW && row.end >= FRONTIER_HIGH)
+    .sort((a, b) => b.end / b.start - a.end / a.start);
+  const toBuyable = rows
+    .filter((row) => row.start >= FRONTIER_HIGH && row.end < FRONTIER_LOW)
+    .sort((a, b) => a.end / a.start - b.end / b.start);
+
+  // examples need a few updates in the year, so a lone placeholder price can't be one
+  const pick = (list: typeof rows) =>
+    list.filter((row) => row.updates >= MIN_TRIVIA_UPDATES).slice(0, 8);
+  const candidates = [...pick(toUnbuyable), ...pick(toBuyable)];
+  await loadItems(candidates.map((row) => row.iid));
+  const show = (list: typeof rows) =>
+    pick(list)
+      .map((row) => `${toItem(row.iid).name} ${row.start} -> ${row.end} (${row.updates} updates)`)
+      .join(' | ');
+  log(
+    `frontier: ${rows.length} NP items with both prices; ${toUnbuyable.length} became unbuyable, ${toBuyable.length} became buyable`
+  );
+  log(`frontier, became unbuyable (the first ${FRONTIER_EXAMPLES} are shown):`, show(toUnbuyable));
+  log(`frontier, became buyable (the first ${FRONTIER_EXAMPLES} are shown):`, show(toBuyable));
+
+  const examples = (list: typeof rows) =>
+    pick(list)
+      .slice(0, FRONTIER_EXAMPLES)
+      .map((row) => ({ item: toItem(row.iid), start: row.start, end: row.end }));
+  return {
+    low: FRONTIER_LOW,
+    high: FRONTIER_HIGH,
+    items: rows.length,
+    toUnbuyable: toUnbuyable.length,
+    toBuyable: toBuyable.length,
+    unbuyableExamples: examples(toUnbuyable),
+    buyableExamples: examples(toBuyable),
+  };
 };
 
 /**
@@ -608,40 +752,40 @@ const triviaValues = (iid: number, kind: 'rise' | 'drop') => {
     : { start: Math.min(...first), end: Math.max(...last), updates: yearCount };
 };
 
-const getTrivia = async (): Promise<GeneralReviewData['trivia']> => {
-  const build = async (kind: 'rise' | 'drop', refs: ItemRef[], order: number[]) => {
-    const options: TriviaOption[] = [];
-    for (const ref of refs) {
-      const iid = await resolveRef(ref);
-      const values = triviaValues(iid, kind);
-      if (!values) throw new Error(`trivia "${ref.name}": not enough prices`);
-      options.push({ item: toItem(iid), start: values.start, end: values.end });
-    }
+/** The options are the items that gained (or lost) the most NP in the year, the biggest first. */
+const TRIVIA_OPTIONS = 4;
 
-    // top candidates by NP gained or lost, to check the answer still holds
+const getTrivia = async (): Promise<GeneralReviewData['trivia']> => {
+  const build = async (kind: 'rise' | 'drop', order: number[]) => {
     const candidates = [...prices.keys()]
       .map((iid) => ({ iid, values: triviaValues(iid, kind) }))
       .filter((row) => row.values !== null)
       .map((row) => ({ ...row, delta: row.values!.end - row.values!.start }))
       .sort((a, b) => (kind === 'rise' ? b.delta - a.delta : a.delta - b.delta))
-      .slice(0, 5);
+      .slice(0, TRIVIA_OPTIONS + 4);
     await loadItems(candidates.map((row) => row.iid));
     log(
-      `trivia ${kind}, top candidates:`,
+      `trivia ${kind}, top by NP (the first ${TRIVIA_OPTIONS} are the options):`,
       candidates
         .map(
           (row) =>
-            `${toItem(row.iid).name} ${row.values!.start} -> ${row.values!.end} (${row.values!.updates} updates)`
+            `${toItem(row.iid).name} ${row.values!.start} -> ${row.values!.end} ` +
+            `(${round1(pctChange(row.values!.start, row.values!.end))}%, ${row.values!.updates} updates)`
         )
         .join(' | ')
     );
 
+    const options: TriviaOption[] = candidates.slice(0, TRIVIA_OPTIONS).map((row) => ({
+      item: toItem(row.iid),
+      start: row.values!.start,
+      end: row.values!.end,
+    }));
     return { id: kind, options, order };
   };
 
   return {
-    rise: await build('rise', EDITORIAL.triviaRise, EDITORIAL.triviaRiseOrder),
-    drop: await build('drop', EDITORIAL.triviaDrop, EDITORIAL.triviaDropOrder),
+    rise: await build('rise', EDITORIAL.triviaRiseOrder),
+    drop: await build('drop', EDITORIAL.triviaDropOrder),
   };
 };
 
@@ -795,11 +939,15 @@ const main = async () => {
     finalCutoff: FINAL_CUTOFF,
     viewsSince: VIEWS_SINCE,
     totals: { ...totals, searches: umami.searches },
+    introItems: await Promise.all(
+      EDITORIAL.introItems.map(async (ref) => toItem(await resolveRef(ref)))
+    ),
     mostViewed: umami.mostViewed,
     openables: await getOpenables(),
     ncTraded: await getNcTraded(),
     auctions: await getAuctions(),
     inflation: await getInflation(),
+    frontier: await getFrontier(),
     stampAlbum: await getStampAlbum(),
     questLog: await getQuestLog(),
     bookRush: await getBookRush(),
@@ -823,11 +971,13 @@ const main = async () => {
       lists: data.totals.lists,
       newAccounts: data.totals.newAccounts,
     },
+    introItems: data.introItems,
     mostViewed: data.mostViewed,
     openables: data.openables,
     ncTraded: data.ncTraded,
     auctions: data.auctions,
     inflation: data.inflation,
+    frontier: data.frontier,
     stampAlbum: data.stampAlbum,
     questLog: data.questLog,
     bookRush: data.bookRush,

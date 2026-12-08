@@ -1,18 +1,45 @@
 {
   "year": 2026,
-  "dataUntil": "2026-11-13",
+  "dataUntil": "2026-12-06",
   "finalCutoff": "2026-12-06",
   "viewsSince": "2026-03-09",
   "totals": {
-    "priceUpdates": 1097824,
-    "auctionsSeen": 984168,
-    "trades": 1693282,
+    "priceUpdates": 1205328,
+    "auctionsSeen": 779654,
+    "trades": 1844395,
     "searches": 1339883,
-    "openings": 205011,
-    "listItems": 4907089,
-    "lists": 10436,
-    "newAccounts": 2680
+    "openings": 231519,
+    "listItems": 5609561,
+    "lists": 12042,
+    "newAccounts": 2934
   },
+  "introItems": [
+    {
+      "name": "Cool Negg",
+      "image": "https://images.neopets.com/items/food_coolnegg.gif",
+      "price": 0
+    },
+    {
+      "name": "Hungry Fungus",
+      "image": "https://images.neopets.com/items/spookyfoo_hungryfungus.gif",
+      "price": 0
+    },
+    {
+      "name": "26th Anniversary Kougra Black Friday Gift Box Mystery Capsule",
+      "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
+      "price": 0
+    },
+    {
+      "name": "ARGH!!!! DONNA STAMP",
+      "image": "https://images.neopets.com/items/stamp_hal_scary.gif",
+      "price": 0
+    },
+    {
+      "name": "Elon Hughlis Autobiography: The Awesomeness of Me!",
+      "image": "https://images.neopets.com/items/prizeshop_elonhughlishbook.gif",
+      "price": 0
+    }
+  ],
   "mostViewed": [
     {
       "name": "Hungry Fungus",
@@ -47,15 +74,7 @@
         "image": "https://images.neopets.com/items/np_mc_ffdonation.gif",
         "price": 0
       },
-      "value": 10622
-    },
-    {
-      "item": {
-        "name": "26th Anniversary Kougra Black Friday GBMC",
-        "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
-        "price": 0
-      },
-      "value": 5420
+      "value": 10650
     },
     {
       "item": {
@@ -63,15 +82,15 @@
         "image": "https://images.neopets.com/items/21c2bc16c87cca.gif",
         "price": 0
       },
-      "value": 4192
+      "value": 6351
     },
     {
       "item": {
-        "name": "Doctors Bag",
-        "image": "https://images.neopets.com/items/med_doctorsbag.gif",
+        "name": "26th Anniversary Kougra Black Friday Gift Box Mystery Capsule",
+        "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
         "price": 0
       },
-      "value": 3850
+      "value": 5709
     },
     {
       "item": {
@@ -79,17 +98,25 @@
         "image": "https://images.neopets.com/items/ac682ef617c39b.gif",
         "price": 0
       },
-      "value": 3826
+      "value": 5289
+    },
+    {
+      "item": {
+        "name": "Doctors Bag",
+        "image": "https://images.neopets.com/items/med_doctorsbag.gif",
+        "price": 0
+      },
+      "value": 4054
     }
   ],
   "ncTraded": [
     {
       "item": {
-        "name": "26th Anniversary Kougra Black Friday GBMC",
+        "name": "26th Anniversary Kougra Black Friday Gift Box Mystery Capsule",
         "image": "https://images.neopets.com/items/1ic83mm2ih.gif",
         "price": 0
       },
-      "value": 382
+      "value": 394
     },
     {
       "item": {
@@ -97,7 +124,7 @@
         "image": "https://images.neopets.com/items/mall_ss_supplies.gif",
         "price": 0
       },
-      "value": 297
+      "value": 323
     },
     {
       "item": {
@@ -105,7 +132,7 @@
         "image": "https://images.neopets.com/items/h2bb8ihj4c.gif",
         "price": 0
       },
-      "value": 204
+      "value": 210
     },
     {
       "item": {
@@ -113,7 +140,7 @@
         "image": "https://images.neopets.com/items/mall_80x80_cleaning.gif",
         "price": 0
       },
-      "value": 146
+      "value": 165
     },
     {
       "item": {
@@ -121,31 +148,22 @@
         "image": "https://images.neopets.com/items/mall_ss_deluxesupplies.gif",
         "price": 0
       },
-      "value": 128
+      "value": 147
     }
   ],
   "auctions": {
-    "sold": 291466,
-    "np": 9122960967490,
-    "items": 19967,
+    "sold": 219558,
+    "np": 7323242556600,
+    "items": 16773,
     "top": [
       {
         "item": {
-          "name": "Seasonal Attack Pea",
-          "image": "https://images.neopets.com/items/seasonal_pea.gif",
+          "name": "ARGH!!!! DONNA STAMP",
+          "image": "https://images.neopets.com/items/stamp_hal_scary.gif",
           "price": 0
         },
-        "value": 218606050814,
-        "count": 3580
-      },
-      {
-        "item": {
-          "name": "Coffee and Marshmallows",
-          "image": "https://images.neopets.com/items/coffeandmarsh.gif",
-          "price": 0
-        },
-        "value": 188343370895,
-        "count": 1646
+        "value": 152093236249,
+        "count": 977
       },
       {
         "item": {
@@ -153,22 +171,21 @@
           "image": "https://images.neopets.com/items/food_coolnegg.gif",
           "price": 0
         },
-        "value": 173807964942,
-        "count": 29903
+        "value": 150518331313,
+        "count": 25321
+      },
+      {
+        "item": {
+          "name": "Seasonal Attack Pea",
+          "image": "https://images.neopets.com/items/seasonal_pea.gif",
+          "price": 0
+        },
+        "value": 131489589699,
+        "count": 2566
       }
     ],
-    "cappedCount": 6,
+    "cappedCount": 4,
     "capped": [
-      {
-        "name": "Mystery Island Kiko Stamp",
-        "image": "https://images.neopets.com/items/stamp_island_kiko.gif",
-        "price": 0
-      },
-      {
-        "name": "Eraser of the Dark Faerie",
-        "image": "https://images.neopets.com/items/artifact_darkfaerie_eraser.gif",
-        "price": 0
-      },
       {
         "name": "Super Attack Pea",
         "image": "https://images.neopets.com/items/bd_superpea.gif",
@@ -189,42 +206,89 @@
   "inflation": [
     {
       "category": "books",
-      "typical": 3.8,
-      "expensive": -2.5
+      "typical": 127,
+      "expensive": -37.6
     },
     {
       "category": "booktastic",
-      "typical": -15.6,
-      "expensive": -30.6
+      "typical": 1.5,
+      "expensive": -66
     },
     {
       "category": "gourmet",
-      "typical": -13.1,
-      "expensive": -38
+      "typical": 2.9,
+      "expensive": -68.6
     },
     {
       "category": "stamps",
-      "typical": -17.4,
-      "expensive": -34
+      "typical": -32.3,
+      "expensive": -50.1
     },
     {
       "category": "questlog",
-      "typical": -33.8,
-      "expensive": -71.7
+      "typical": -55.1,
+      "expensive": -86.5
     }
   ],
+  "frontier": {
+    "low": 950000,
+    "high": 1100000,
+    "items": 39682,
+    "toUnbuyable": 148,
+    "toBuyable": 900,
+    "unbuyableExamples": [
+      {
+        "item": {
+          "name": "Pretty Pink Puff",
+          "image": "https://images.neopets.com/items/gar_pinkpuff.gif",
+          "price": 0
+        },
+        "start": 61100,
+        "end": 5400000
+      },
+      {
+        "item": {
+          "name": "Giving Not Gifting",
+          "image": "https://images.neopets.com/items/boo_give_not_gift.gif",
+          "price": 0
+        },
+        "start": 34600,
+        "end": 1400000
+      }
+    ],
+    "buyableExamples": [
+      {
+        "item": {
+          "name": "Pink Ukulele",
+          "image": "https://images.neopets.com/items/leap_pink_ukulele.gif",
+          "price": 0
+        },
+        "start": 100000000,
+        "end": 445
+      },
+      {
+        "item": {
+          "name": "Esophagor Shield",
+          "image": "https://images.neopets.com/items/bd_halloween_2004.gif",
+          "price": 0
+        },
+        "start": 10000000,
+        "end": 75
+      }
+    ]
+  },
   "stampAlbum": {
-    "items": 984,
+    "items": 1004,
     "priced": 903,
-    "unpriced": 7,
+    "unpriced": 14,
     "unpricedExample": {
       "name": "Fashionista Stamp",
       "image": "https://images.neopets.com/items/stamp_neo_shoes.gif",
       "price": 0
     },
     "unpricedExampleAuction": 2147483647,
-    "start": 51378091888,
-    "end": 28030842677
+    "start": 51371026466,
+    "end": 28126519065
   },
   "questLog": {
     "medianChange": -98.6,
@@ -263,36 +327,380 @@
   },
   "bookRush": {
     "updateDate": "2026-11-02",
-    "books": 900,
+    "days": 15,
+    "books": 1236,
     "examples": [
       {
         "item": {
-          "name": "Muffin Baking Book",
-          "image": "https://images.neopets.com/items/boo_muffin_making.gif",
+          "name": "Elon Hughlis Autobiography: The Awesomeness of Me!",
+          "image": "https://images.neopets.com/items/prizeshop_elonhughlishbook.gif",
           "price": 0
         },
-        "start": 3700,
-        "end": 650000
+        "start": 400000,
+        "end": 3350000
       },
       {
         "item": {
-          "name": "Bacon Guide to Bacon",
-          "image": "https://images.neopets.com/items/boo_bacon_bacon_guide.gif",
+          "name": "Brain Tree Encyclopedia",
+          "image": "https://images.neopets.com/items/boo_braintree_encyclopedia.gif",
           "price": 0
         },
-        "start": 15100,
-        "end": 790000
+        "start": 320000,
+        "end": 2050000
       },
       {
         "item": {
-          "name": "The Bruce and The Darblat",
-          "image": "https://images.neopets.com/items/boo_bruce_darblat.gif",
+          "name": "Stardust Harvesting Guide",
+          "image": "https://images.neopets.com/items/boo_stardust_guide.gif",
           "price": 0
         },
-        "start": 12000,
-        "end": 520000
+        "start": 1400000,
+        "end": 7750000
       }
-    ]
+    ],
+    "collection": {
+      "books": {
+        "under100k": 2664,
+        "under1m": 3123
+      },
+      "points": [
+        {
+          "date": "2026-10-01",
+          "under100k": 32753380,
+          "under1m": 252228322
+        },
+        {
+          "date": "2026-10-02",
+          "under100k": 32621982,
+          "under1m": 254768761
+        },
+        {
+          "date": "2026-10-03",
+          "under100k": 33171544,
+          "under1m": 255881820
+        },
+        {
+          "date": "2026-10-04",
+          "under100k": 33901695,
+          "under1m": 256535604
+        },
+        {
+          "date": "2026-10-05",
+          "under100k": 33713255,
+          "under1m": 254715066
+        },
+        {
+          "date": "2026-10-06",
+          "under100k": 32163894,
+          "under1m": 252288525
+        },
+        {
+          "date": "2026-10-07",
+          "under100k": 31945501,
+          "under1m": 251517072
+        },
+        {
+          "date": "2026-10-08",
+          "under100k": 31848191,
+          "under1m": 250673494
+        },
+        {
+          "date": "2026-10-09",
+          "under100k": 31932484,
+          "under1m": 249899287
+        },
+        {
+          "date": "2026-10-10",
+          "under100k": 31682214,
+          "under1m": 248516651
+        },
+        {
+          "date": "2026-10-11",
+          "under100k": 31585670,
+          "under1m": 247826187
+        },
+        {
+          "date": "2026-10-12",
+          "under100k": 31507909,
+          "under1m": 246525915
+        },
+        {
+          "date": "2026-10-13",
+          "under100k": 31183824,
+          "under1m": 246128330
+        },
+        {
+          "date": "2026-10-14",
+          "under100k": 31114190,
+          "under1m": 244749048
+        },
+        {
+          "date": "2026-10-15",
+          "under100k": 31110870,
+          "under1m": 244677115
+        },
+        {
+          "date": "2026-10-16",
+          "under100k": 30790468,
+          "under1m": 244007213
+        },
+        {
+          "date": "2026-10-17",
+          "under100k": 30966574,
+          "under1m": 243497062
+        },
+        {
+          "date": "2026-10-18",
+          "under100k": 30834700,
+          "under1m": 244040374
+        },
+        {
+          "date": "2026-10-19",
+          "under100k": 31661610,
+          "under1m": 243965683
+        },
+        {
+          "date": "2026-10-20",
+          "under100k": 32537393,
+          "under1m": 243624261
+        },
+        {
+          "date": "2026-10-21",
+          "under100k": 32936063,
+          "under1m": 243878931
+        },
+        {
+          "date": "2026-10-22",
+          "under100k": 33366647,
+          "under1m": 244219015
+        },
+        {
+          "date": "2026-10-23",
+          "under100k": 34474290,
+          "under1m": 245840857
+        },
+        {
+          "date": "2026-10-24",
+          "under100k": 34139296,
+          "under1m": 249628363
+        },
+        {
+          "date": "2026-10-25",
+          "under100k": 33309550,
+          "under1m": 248512217
+        },
+        {
+          "date": "2026-10-26",
+          "under100k": 33297265,
+          "under1m": 248178085
+        },
+        {
+          "date": "2026-10-27",
+          "under100k": 33207776,
+          "under1m": 248357696
+        },
+        {
+          "date": "2026-10-28",
+          "under100k": 32806015,
+          "under1m": 249366446
+        },
+        {
+          "date": "2026-10-29",
+          "under100k": 31606365,
+          "under1m": 248552896
+        },
+        {
+          "date": "2026-10-30",
+          "under100k": 32005557,
+          "under1m": 248528588
+        },
+        {
+          "date": "2026-10-31",
+          "under100k": 31355259,
+          "under1m": 247534553
+        },
+        {
+          "date": "2026-11-01",
+          "under100k": 30810343,
+          "under1m": 260274986
+        },
+        {
+          "date": "2026-11-02",
+          "under100k": 31735844,
+          "under1m": 260605381
+        },
+        {
+          "date": "2026-11-03",
+          "under100k": 33663342,
+          "under1m": 266022085
+        },
+        {
+          "date": "2026-11-04",
+          "under100k": 38012071,
+          "under1m": 270497944
+        },
+        {
+          "date": "2026-11-05",
+          "under100k": 43976358,
+          "under1m": 285240488
+        },
+        {
+          "date": "2026-11-06",
+          "under100k": 58615502,
+          "under1m": 305050819
+        },
+        {
+          "date": "2026-11-07",
+          "under100k": 99176864,
+          "under1m": 346551881
+        },
+        {
+          "date": "2026-11-08",
+          "under100k": 145011086,
+          "under1m": 392699243
+        },
+        {
+          "date": "2026-11-09",
+          "under100k": 172102194,
+          "under1m": 423715168
+        },
+        {
+          "date": "2026-11-10",
+          "under100k": 180495140,
+          "under1m": 446346672
+        },
+        {
+          "date": "2026-11-11",
+          "under100k": 192266592,
+          "under1m": 457689164
+        },
+        {
+          "date": "2026-11-12",
+          "under100k": 200987368,
+          "under1m": 468069640
+        },
+        {
+          "date": "2026-11-13",
+          "under100k": 215942141,
+          "under1m": 477590870
+        },
+        {
+          "date": "2026-11-14",
+          "under100k": 218170305,
+          "under1m": 476346193
+        },
+        {
+          "date": "2026-11-15",
+          "under100k": 215681187,
+          "under1m": 471419275
+        },
+        {
+          "date": "2026-11-16",
+          "under100k": 220403635,
+          "under1m": 475789914
+        },
+        {
+          "date": "2026-11-17",
+          "under100k": 215456148,
+          "under1m": 468977318
+        },
+        {
+          "date": "2026-11-18",
+          "under100k": 218382301,
+          "under1m": 477505576
+        },
+        {
+          "date": "2026-11-19",
+          "under100k": 213661185,
+          "under1m": 470832060
+        },
+        {
+          "date": "2026-11-20",
+          "under100k": 210236436,
+          "under1m": 479212211
+        },
+        {
+          "date": "2026-11-21",
+          "under100k": 209546018,
+          "under1m": 496880953
+        },
+        {
+          "date": "2026-11-22",
+          "under100k": 214428923,
+          "under1m": 502997342
+        },
+        {
+          "date": "2026-11-23",
+          "under100k": 208322770,
+          "under1m": 506442844
+        },
+        {
+          "date": "2026-11-24",
+          "under100k": 207484900,
+          "under1m": 516938074
+        },
+        {
+          "date": "2026-11-25",
+          "under100k": 205699527,
+          "under1m": 514529261
+        },
+        {
+          "date": "2026-11-26",
+          "under100k": 203793793,
+          "under1m": 513806650
+        },
+        {
+          "date": "2026-11-27",
+          "under100k": 200682705,
+          "under1m": 510331446
+        },
+        {
+          "date": "2026-11-28",
+          "under100k": 200412463,
+          "under1m": 524452814
+        },
+        {
+          "date": "2026-11-29",
+          "under100k": 199373429,
+          "under1m": 524278280
+        },
+        {
+          "date": "2026-11-30",
+          "under100k": 191433440,
+          "under1m": 519835954
+        },
+        {
+          "date": "2026-12-01",
+          "under100k": 183717866,
+          "under1m": 513559571
+        },
+        {
+          "date": "2026-12-02",
+          "under100k": 181285497,
+          "under1m": 513470202
+        },
+        {
+          "date": "2026-12-03",
+          "under100k": 170163086,
+          "under1m": 493962790
+        },
+        {
+          "date": "2026-12-04",
+          "under100k": 162527485,
+          "under1m": 482785089
+        },
+        {
+          "date": "2026-12-05",
+          "under100k": 157775820,
+          "under1m": 472651536
+        },
+        {
+          "date": "2026-12-06",
+          "under100k": 149523085,
+          "under1m": 466224001
+        }
+      ]
+    }
   },
   "trivia": {
     "rise": {
@@ -300,39 +708,39 @@
       "options": [
         {
           "item": {
-            "name": "Day and Night Collectable Scarab",
-            "image": "https://images.neopets.com/items/coi_gmc2013_daynightscar.gif",
+            "name": "Surrounded by Mutant Varwolf Wisps",
+            "image": "https://images.neopets.com/items/edfm22m057.gif",
             "price": 0
           },
-          "start": 20600000,
-          "end": 135000000
+          "start": 25800000,
+          "end": 200000000
         },
         {
           "item": {
-            "name": "Bank Manager Stamp",
-            "image": "https://images.neopets.com/items/stamp_mono.gif",
+            "name": "Altador Cup VI Commemorative Stamp",
+            "image": "https://images.neopets.com/items/sta_altcp_comm_acvi.gif",
             "price": 0
           },
-          "start": 294000000,
-          "end": 335000000
+          "start": 140000000,
+          "end": 310000000
         },
         {
           "item": {
-            "name": "Wise Gnorbu Stamp",
-            "image": "https://images.neopets.com/items/sta_shen_wisegnorbu.gif",
+            "name": "The Darkest Tales of the Darkest Faerie Book",
+            "image": "https://images.neopets.com/items/fbo_darktales.gif",
             "price": 0
           },
-          "start": 41800000,
-          "end": 81000000
+          "start": 240000000,
+          "end": 400000000
         },
         {
           "item": {
-            "name": "Toothygrin",
-            "image": "https://images.neopets.com/items/d814ck47e8.gif",
+            "name": "A Plush Life",
+            "image": "https://images.neopets.com/items/boo_plushie_mynci.gif",
             "price": 0
           },
-          "start": 48400000,
-          "end": 84000000
+          "start": 49000000,
+          "end": 205000000
         }
       ],
       "order": [
@@ -347,39 +755,39 @@
       "options": [
         {
           "item": {
-            "name": "The Darkest Faerie Stamp",
-            "image": "https://images.neopets.com/items/stamp_386.gif",
+            "name": "Tar Pit Stamp",
+            "image": "https://images.neopets.com/items/stamp_tyrannia_tarpit.gif",
             "price": 0
           },
-          "start": 600000000,
-          "end": 3350000
+          "start": 3000000000,
+          "end": 925000000
         },
         {
           "item": {
-            "name": "Igneot Stamp",
-            "image": "https://images.neopets.com/items/sta_igneot.gif",
+            "name": "Island Uni Stamp",
+            "image": "https://images.neopets.com/items/stamp_island_uni.gif",
             "price": 0
           },
-          "start": 140000000,
-          "end": 26000000
+          "start": 2000000000,
+          "end": 740000000
         },
         {
           "item": {
-            "name": "Jorett Stamp",
-            "image": "https://images.neopets.com/items/5k309e7a39.gif",
+            "name": "Kreludan Engineering",
+            "image": "https://images.neopets.com/items/bbo_book7.gif",
             "price": 0
           },
-          "start": 133000000,
-          "end": 22000000
+          "start": 1350000000,
+          "end": 160000000
         },
         {
           "item": {
-            "name": "Faerie Slingshot",
-            "image": "https://images.neopets.com/items/bd_faerieacornslingshot.gif",
+            "name": "Interplanetary Communications",
+            "image": "https://images.neopets.com/items/bbo_book4.gif",
             "price": 0
           },
-          "start": 373000000,
-          "end": 285000000
+          "start": 1200000000,
+          "end": 150000000
         }
       ],
       "order": [
@@ -406,7 +814,7 @@
         "image": "https://images.neopets.com/items/st_oscar.gif",
         "price": 0
       },
-      "albumItems": 73
+      "albumItems": 92
     },
     "fashionista": {
       "item": {
@@ -414,8 +822,8 @@
         "image": "https://images.neopets.com/items/mall_ss_supplies.gif",
         "price": 0
       },
-      "nc": 4365,
-      "wearables": 1713,
+      "nc": 4555,
+      "wearables": 1859,
       "petStyles": 2048
     },
     "oldschool": {
@@ -424,9 +832,9 @@
         "image": "https://images.neopets.com/items/boo_sunset_journal.gif",
         "price": 0
       },
-      "np": 1268,
-      "r101": 828,
-      "noTrade": 10
+      "np": 1381,
+      "r101": 909,
+      "noTrade": 12
     }
   }
 }

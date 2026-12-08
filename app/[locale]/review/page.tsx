@@ -35,7 +35,9 @@ async function loadReviewPageState(searchParams: ReviewPageProps['searchParams']
   const [query, { user }] = await Promise.all([searchParams, getServerCurrentUser()]);
   const nowMs = Date.now();
 
-  const previewMode = user?.isAdmin ? query.preview : undefined;
+  // admins can preview the page before launch; in dev anyone can
+  const canPreview = user?.isAdmin || process.env.NODE_ENV === 'development';
+  const previewMode = canPreview ? query.preview : undefined;
   const isLive =
     previewMode === 'live'
       ? true

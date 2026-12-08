@@ -47,12 +47,6 @@ type StoriesPlayerProps = {
   handle?: string;
   /** Adds a button to go back to the chapter list. */
   onExit?: () => void;
-  /** Line above the slides, defaults to the sample data notice; pass null to hide. */
-  notice?: string | null;
-  /** Slide to open on (read on mount only). */
-  initialIndex?: number;
-  /** Demo controls shown outside the slide, e.g. debug shortcuts. */
-  toolbar?: ReactNode;
   /** Adds a button to download, copy or share the current slide as an image. */
   share?: StoryShareOptions;
   /** Called with the index of each slide shown, including the first one. */
@@ -123,20 +117,33 @@ const SIDE_GAP = 32;
 const TOP_GAP = 44;
 const BOTTOM_GAP = 16;
 
+/** Opening the stories: the backdrop fades in and the slide grows into place. */
+const OPEN_BACKDROP_ANIMATION = {
+  animationName: 'fade-in',
+  animationDuration: '0.2s',
+  animationTimingFunction: 'ease-out',
+  _motionReduce: { animation: 'none' },
+} as const;
+
+const OPEN_SLIDE_ANIMATION = {
+  animationName: 'fade-in, scale-in',
+  animationDuration: '0.32s',
+  animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  animationFillMode: 'both',
+  _motionReduce: { animation: 'none' },
+} as const;
+
 export const StoriesPlayer = ({
   stories,
   brand,
   handle,
   onExit,
-  notice,
-  initialIndex = 0,
-  toolbar,
   share,
   onSlideChange,
 }: StoriesPlayerProps) => {
   const t = useTranslations('RestockReview');
   const track = useReviewTrack();
-  const [index, setIndex] = useState(initialIndex);
+  const [index, setIndex] = useState(0);
   // the share buttons belong to one slide and close when the slide changes
   const [shareIndex, setShareIndex] = useState<number | null>(null);
   const {
@@ -228,37 +235,15 @@ export const StoriesPlayer = ({
       justify="center"
       bg={theme.bg}
       transition="background 0.3s"
+      {...OPEN_BACKDROP_ANIMATION}
     >
       {/* dims the slide color behind the slide */}
       <Box position="absolute" inset={0} bg="rgba(5, 10, 8, 0.82)" />
-      {!isNarrow && notice !== null && (
-        <Text
-          position="absolute"
-          top={`${(TOP_GAP - 20) / 2}px`}
-          fontSize="sm"
-          color="whiteAlpha.700"
-        >
-          {notice ?? t('demo-notice')}
-        </Text>
-      )}
-      {toolbar && (
-        // a column on the left on desktop; a strip at the top of the screen on phones, where the
-        // centered slide usually leaves some room
-        <Flex
-          position="absolute"
-          zIndex={1}
-          gap="4px"
-          p="4px 6px"
-          borderRadius="8px"
-          bg="rgba(5, 10, 8, 0.7)"
-          {...(isNarrow
-            ? { top: '4px', left: '4px', right: '4px', justify: 'center', flexWrap: 'wrap' }
-            : { top: `${TOP_GAP}px`, left: '12px', direction: 'column', align: 'flex-start' })}
-        >
-          {toolbar}
-        </Flex>
-      )}
-      <Box position="relative" mt={isNarrow ? 0 : `${TOP_GAP - BOTTOM_GAP}px`}>
+      <Box
+        position="relative"
+        mt={isNarrow ? 0 : `${TOP_GAP - BOTTOM_GAP}px`}
+        {...OPEN_SLIDE_ANIMATION}
+      >
         <Box
           w={`${SLIDE_WIDTH * scale}px`}
           h={`${SLIDE_HEIGHT * scale}px`}
@@ -327,17 +312,17 @@ export const StoriesPlayer = ({
                   </IconButton>
                 )}
                 {onExit ? (
-                  <Button
+                  <IconButton
                     size="xs"
                     variant="plain"
                     color={theme.muted}
-                    fontWeight={500}
-                    px={0}
+                    minW="auto"
+                    aria-label={t('close')}
                     onClick={onExit}
                     {...shareExclude}
                   >
-                    {t('chapters')}
-                  </Button>
+                    <FaTimes />
+                  </IconButton>
                 ) : (
                   handle && (
                     <Text fontSize="12px" fontWeight={500} color={theme.muted}>
