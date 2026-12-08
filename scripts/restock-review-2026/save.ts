@@ -10,6 +10,8 @@ import type { BatchReview } from './build';
 
 const prisma = createPrisma();
 const BATCH = 50;
+// 50 upserts against the remote database take ~5 s, past Prisma's 5 s default
+const TRANSACTION_TIMEOUT_MS = 60_000;
 
 async function main() {
   const rows = readJsonl<{ user_id: string; review: BatchReview }>(FILES.reviews);
@@ -33,7 +35,8 @@ async function main() {
           update: { sessionText: JSON.stringify(review), processed_at: new Date() },
           create: { user_id, dateType: DATE_TYPE, sessionText: JSON.stringify(review) },
         })
-      )
+      ),
+      { timeout: TRANSACTION_TIMEOUT_MS }
     );
     log(`${Math.min(i + BATCH, rows.length)}/${rows.length} saved`);
   }

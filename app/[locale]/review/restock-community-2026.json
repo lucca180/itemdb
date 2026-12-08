@@ -1,0 +1,31 @@
+{
+  "year": 2026,
+  "periodStart": "2026-01-01",
+  "periodEnd": "2026-12-06",
+  "builtAt": "2026-12-08T23:21:04.749Z",
+  "communitySize": 1071,
+  "withoutBuys": 3,
+  "sessionQuartiles": [29, 101, 334],
+  "typeCounts": {
+    "loyal": 202,
+    "marathoner": 177,
+    "bighits": 165,
+    "sniper": 141,
+    "explorer": 210,
+    "honest": 176
+  },
+  "totalBuys": 1232292,
+  "totalBoughtValue": 119838529773,
+  "mostBought": {
+    "item": {
+      "name": "Negg",
+      "image": "https://images.neopets.com/items/negg.gif",
+      "price": 27500
+    },
+    "count": 4431
+  },
+  "busiestShop": {
+    "id": 58,
+    "hours": 14581.1
+  }
+}

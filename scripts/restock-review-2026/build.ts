@@ -45,6 +45,8 @@ export type BatchReview = Omit<RestockReviewData, 'fastest' | 'bestDay'> & {
 const DAY_MS = 86_400_000;
 /** A price added up to this long after the buy still counts when there is none before it. */
 const PRICE_AHEAD_MS = 30 * DAY_MS;
+/** The fastest buy ignores gaps shorter than this between the restock and the buy. */
+const MIN_FASTEST_MS = 100;
 
 const lookup = JSON.parse(readFileSync(FILES.lookup, 'utf8')) as Lookup;
 const records = readJsonl<ExtractRecord>(FILES.extract).filter((r) => r.sessions > 0);
@@ -118,8 +120,9 @@ const buildUser = (record: ExtractRecord) => {
     topBought.push(toItem(buy.id, buy.price)!);
   }
 
+  // gaps under 100 ms are recording artifacts (the next fastest buy is usually 2-4 s)
   const fastestBuy = buys
-    .filter((buy) => buy.trusted)
+    .filter((buy) => buy.trusted && buy.buyMs - buy.restockMs >= MIN_FASTEST_MS)
     .reduce<(typeof buys)[number] | null>(
       (best, buy) =>
         !best || buy.buyMs - buy.restockMs < best.buyMs - best.restockMs ? buy : best,
