@@ -50,13 +50,27 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   if (!hashValidation.valid) return res.status(400).json({ error: 'Invalid hash' });
 
+  // NP openings from the quickstock list identify drops by item_id (it has no images)
+  const itemIds: string[] = items
+    .filter((item: any) => item.item_id !== undefined)
+    .map((item: any) => String(item.item_id));
+
+  if (itemIds.some((id) => !/^[1-9]\d*$/.test(id)))
+    return res.status(400).json({ error: 'invalid item_id' });
+
+  const itemsById = itemIds.length ? await getManyItems({ item_id: itemIds }) : {};
+
+  // the queue needs names and images, so an unknown item_id drops the whole opening
+  if (itemIds.some((id) => !itemsById[id])) return res.status(400).json({ error: 'unknown item' });
+
   const name_image_id = items
+    .filter((item: any) => item.item_id === undefined)
     .map((item: any) => {
       let { name, img } = item;
       let imageId: string | undefined = undefined;
 
       if (img) img = (img as string).replace(/^[^\/\/\s]*\/\//gim, 'https://');
-      if (!img.includes('images.neopets.com/items/')) return undefined;
+      if (!img?.includes('images.neopets.com/items/')) return undefined;
       if (img) imageId = getImageId(img as string) ?? '';
       if (!imageId) return undefined;
 
@@ -100,9 +114,16 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   const parentData = Object.values(itemsData).find((data: any) => data.name === parentItem.name);
 
+  // the queue stores names and images: drops sent by item_id take them from the db
+  const toQueueItem = (item: any) => {
+    if (item.item_id === undefined) return item;
+    const { name, image } = itemsById[String(item.item_id)];
+    return { ...item, name, img: image };
+  };
+
   if (!parentData) {
     const queueProm = items.map(async (item: any) => {
-      await addToQueue(item, parentItem, opening_id, ip_address);
+      await addToQueue(toQueueItem(item), parentItem, opening_id, ip_address);
     });
 
     await Promise.all(queueProm);
@@ -111,7 +132,10 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   const openableItemsPromise: Promise<Prisma.OpenableItemsUncheckedCreateInput | undefined>[] =
     items.map(async (item: any): Promise<Prisma.OpenableItemsUncheckedCreateInput | undefined> => {
-      const itemData = Object.values(itemsData).find((data: any) => data.name === item.name);
+      const itemData =
+        item.item_id !== undefined
+          ? itemsById[String(item.item_id)]
+          : Object.values(itemsData).find((data: any) => data.name === item.name);
       if (!itemData) {
         await addToQueue(item, parentItem, opening_id, ip_address);
         return undefined;
