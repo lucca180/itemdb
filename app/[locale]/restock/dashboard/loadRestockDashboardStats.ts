@@ -6,7 +6,13 @@ import { ItemService } from '@services/ItemService';
 import type { RestockSession } from '@types';
 import { getNpPriceValue, getRestockProfitV2 } from '@utils/item/v2';
 import prisma from '@utils/prisma';
-import { compareShopRankingEntries, type ShopRankingEntry } from '@utils/restock';
+import {
+  compareShopRankingEntries,
+  getMergedDuration,
+  getSessionActiveIntervals,
+  type ShopRankingEntry,
+  type TimeInterval,
+} from '@utils/restock';
 import { getRestockPrice, removeOutliers } from '@utils/utils';
 import type {
   RestockDashboardItem,
@@ -189,6 +195,8 @@ function computeDashboardStats(
   allItemsData: Record<string, RestockDashboardItem>
 ): RestockDashboardStats {
   const allShops: Record<number, number> = {};
+  const allIntervals: TimeInterval[] = [];
+  const shopIntervals: Record<number, TimeInterval[]> = {};
   const shopRankingMap: Record<number, ShopRankingEntry> = {};
   const allBought: RestockDashboardItemEvent[] = [];
   const allLost: RestockDashboardItemEvent[] = [];
@@ -196,7 +204,6 @@ function computeDashboardStats(
 
   let startDate = Infinity;
   let endDate = 0;
-  let durationCount = 0;
   let totalSessions = 0;
   let totalRefreshes = 0;
   let totalClicks = 0;
@@ -220,12 +227,16 @@ function computeDashboardStats(
     startDate = Math.min(startDate, new Date(startedAt).getTime());
     endDate = Math.max(endDate, new Date(endedAt).getTime());
 
-    const duration = differenceInMilliseconds(new Date(endedAt), new Date(startedAt));
-    durationCount += duration;
-    allShops[shopId] = (allShops[shopId] ?? 0) + duration;
+    // only the stretches with refreshes count, gaps over 5 min are idle time
+    const intervals = getSessionActiveIntervals(
+      new Date(startedAt).getTime(),
+      new Date(endedAt).getTime(),
+      session.refreshes
+    );
+    allIntervals.push(...intervals);
+    (shopIntervals[shopId] ??= []).push(...intervals);
 
     const shopRankingEntry = getShopRankingEntry(shopRankingMap, shopId);
-    shopRankingEntry.durationCount += duration;
     shopRankingEntry.totalSessions++;
     shopRankingEntry.totalClicks += session.clicks.length;
 
@@ -258,6 +269,15 @@ function computeDashboardStats(
       const avgRt = cleaned.reduce((a, b) => a + b, 0) / cleaned.length;
       reactionTotalTime.push(...sessionReactionTime.filter((x) => x <= avgRt));
     }
+  }
+
+  // merge overlapping sessions (simultaneous tabs) so the same time isn't counted twice
+  const durationCount = getMergedDuration(allIntervals);
+
+  for (const shopId of Object.keys(shopIntervals).map(Number)) {
+    const duration = getMergedDuration(shopIntervals[shopId]);
+    allShops[shopId] = duration;
+    getShopRankingEntry(shopRankingMap, shopId).durationCount = duration;
   }
 
   const shopKeys = Object.keys(allShops).map(Number);
@@ -461,7 +481,7 @@ function computePastSummary(
   sessions: ParsedRestockSession[],
   allItemsData: Record<string, RestockDashboardItem>
 ): RestockPastSummary {
-  let durationCount = 0;
+  const allIntervals: TimeInterval[] = [];
   let totalClicks = 0;
   let totalBoughtCount = 0;
   let totalLostValue = 0;
@@ -475,7 +495,13 @@ function computePastSummary(
   let reactionTotalTime: number[] = [];
 
   for (const { startedAt, endedAt, session } of sessions) {
-    durationCount += differenceInMilliseconds(new Date(endedAt), new Date(startedAt));
+    allIntervals.push(
+      ...getSessionActiveIntervals(
+        new Date(startedAt).getTime(),
+        new Date(endedAt).getTime(),
+        session.refreshes
+      )
+    );
     totalClicks += session.clicks.length;
 
     let sessionRefreshTime: number[] = [];
@@ -583,7 +609,7 @@ function computePastSummary(
     avgRefreshTime,
     totalLostValue,
     fastestBuyTimediff,
-    durationCount,
+    durationCount: getMergedDuration(allIntervals),
     totalHaggled,
   };
 }
