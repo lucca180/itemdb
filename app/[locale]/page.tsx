@@ -20,6 +20,7 @@ import { LatestArticlesSection } from '@app/_components/Home/Sections/LatestArti
 import { LatestPricesSection } from '@app/_components/Home/Sections/LatestPricesSection';
 import StatsCard, { StatsCardLoading } from '@app/_components/Home/Cards/StatsCard';
 import { HomePageShell } from '@app/_components/Home/HomePageShell';
+import { HomeTeaser } from '@app/_components/Home/HomeTeaser';
 import { getTranslations } from 'next-intl/server';
 import { routing } from '@i18n/routing';
 
@@ -74,7 +75,13 @@ export default function HomePage() {
   return (
     <>
       <SetMainColor color={mainColor} />
-      <HomePageShell>
+      <HomePageShell
+        aboveLogo={
+          <Suspense fallback={null}>
+            <HomeTeaser />
+          </Suspense>
+        }
+      >
         <Suspense
           fallback={
             <Skeleton

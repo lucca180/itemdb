@@ -1,25 +1,45 @@
 'use client';
 
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { keyframes } from '@emotion/react';
 import { ChevronDownIcon } from '@utils/theme/chakraIcons';
 import { Box, Button, Icon, Menu, Portal, Text, Flex } from '@chakra-ui/react';
 import { User } from '@types';
 import { refreshSessionCookie, useAuth } from '@utils/auth';
+import { getTeaserHref, isHeaderTeaserActive } from '@utils/homeTeaser';
 import { getScriptStatus } from '@utils/scriptUtils';
 import { useTranslations } from 'next-intl';
 import MainLink from '@components/Utils/MainLink';
 import { UmamiSessionData } from '@components/Utils/UmamiSessionData';
 import { BsBoxArrowInRight, BsFillPersonFill } from 'react-icons/bs';
 
+const headerDotPulse = keyframes`
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.45; }
+`;
+
 type AuthButtonProps = {
   initialUser?: User | null;
+  /** Resolved on the server in App Router; Pages Router checks the clock after hydration. */
+  headerTeaserHref?: string | null;
 };
 
 export const AuthButton = (props: AuthButtonProps) => {
   const t = useTranslations();
   const { user: authUser, signout, authLoading, openLogin } = useAuth();
-  const { initialUser } = props;
+  const { initialUser, headerTeaserHref } = props;
+  const [clientTeaserHref, setClientTeaserHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof headerTeaserHref !== 'undefined') return;
+    const timer = window.setTimeout(() => {
+      setClientTeaserHref(isHeaderTeaserActive(Date.now()) ? getTeaserHref() : null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [headerTeaserHref]);
+
+  const resolvedTeaserHref = headerTeaserHref ?? clientTeaserHref;
 
   const user = authUser ?? initialUser;
   // Avoid SSR mismatch: LayoutAuthServer already resolved initialUser (User | null).
@@ -36,6 +56,51 @@ export const AuthButton = (props: AuthButtonProps) => {
         maxW="30%"
         minW="15%"
       >
+        {resolvedTeaserHref && (
+          <MainLink
+            viaNextLink
+            prefetch={false}
+            href={resolvedTeaserHref}
+            aria-label="2026"
+            data-umami-event="header-teaser-button"
+            style={{ textDecoration: 'none', flexShrink: 0 }}
+          >
+            <Flex
+              w={{ base: '58px', md: '62px' }}
+              h="40px"
+              borderRadius="md"
+              align="center"
+              justify="center"
+              gap="6px"
+              bg="#D2FF72"
+              color="#0F1F18"
+              border="1px solid #D2FF72"
+              transition="background-color 0.15s ease, transform 0.1s ease"
+              _hover={{
+                bg: '#DCFF8E',
+              }}
+              _active={{ transform: 'scale(0.96)' }}
+            >
+              <Box
+                w="6px"
+                h="6px"
+                borderRadius="50%"
+                flexShrink={0}
+                bg="#0F1F18"
+                animation={`${headerDotPulse} 2s ease-in-out infinite`}
+                _motionReduce={{ animation: 'none' }}
+              />
+              <Text
+                fontSize="12px"
+                fontWeight={800}
+                fontVariantNumeric="tabular-nums"
+                lineHeight={1}
+              >
+                2026
+              </Text>
+            </Flex>
+          </MainLink>
+        )}
         {!user && (
           <Button
             variant="subtle"
@@ -195,9 +260,14 @@ type LayoutAuthProps = {
   initialUser?: User | null;
   /** The SSR session cookie is near expiry (or outdated) and must be re-issued. */
   needsSessionRefresh?: boolean;
+  headerTeaserHref?: string | null;
 };
 
-export function LayoutAuth({ initialUser, needsSessionRefresh }: LayoutAuthProps) {
+export function LayoutAuth({
+  initialUser,
+  needsSessionRefresh,
+  headerTeaserHref,
+}: LayoutAuthProps) {
   const router = useRouter();
   const pathname = usePathname() ?? '/';
   const { user, hydrateFromSSR } = useAuth();
@@ -224,5 +294,5 @@ export function LayoutAuth({ initialUser, needsSessionRefresh }: LayoutAuthProps
     }
   }, [pathname, router, resolvedUser]);
 
-  return <AuthButton initialUser={initialUser} />;
+  return <AuthButton initialUser={initialUser} headerTeaserHref={headerTeaserHref} />;
 }
