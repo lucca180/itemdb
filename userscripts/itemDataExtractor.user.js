@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Item Data Extractor
-// @version      2.0.2
+// @version      2.1.0
 // @author       itemdb
 // @namespace    itemdb
 // @description  Feeds itemdb.com.br with neopets item data
@@ -12,7 +12,7 @@
 // @exclude      *://*images.neopets.com/*
 // @icon         https://itemdb.com.br/favicon.ico
 // @require      https://raw.githubusercontent.com/lucca180/itemdb/e7f790917a31289faa1299df1c8322ec0fa1b463/userscripts/hash.min.js#sha256-2qmelWPqbQQc5LCWqzH+/vzmsSj0ToxaNjeDi6h1l2s=
-// @require      https://itemdb.com.br/js/script-utils.js?v3
+// @require      https://itemdb.com.br/js/script-utils.js?v4
 // @connect      itemdb.com.br
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -69,7 +69,6 @@ function itemdb_script() {
   let itemsHistory = JSON.parse(localStorage?.getItem('idb_newItemHistory')) ?? {};
   let restockHistory = JSON.parse(localStorage?.getItem('idb_restockHistory')) ?? {};
   let tradeHistory = JSON.parse(localStorage?.getItem('idb_tradeHistory')) ?? {};
-  let prevInventory = GM_getValue('prevInventory', {});
 
   // check the page language
   if(nl) {
@@ -80,12 +79,11 @@ function itemdb_script() {
     localStorage.removeItem('idb_itemHistory');
     localStorage.removeItem('idb_restockHistory');
     localStorage.removeItem('idb_tradeHistory');
-    GM_deleteValue("prevInventory");
+    idb_clearNPRecords();
 
     itemsHistory = {};
     restockHistory = {};
     tradeHistory = {};
-    prevInventory = {};
   }
 
   const shopIDToCategory = idb_shopIDToCategory;
@@ -1026,114 +1024,16 @@ function itemdb_script() {
     });
   }
 
-  function handleNPOpenables(){
-    const pageLoad = Date.now();
-    $(document).ajaxSuccess(() => {
-      const isNP = $("#invDisplay")[0].dataset?.type === "np";
-      
-      if(!isNP) return;
-      const selectInput = $('#iteminfo_select_action select');
-      if(!selectInput.length) return;
-
-      const itemName = $("#invItemName").text();
-      const image = $("#invItemImg").css("background-image").replace(/^url\(['"](.+)['"]\)/, '$1')
-      
-      const parentItem = {
-        name: itemName,
-        img: image
-      }
-
-      const ignoreEvents = ["safetydeposit", "donate", "drop", "stockshop", "stockgallery", "give", "auction", "stamp"];
-
-      const submitButton = $('#iteminfo_select_action > div');
-
-      submitButton.on("click", function(){
-        if(Date.now() - pageLoad > 1.5*60*1000) return;
-
-        const selectedAction = $('#iteminfo_select_action select').find(":selected").val();
-        if(ignoreEvents.includes(selectedAction) || !selectedAction || selectedAction.toLowerCase().includes("groom")) return;
-        
-        const allItems = {};
-      
-        $('.grid-item').each(function (i) {
-          const itemEl = $(this).find('.item-img')[0];
-          const item = {
-            name: itemEl.dataset.itemname,
-            img: itemEl.dataset.image,
-            quantity: parseInt(itemEl.dataset.itemquantity),
-          };
-
-          const itemKey = genItemKey({name: item.name, img: item.img});
-          if(allItems[itemKey]) allItems[itemKey].quantity += item.quantity;
-          else allItems[itemKey] = item;
-      });
-
-        const inventoryOpenable = {
-          allItems: allItems,
-          parentItem: parentItem,
-          now: Date.now()
-        };
-
-        GM_setValue('prevInventory', inventoryOpenable);
-      });
+  // NP openables (bags, chests, booster packs...): Neopets doesn't list what came out of an
+  // NP item, so we read your NP inventory from the Quick Stock list right before and right
+  // after you use an item. This part sends only what came out of it (item names and ids)
+  // together with the name and image of the item you used - not the rest of your inventory
+  // (the item info sent from the inventory page itself is handled by handleInventory above).
+  // The full explanation is in idb_handleNPOpenables, in https://itemdb.com.br/js/script-utils.js
+  function handleNPOpenables() {
+    idb_handleNPOpenables({
+      onOpening: (items, parentItem) => submitOpenable(items, parentItem),
     });
-  }
-
-  function handleNPRefresh(){
-    $(document).ajaxSuccess(() => {
-      if(Object.values(prevInventory).length === 0 || !prevInventory.parentItem) return;
-
-      const isNP = $("#invDisplay")[0].dataset?.type === "np";
-      if(!isNP) return;
-
-      //check if time is more than 1 minute
-      if(Date.now() - prevInventory.now > 1*60*1000) 
-        return GM_deleteValue('prevInventory');
-
-      const items = [];
-      const sumItems = {};
-      const grid = $('.grid-item');
-      if(grid.length === 0) return;
-
-      grid.each(function (i) {
-        const itemEl = $(this).find('.item-img')[0];
-
-        const item = {
-          name: itemEl.dataset.itemname,
-          img: itemEl.dataset.image,
-          quantity: parseInt(itemEl.dataset.itemquantity),
-        };
-
-        const itemKey = genItemKey({name: item.name, img: item.img});
-        if(sumItems[itemKey]) sumItems[itemKey].quantity += item.quantity;
-        else sumItems[itemKey] = item;
-
-        if(
-          !prevInventory.allItems[itemKey] || 
-          prevInventory.allItems[itemKey].quantity < item.quantity || 
-          prevInventory.allItems[itemKey].quantity < sumItems[itemKey].quantity
-        ){
-          items.push({
-            name: item.name,
-            img: item.img,
-            isLE: false
-          });
-        }
-      });
-
-      if(items.length !== 0)
-        submitOpenable(items, {...prevInventory.parentItem});
-      
-      GM_deleteValue('prevInventory');
-      prevInventory = {};
-    })
-  }
-
-  function discardPrevInventory(){
-    // in case of a refresh that is not a inventory refresh
-    // we need to discard the opening data
-
-    return GM_deleteValue('prevInventory');
   }
 
   // ------------- //
@@ -1145,10 +1045,8 @@ function itemdb_script() {
     handleInventory();
     handleNCCapsule();
     handleNPOpenables();
-    handleNPRefresh();
     handleNCGram();
   }
-  if (!URLHas('inventory')) discardPrevInventory();
   if (URLHas('safetydeposit')) handleSDB();
   if (URLHas('closet.phtml')) handleCloset();
   if (URLHas('trading')) handleTrades();
@@ -1162,7 +1060,6 @@ function itemdb_script() {
   if (URLHas('gallery/quickremove.phtml') || URLHas('gallery/quickcat.phtml')) handleGalleryAdmin();
   if (URLHas('search.phtml') && URLHas('selected_type=object')) handleSearch();
   if (URLHas('neohome/shed')) handleStorageShed();
-  if (URLHas('/mall/shop.phtml')) handleNCMall();
   if (URLHas('customise')) handleCustomization();
   if (URLHas('haggle.phtml')) handleRestockHaggle();
   if (URLHas('/ncma/')) handleNCJournal();
