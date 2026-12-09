@@ -18,7 +18,7 @@ import debounce from 'lodash/debounce';
 import dynamic from 'next/dynamic';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/compat/router';
-import { IoSearchOutline } from 'react-icons/io5';
+import { IoClose, IoSearchOutline } from 'react-icons/io5';
 import { MdArrowDownward, MdArrowUpward, MdOutlineKeyboardReturn } from 'react-icons/md';
 import queryString from 'query-string';
 import { getFiltersDiff, parseFilters } from '@utils/parseFilters';
@@ -77,6 +77,7 @@ const SearchModal = (props: SearchModalProps) => {
   });
   // Defer heavy results UI only on the first open (INP); keep mounted afterward.
   const [showContent, setShowContent] = useState(false);
+  const [excludeListScope, setExcludeListScope] = useState(false);
   const listScope = useSearchListScope();
 
   // Reset modal state from the header query when it opens.
@@ -87,6 +88,7 @@ const SearchModal = (props: SearchModalProps) => {
     }
 
     setSearch(initialQuery);
+    setExcludeListScope(false);
     focusedIndexRef.current = 0;
     setSearchCards([]);
     setLoading(false);
@@ -114,7 +116,16 @@ const SearchModal = (props: SearchModalProps) => {
 
   const buildSearchUrl = useCallback(
     (searchQuery: string) => {
-      const queryFilters = getUrlFilters();
+      const queryFilters = { ...getUrlFilters() };
+      if (excludeListScope) delete queryFilters.list_id;
+
+      if (!searchQuery.trim()) {
+        const paramsString = queryString.stringify(queryFilters, {
+          arrayFormat: 'bracket',
+        });
+        return paramsString ? `/search?${paramsString}` : '/search';
+      }
+
       const [filters, query] = parseFilters(searchQuery);
       const params = getFiltersDiff(filters);
 
@@ -129,13 +140,21 @@ const SearchModal = (props: SearchModalProps) => {
 
       return `/search?s=${encodeURIComponent(query)}${paramsString}`;
     },
-    [getUrlFilters]
+    [getUrlFilters, excludeListScope]
   );
 
   // Read when the modal opens: the URL can change between openings without a re-render here.
-  const urlFilters = useMemo(() => (isOpen ? getUrlFilters() : {}), [isOpen, getUrlFilters]);
+  const rawUrlFilters = useMemo(() => (isOpen ? getUrlFilters() : {}), [isOpen, getUrlFilters]);
+  const urlFilters = useMemo(() => {
+    if (!excludeListScope) return rawUrlFilters;
+    const next = { ...rawUrlFilters };
+    delete next.list_id;
+    return next;
+  }, [rawUrlFilters, excludeListScope]);
   const listName =
-    listScope && Number(urlFilters.list_id) === listScope.id ? listScope.name : undefined;
+    !excludeListScope && listScope && Number(rawUrlFilters.list_id) === listScope.id
+      ? listScope.name
+      : undefined;
 
   const deferredSearch = useDeferredValue(search);
   const liveSearchUrl = useMemo(
@@ -256,7 +275,11 @@ const SearchModal = (props: SearchModalProps) => {
           spellCheck={false}
           id="omni-search"
           variant="subtle"
-          placeholder={t('Search.omni-placeholder')}
+          placeholder={
+            listName
+              ? t('Search.omni-placeholder-in-list', { name: listName })
+              : t('Search.omni-placeholder')
+          }
           size="lg"
           bg="blackAlpha.600"
           borderBottomRadius="none"
@@ -273,6 +296,36 @@ const SearchModal = (props: SearchModalProps) => {
           }}
         />
       </InputGroup>
+      {listName && (
+        <Flex
+          px={4}
+          py={1.5}
+          bg="blackAlpha.400"
+          borderBottom="1px solid"
+          borderColor="whiteAlpha.100"
+          alignItems="center"
+          justifyContent="space-between"
+          gap={2}
+        >
+          <Text fontSize="xs" color="whiteAlpha.800" truncate>
+            {t('Search.searching-in-list', { name: listName })}
+          </Text>
+          <Button
+            size="2xs"
+            variant="ghost"
+            color="whiteAlpha.700"
+            _hover={{ color: 'white', bg: 'whiteAlpha.200' }}
+            flexShrink={0}
+            onClick={() => {
+              setExcludeListScope(true);
+              inputRef.current?.focus();
+            }}
+          >
+            {t('Search.remove-list-scope')}
+            <IoClose />
+          </Button>
+        </Flex>
+      )}
       <label
         htmlFor="omni-search"
         id="omni-search-label"
@@ -301,6 +354,7 @@ const SearchModal = (props: SearchModalProps) => {
             buildSearchUrl={buildSearchUrl}
             inheritedFilters={urlFilters}
             listName={listName}
+            canClearQuery={initialQuery.trim().length > 0}
             onClose={onClose}
             inputRef={inputRef}
             focusedIndexRef={focusedIndexRef}

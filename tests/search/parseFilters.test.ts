@@ -162,4 +162,20 @@ describe('getChangedFilterKeys', () => {
       )
     ).toEqual([]);
   });
+
+  it('ignores list scope and toolbar display controls', () => {
+    expect(
+      getChangedFilterKeys(
+        {
+          ...defaultFilters,
+          list_id: 34573,
+          sortBy: 'price',
+          sortDir: 'desc',
+          limit: 96,
+          page: 2,
+        },
+        defaultFilters
+      )
+    ).toEqual([]);
+  });
 });

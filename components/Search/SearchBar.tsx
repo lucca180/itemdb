@@ -1,11 +1,12 @@
 'use client';
 
 import { SearchIcon } from '@utils/theme/chakraIcons';
-import { InputGroup, useDisclosure, Button, Flex, Kbd, Text } from '@chakra-ui/react';
+import { InputGroup, useDisclosure, Button, Flex, IconButton, Kbd, Text } from '@chakra-ui/react';
 import React, { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { IoClose } from 'react-icons/io5';
 import { isValidLocale, stripLocalePrefix } from '@utils/locales';
 import SearchMenu from '../Menus/SearchMenu';
 
@@ -79,7 +80,10 @@ export const SearchBar = () => {
         startElement={<SearchIcon color="gray.300" />}
         startElementProps={{ pointerEvents: 'none', h: '100%' }}
         endElement={
-          <Flex mr={1} h="100%" w="auto" gap={2} alignItems="center" flexShrink={0}>
+          <Flex mr={1} h="100%" w="auto" gap={1.5} alignItems="center" flexShrink={0}>
+            <Suspense fallback={null}>
+              <SearchBarClearButton />
+            </Suspense>
             <Flex
               opacity={0.5}
               gap={1}
@@ -129,6 +133,42 @@ export const SearchBar = () => {
         </Button>
       </InputGroup>
     </>
+  );
+};
+
+const SearchBarClearButton = () => {
+  const t = useTranslations();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = isSearchPage(pathname) ? (searchParams?.get('s') ?? '') : '';
+
+  if (!search.trim()) return null;
+
+  const handleClear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!pathname) return;
+
+    const next = new URLSearchParams(searchParams?.toString() ?? '');
+    next.delete('s');
+    next.delete('page');
+    const qs = next.toString();
+    const nextUrl = qs ? `${pathname}?${qs}` : pathname;
+    window.history.pushState(null, '', nextUrl);
+    window.umami?.track('search-bar-clear');
+  };
+
+  return (
+    <IconButton
+      size="xs"
+      variant="ghost"
+      color="whiteAlpha.700"
+      _hover={{ color: 'white', bg: 'whiteAlpha.200' }}
+      aria-label={t('Search.clear-search')}
+      title={t('Search.clear-search')}
+      onClick={handleClear}
+    >
+      <IoClose />
+    </IconButton>
   );
 };
 

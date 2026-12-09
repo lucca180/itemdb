@@ -1403,7 +1403,12 @@
     "omni-placeholder": "Search items, lists and restock shops",
     "jump-to": "Jump to",
     "navigate": "Navigate",
-    "select": "Select"
+    "select": "Select",
+    "clear-search": "Clear search",
+    "show-all-in-list": "Show all items in this list",
+    "searching-in-list": "Searching in: {name}",
+    "remove-list-scope": "Search all items instead",
+    "omni-placeholder-in-list": "Search in {name}..."
   },
   "DynamicList": {
     "checklist": "Checklist",

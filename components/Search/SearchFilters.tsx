@@ -5,7 +5,9 @@ import {
   Button,
   Center,
   HStack,
+  IconButton,
   Input,
+  InputGroup,
   NativeSelect,
   Separator,
   Skeleton,
@@ -14,6 +16,7 @@ import {
 } from '@chakra-ui/react';
 import { ReactNode, memo, useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { IoClose } from 'react-icons/io5';
 import CustomNumberInput from '@components/Input/CustomNumber';
 import NegCheckbox from '@components/Input/NegCheckbox';
 import { SearchStats, SearchFilters as SearchFiltersType } from '../../types';
@@ -59,6 +62,7 @@ const SearchFilters = (props: Props) => {
   const { filters, stats, isColorSearch, onChange } = props;
   const [showMoreCat, setShowMoreCat] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState('');
+  const categoryInputRef = useRef<HTMLInputElement>(null);
   const [showMoreZone, setShowMoreZone] = useState(false);
   const [customColor, setCustomColor] = useState({
     filterColor: filters.color,
@@ -227,30 +231,68 @@ const SearchFilters = (props: Props) => {
     <Accordion.Root collapsible defaultValue={['category']}>
       <FilterSection value="category" title={t('General.category')} count={filters.category.length}>
         {isCategorySearchable && (
-          <Input
-            placeholder={t('Search.search-categories')}
-            value={categoryQuery}
-            onChange={(e) => setCategoryQuery(e.target.value)}
-            size="xs"
-            variant="subtle"
-            bg="blackAlpha.400"
-            borderRadius="md"
+          <InputGroup
             mb={3}
+            endElement={
+              categoryQuery ? (
+                <IconButton
+                  size="2xs"
+                  variant="ghost"
+                  color="whiteAlpha.700"
+                  _hover={{ color: 'white', bg: 'whiteAlpha.200' }}
+                  aria-label={t('General.clear')}
+                  onClick={() => {
+                    setCategoryQuery('');
+                    categoryInputRef.current?.focus();
+                  }}
+                >
+                  <IoClose />
+                </IconButton>
+              ) : undefined
+            }
+            endElementProps={{ px: 1 }}
+          >
+            <Input
+              ref={categoryInputRef}
+              placeholder={t('Search.search-categories')}
+              value={categoryQuery}
+              onChange={(e) => setCategoryQuery(e.target.value)}
+              size="xs"
+              variant="subtle"
+              bg="blackAlpha.400"
+              borderRadius="md"
+              pr={categoryQuery ? 7 : undefined}
+            />
+          </InputGroup>
+        )}
+        <Box
+          maxH={showMoreCat ? '280px' : undefined}
+          overflowY={showMoreCat ? 'auto' : undefined}
+          overscrollBehavior={showMoreCat ? 'contain' : undefined}
+          pr={showMoreCat ? 1.5 : undefined}
+          css={
+            showMoreCat
+              ? {
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: 'rgba(255, 255, 255, 0.25) transparent',
+                }
+              : undefined
+          }
+        >
+          <FacetCheckboxList
+            entries={categoryEntries}
+            checklist={filters.category}
+            filterType="category"
+            isLoaded={!!stats}
+            onChange={handleCheckChange}
+            query={categoryQueryNormalized}
           />
-        )}
-        <FacetCheckboxList
-          entries={categoryEntries}
-          checklist={filters.category}
-          filterType="category"
-          isLoaded={!!stats}
-          onChange={handleCheckChange}
-          query={categoryQueryNormalized}
-        />
-        {isCategorySearchable && !hasCategoryMatches && (
-          <Text fontSize="xs" color="gray.400">
-            {t('Layout.no-results-found')}
-          </Text>
-        )}
+          {isCategorySearchable && !hasCategoryMatches && (
+            <Text fontSize="xs" color="gray.400">
+              {t('Layout.no-results-found')}
+            </Text>
+          )}
+        </Box>
         <ShowMoreButton
           isVisible={!!stats && Object.keys(stats.category).length > RANGE_LIMIT}
           isExpanded={showMoreCat}

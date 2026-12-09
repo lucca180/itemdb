@@ -1405,7 +1405,12 @@
     "recent-searches": "Buscas Recentes",
     "remove-recent": "Remover das buscas recentes",
     "clear-recent": "Limpar tudo",
-    "select": "Selecionar"
+    "select": "Selecionar",
+    "clear-search": "Limpar busca",
+    "show-all-in-list": "Mostrar todos os itens desta lista",
+    "searching-in-list": "Buscando em: {name}",
+    "remove-list-scope": "Buscar em todos os itens",
+    "omni-placeholder-in-list": "Buscar em {name}..."
   },
   "DynamicList": {
     "checklist": "Checklist",

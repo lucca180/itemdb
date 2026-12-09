@@ -23,6 +23,7 @@ import type { SearchFilters as SearchFiltersType } from '@types';
 import Pagination from '@components/Input/Pagination';
 import { SearchFilterModalProps } from '@components/Search/SearchFiltersModal';
 import { BsFilter } from 'react-icons/bs';
+import { IoClose } from 'react-icons/io5';
 import { SelectItemsCheckbox } from '@components/Input/SelectItemsCheckbox';
 import ListSelect from '@components/UserLists/ListSelect';
 import { isDynamicActionDisabled } from '@utils/utils';
@@ -245,17 +246,19 @@ export function SearchPageClient(props: SearchPageClientProps) {
       return;
     }
 
-    let paramsString = queryString.stringify(newParams, {
+    const paramsString = queryString.stringify(newParams, {
       arrayFormat: 'bracket',
       encode: false,
     });
 
-    paramsString = paramsString ? '&' + paramsString : '';
-
     // Query-only History API: App Router equivalent of Pages `shallow: true`.
     // `router.push` is a real navigation (RSC + action queue). `pathname + query`
     // with next-intl's locale-stripped pathname would also drop `/pt`.
-    const url = '?s=' + encodeURIComponent(query) + paramsString;
+    const url = query
+      ? `?s=${encodeURIComponent(query)}${paramsString ? '&' + paramsString : ''}`
+      : paramsString
+        ? `?${paramsString}`
+        : '?s=';
     if (replace) window.history.replaceState(null, '', url);
     else window.history.pushState(null, '', url);
   };
@@ -322,8 +325,20 @@ export function SearchPageClient(props: SearchPageClientProps) {
       ...defaultFilters,
       sortBy: filters.sortBy,
       sortDir: filters.sortDir,
+      limit: filters.limit,
+      list_id: filters.list_id,
       page: 1,
     });
+  };
+
+  const clearSearchQuery = () => {
+    if (typeof window === 'undefined') return;
+    const next = new URLSearchParams(searchParamsString);
+    next.delete('s');
+    next.delete('page');
+    const qs = next.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.pushState(null, '', nextUrl);
   };
 
   const changePage = (page: number) => {
@@ -609,24 +624,37 @@ export function SearchPageClient(props: SearchPageClientProps) {
         <Box flex="1" w="100%" minW={0}>
           {/* The query takes the tip's spot (the tip moves to the bottom); no query keeps the tip */}
           {urlQuery ? (
-            <Text
-              as={props.userList ? 'p' : 'h1'}
-              textAlign="center"
-              fontSize="sm"
-              color="whiteAlpha.600"
-              truncate
-              px={2}
-              title={urlQuery}
-            >
-              {t.rich('Search.results-for', {
-                query: urlQuery,
-                Query: (chunk) => (
-                  <Text as="span" color="whiteAlpha.800">
-                    {chunk}
-                  </Text>
-                ),
-              })}
-            </Text>
+            <Flex alignItems="center" justifyContent="center" gap={1.5} px={2} minW={0}>
+              <Text
+                as={props.userList ? 'p' : 'h1'}
+                textAlign="center"
+                fontSize="sm"
+                color="whiteAlpha.600"
+                truncate
+                title={urlQuery}
+              >
+                {t.rich('Search.results-for', {
+                  query: urlQuery,
+                  Query: (chunk) => (
+                    <Text as="span" color="whiteAlpha.800">
+                      {chunk}
+                    </Text>
+                  ),
+                })}
+              </Text>
+              <IconButton
+                size="2xs"
+                variant="ghost"
+                color="whiteAlpha.600"
+                _hover={{ color: 'white', bg: 'whiteAlpha.200' }}
+                aria-label={t('Search.clear-search')}
+                title={t('Search.clear-search')}
+                onClick={clearSearchQuery}
+                flexShrink={0}
+              >
+                <IoClose />
+              </IconButton>
+            </Flex>
           ) : (
             <Text
               textAlign="center"
