@@ -45,6 +45,12 @@ export function splitNameImageKey(key: string): [string, string] {
 /** Keys are matched the way MariaDB compares them (case-insensitive, trailing spaces ignored). */
 const norm = (value: string) => value.toLowerCase().trimEnd();
 
+/** Names the NeoDeck page spells differently from the actual item (normalized page name → item name). */
+const ITEM_NAME_BY_PAGE_NAME = new Map([
+  ['meerouladen and heermeedjet', 'Merouladen and Heermeedjet'],
+  ['yes boy ice cream', 'Yes Boy Ice-Cream'],
+]);
+
 /**
  * Picks which candidates each session key stands for.
  *
@@ -112,8 +118,10 @@ export async function findImportCandidates(
 
   if (indexType === 'image_id' || indexType === 'name') {
     const column = indexType === 'image_id' ? Prisma.sql`a.image_id` : Prisma.sql`a.name`;
-    const keyByNorm = new Map(keys.map((key) => [norm(key), key]));
-    const rows = await selectCandidates(Prisma.sql`${column} IN (${Prisma.join(keys)})`);
+    const values =
+      indexType === 'name' ? keys.map((key) => ITEM_NAME_BY_PAGE_NAME.get(norm(key)) ?? key) : keys;
+    const keyByNorm = new Map(keys.map((key, i) => [norm(values[i]), key]));
+    const rows = await selectCandidates(Prisma.sql`${column} IN (${Prisma.join(values)})`);
 
     for (const row of rows) {
       const value = indexType === 'image_id' ? row.image_id : row.name;

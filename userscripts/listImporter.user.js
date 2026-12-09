@@ -275,11 +275,7 @@ const itemdb_importer = function() {
     const items = {};
 
     $(".content table table a b").each(function () {
-      let name = $(this).text().trim();
-
-      if(name === 'Meerouladen and Heermeedjet')
-        name = 'Merouladen and Heermeedjet'; // the actual deck and the item name are different
-
+      const name = $(this).text().trim();
       items[name] = 1;
     });
 
