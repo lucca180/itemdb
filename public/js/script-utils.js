@@ -11,12 +11,19 @@ const originalFetch = window.fetch;
 function idb_watchItemRequests(paramName){
   XMLHttpRequest.prototype.open = function() {
     this.addEventListener("load", function() {
-      if (this.response.includes("{")){
-        const requestData = JSON.parse(this.response);
-        // check if the request contains the item data we want, if not we ignore it
-        if (typeof requestData[paramName] === 'undefined') return;
-        resItemData.push(requestData);
+      // files and images (blob, arraybuffer...) are not text
+      if (typeof this.response !== 'string' || !this.response.includes("{")) return;
+
+      let requestData;
+      try {
+        requestData = JSON.parse(this.response);
+      } catch {
+        return;
       }
+
+      // check if the request contains the item data we want, if not we ignore it
+      if (typeof requestData?.[paramName] === 'undefined') return;
+      resItemData.push(requestData);
     })
    
     originalOpen.apply(this, arguments);
