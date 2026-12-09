@@ -50,6 +50,7 @@ export default [
   {
     ignores: [
       'userscripts/**',
+      'local-scripts/**',
       'utils/views/**',
       'prisma/generated/**',
       'public/**',
