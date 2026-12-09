@@ -37,10 +37,14 @@ import dynamic from 'next/dynamic';
 import { useLists } from '@utils/useLists';
 import queryString from 'query-string';
 import isEqual from 'lodash/isEqual';
-import { ListBreadcrumb } from '@components/Breadcrumbs/ListBreadcrumb';
+import type { DynamicListLogsModalProps } from '@components/Modal/DynamicListLogsModal';
 import { loadSearchStats, runSearch, runSearchCount } from './actions';
+import { SpecialListSearchCard } from './SpecialListSearchCard';
 
-const Markdown = dynamic(() => import('@components/Utils/Markdown'));
+const DynamicListLogsModal = dynamic<DynamicListLogsModalProps>(
+  () => import('@components/Modal/DynamicListLogsModal'),
+  { ssr: false }
+);
 
 const SearchFilterModal = dynamic<SearchFilterModalProps>(
   () => import('@components/Search/SearchFiltersModal')
@@ -103,6 +107,7 @@ export function SearchPageClient(props: SearchPageClientProps) {
   const statsGenerationRef = useRef(0);
   const [isLargerThanLG] = useMediaQuery(['(min-width: 62em)'], { fallback: [true] });
   const { open, onOpen, onClose } = useDisclosure();
+  const { open: isOpenHistory, onOpen: onOpenHistory, onClose: onCloseHistory } = useDisclosure();
 
   const parseQueryString = () => {
     const queryStrings = parseSearchQuery(searchParamsString);
@@ -405,6 +410,13 @@ export function SearchPageClient(props: SearchPageClientProps) {
           applyFilters={applyFilterChange}
         />
       )}
+      {isOpenHistory && props.userList && (
+        <DynamicListLogsModal
+          list={props.userList}
+          isOpen={isOpenHistory}
+          onClose={onCloseHistory}
+        />
+      )}
       <Box position="absolute" h="20vh" left="0" width="100%" bg="blackAlpha.200" zIndex={-1} />
       <Flex
         position="relative"
@@ -572,7 +584,9 @@ export function SearchPageClient(props: SearchPageClientProps) {
           maxW={{ base: 'none', md: '275px' }}
           w="100%"
         >
-          {props.userList && <SpecialListSearch userList={props.userList} />}
+          {props.userList && (
+            <SpecialListSearchCard userList={props.userList} onOpenHistory={onOpenHistory} />
+          )}
           <SearchFilterCard
             filters={filters}
             stats={searchStatus}
@@ -596,7 +610,7 @@ export function SearchPageClient(props: SearchPageClientProps) {
           {/* The query takes the tip's spot (the tip moves to the bottom); no query keeps the tip */}
           {urlQuery ? (
             <Text
-              as="h1"
+              as={props.userList ? 'p' : 'h1'}
               textAlign="center"
               fontSize="sm"
               color="whiteAlpha.600"
@@ -623,7 +637,15 @@ export function SearchPageClient(props: SearchPageClientProps) {
               <SearchTips searchTip={props.searchTip} />
             </Text>
           )}
-          {!isLargerThanLG && props.userList && <SpecialListSearch userList={props.userList} />}
+          {props.userList && (
+            <Box display={{ base: 'block', lg: 'none' }} mt={2}>
+              <SpecialListSearchCard
+                userList={props.userList}
+                onOpenHistory={onOpenHistory}
+                headingAs="h2"
+              />
+            </Box>
+          )}
           {searchResult && (
             <Pagination
               mt={2}
@@ -761,34 +783,5 @@ const SearchTips = (props: { searchTip: number }) => {
           ),
         })}
     </>
-  );
-};
-
-const SpecialListSearch = (props: { userList: UserList }) => {
-  return (
-    <Flex
-      bg="blackAlpha.400"
-      p={4}
-      borderRadius="md"
-      mb={4}
-      flexDir="column"
-      alignItems="center"
-      textAlign="center"
-    >
-      <Text opacity={0.66} fontSize="xs" as="div">
-        <ListBreadcrumb list={props.userList} show={2} skipCurrent useAppDir />
-      </Text>
-      <Text mb={2} fontSize="lg" fontWeight="bold">
-        {props.userList.name}
-      </Text>
-      <Text
-        fontSize="sm"
-        as="div"
-        color="whiteAlpha.700"
-        css={{ '& a': { color: 'whiteAlpha.800', fontWeight: 'bold' } }}
-      >
-        {props.userList.description && <Markdown>{props.userList.description}</Markdown>}
-      </Text>
-    </Flex>
   );
 };

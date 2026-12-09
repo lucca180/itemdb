@@ -59,7 +59,9 @@ export function BreadcrumbsView({
                   </Breadcrumb.Link>
                 )}
               </Breadcrumb.Item>
-              {i < breadcrumbList.length - 1 && <Breadcrumb.Separator />}
+              {!crumb.skip && breadcrumbList.slice(i + 1).some((next) => !next.skip) && (
+                <Breadcrumb.Separator />
+              )}
             </Fragment>
           ))}
         </Breadcrumb.List>
