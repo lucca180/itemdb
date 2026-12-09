@@ -1,7 +1,7 @@
 import React from 'react';
 
 export const LATEST_VERSIONS_CODE = {
-  itemdb_script: 202,
+  itemdb_script: 211,
   itemdb_restock: 204,
   itemdb_sdbPricer: 212,
   itemdb_albumHelper: 213,
