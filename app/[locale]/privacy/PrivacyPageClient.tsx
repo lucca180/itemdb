@@ -142,8 +142,9 @@ export function PrivacyPageClient() {
           <Heading size="lg">Deleting your account</Heading>
           <Text>
             You can delete your account at any time, and this can't be undone. We delete your email,
-            profile, API keys, restock sessions, messages sent to our team and lists, except
-            official ones.
+            profile, API keys, restock sessions and lists, except official ones. Messages you sent
+            to our team are removed from our database, but we may keep the emails and notifications
+            we already received.
           </Text>
           <Text>
             Official lists, price suggestions, votes and trade reports stay on itemdb without your
