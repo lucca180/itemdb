@@ -159,7 +159,6 @@ const lightRow = 'rgba(15, 31, 24, 0.08)';
 
 export const GeneralIntroSlide = ({ data }: GeneralSlideProps) => {
   const t = useTranslations('ReviewGeneral');
-  const f = useGeneralFormat();
   const [a, b, c, d, e] = data.introItems;
 
   return (
@@ -186,7 +185,7 @@ export const GeneralIntroSlide = ({ data }: GeneralSlideProps) => {
           {t('intro-title', { year: data.year })}
         </Display>
         <Text fontSize="16px" lineHeight="1.45">
-          {t('intro-text', { date: f.longDay(data.dataUntil) })}
+          {t('intro-text')}
         </Text>
       </Flex>
     </>
@@ -1126,7 +1125,6 @@ export const GeneralShareCard = ({
   innerRef?: Ref<HTMLDivElement>;
 }) => {
   const t = useTranslations('ReviewGeneral');
-  const f = useGeneralFormat();
   const type = getNeopianType(answers.personality);
   const counts = countAnswers(answers.personality);
   const total = PERSONALITY_QUESTIONS.length;
@@ -1160,9 +1158,7 @@ export const GeneralShareCard = ({
           {t('story-challenge')}
         </Text>
       }
-      footer={
-        <ShareFooter url="itemdb.com.br" note={t('story-until', { date: f.day(data.dataUntil) })} />
-      }
+      footer={<ShareFooter url="itemdb.com.br" />}
     />
   );
 };

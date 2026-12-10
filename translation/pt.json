@@ -2386,7 +2386,7 @@
     "seo-description": "Uma prévia do itemdb Review {year}: o ano de Neopia em preços, aberturas e listas, e o seu Restock Review.",
     "brand": "ITEMDB REVIEW {year}",
     "intro-title": "Neopia em {year}",
-    "intro-text": "Um ano de preços, leilões, listas e quedas, visto pela comunidade do itemdb. Responda com sinceridade: no fim, a gente diz que tipo de Neopiano você foi. Dados até {date}.",
+    "intro-text": "Um ano de preços, leilões, listas e quedas, visto pela comunidade do itemdb. Responda com sinceridade: no fim, a gente diz que tipo de Neopiano você foi.",
     "numbers-eyebrow": "O ANO EM NÚMEROS",
     "numbers-title": "Neopia não parou",
     "stat-price-updates": "atualizações de preço",
@@ -2492,7 +2492,7 @@
     "result-scores-title": "Suas respostas por tipo",
     "type-speculator": "Investidor",
     "type-speculator-text": "Você gosta de lucrar do jeito certo: restock, olho no preço e aquele item valioso que aparece no cofre na hora certa.",
-    "type-speculator-joke": "Ninguém abre o cofre com tanta esperança quanto você.",
+    "type-speculator-joke": "Não é tralha no cofre, é investimento.",
     "type-speculator-fact": "O {item}, que vale {price} NP, foi visto restocando {count} vezes pelo itemdb em {year}.",
     "type-collector": "Colecionador",
     "type-collector-text": "Seu objetivo é completar a coleção. Cada selo e cada item da checklist contam, e a peça que falta é sempre a mais importante.",
@@ -2512,7 +2512,6 @@
     "next-chapter": "<b>Próximo capítulo</b> · seu Restock Review",
     "story-challenge": "E você, que tipo de Neopiano é? Descubra no itemdb.",
     "story-answers": "Respostas",
-    "story-until": "dados até {date}",
     "story-type": "MEU TIPO DE NEOPIANO EM {year}"
   },
   "OfficialCategory": {

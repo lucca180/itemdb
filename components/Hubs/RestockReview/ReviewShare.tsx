@@ -187,7 +187,7 @@ export const ShareHeader = ({ brand, aside }: { brand: string; aside?: string })
   </Flex>
 );
 
-export const ShareFooter = ({ url, note }: { url: string; note: string }) => (
+export const ShareFooter = ({ url, note }: { url: string; note?: string }) => (
   <Flex
     align="center"
     justify="space-between"
@@ -197,9 +197,11 @@ export const ShareFooter = ({ url, note }: { url: string; note: string }) => (
     <Text fontSize="14px" fontWeight={700}>
       {url}
     </Text>
-    <Text fontSize="12px" color={COLORS.muted}>
-      {note}
-    </Text>
+    {note && (
+      <Text fontSize="12px" color={COLORS.muted}>
+        {note}
+      </Text>
+    )}
   </Flex>
 );
 

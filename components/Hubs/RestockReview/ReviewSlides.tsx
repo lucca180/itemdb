@@ -153,7 +153,10 @@ export const StampImage = ({
 
 export const StatTile = ({ value, label }: { value: string; label: string }) => (
   <Flex direction="column" gap="4px" p="14px 12px" borderRadius="12px" bg={COLORS.panel}>
-    <Display size="26px">{value}</Display>
+    {/* the line height is fixed so the labels stay aligned when a long number shrinks */}
+    <Display size="26px" lineHeight="27px" singleLine>
+      {value}
+    </Display>
     <Text fontSize="12px" color={COLORS.muted}>
       {label}
     </Text>
