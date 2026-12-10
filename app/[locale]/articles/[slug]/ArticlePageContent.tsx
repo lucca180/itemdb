@@ -14,7 +14,11 @@ import parse, {
 import type { WP_Article } from '@types';
 import type { ArticlePageLabels } from './buildArticlePageProps';
 import { wpImgDefaults } from './wpImgDefaults';
-import { ARTICLE_FALLBACK_COLOR, getNormalizedColor } from '@utils/wp/articleAccentColor';
+import {
+  ARTICLE_FALLBACK_COLOR,
+  getArticleWashColor,
+  getNormalizedColor,
+} from '@utils/wp/articleAccentColor';
 
 function containsImage(nodes: DOMNode[]): boolean {
   return nodes.some((node) => {
@@ -124,16 +128,10 @@ const articleParserOptions: HTMLReactParserOptions = {
 
     if (domChildren instanceof Element && domChildren.name === 'sc-alert') {
       const status = (domChildren.attribs.status ?? 'info') as
-        | 'info'
-        | 'warning'
-        | 'success'
-        | 'error';
+        'info' | 'warning' | 'success' | 'error';
       const title = domChildren.attribs.title ?? '';
       const variant = (domChildren.attribs.variant ?? 'surface') as
-        | 'surface'
-        | 'subtle'
-        | 'solid'
-        | 'outline';
+        'surface' | 'subtle' | 'solid' | 'outline';
 
       return (
         <Alert.Root
@@ -176,7 +174,7 @@ export function ArticlePageContent({
 }: ArticlePageContentProps) {
   const mainHex = post.palette?.main.hex ?? ARTICLE_FALLBACK_COLOR;
   const secondaryHex = post.palette?.secondary.hex ?? mainHex;
-  const headerColor = getNormalizedColor(mainHex, 'background');
+  const headerColor = getArticleWashColor(mainHex);
   const publishedAt = toIso8601Utc(post.date);
   const updatedAt = toIso8601Utc(post.updated);
 
@@ -211,8 +209,12 @@ export function ArticlePageContent({
         </Text>
         <Text fontSize="xs" mt={1} textAlign="center">
           <time dateTime={publishedAt}>{labels.postedAt}</time>
-          {' - '}
-          <time dateTime={updatedAt}>{labels.updatedAt}</time>
+          {labels.updatedAt && (
+            <>
+              {' - '}
+              <time dateTime={updatedAt}>{labels.updatedAt}</time>
+            </>
+          )}
         </Text>
       </HeaderCard>
       <Flex

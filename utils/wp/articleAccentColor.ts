@@ -1,4 +1,5 @@
 import Color, { type ColorInstance } from 'color';
+import { normalizeMainLightness } from '@utils/normalizeMainLightness';
 
 // Colors extracted from a thumbnail can come out too dark to read as text/backgrounds, or
 // too desaturated to read as "color" once flattened to a fixed lightness (gray/muddy
@@ -8,8 +9,8 @@ const MIN_LIGHTNESS = 55;
 const MAX_LIGHTNESS = 80;
 const MIN_SATURATION = 40;
 
-// Target lightness per use case. `background` is shared by the article page header wash
-// and the article cards (ArticlesCard, LatestArticleCard) so their tint visually matches it.
+// Target lightness per use case. `background` is shared by the article cards (ArticlesCard,
+// LatestArticleCard).
 const TARGET_LIGHTNESS = {
   background: 55,
   link: 65,
@@ -19,6 +20,11 @@ const TARGET_LIGHTNESS = {
 export type ColorTarget = keyof typeof TARGET_LIGHTNESS;
 
 export const ARTICLE_FALLBACK_COLOR = '#05B7E8';
+
+/** Article page nav tint and header: the same treatment items get (see itemColorThief). */
+export function getArticleWashColor(hex: string = ARTICLE_FALLBACK_COLOR): ColorInstance {
+  return normalizeMainLightness(Color(hex));
+}
 
 export function getNormalizedColor(
   source: string | ColorInstance,
