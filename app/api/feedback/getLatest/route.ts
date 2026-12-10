@@ -95,9 +95,7 @@ export async function GET(request: NextRequest) {
 
   const feedbacks = [];
   for (const feedback of feedbackRaw) {
-    const parsed = JSON.parse(feedback.json as string) as FeedbackParsed;
-
-    if (ip_address === parsed.ip) continue;
+    if (ip_address === feedback.ip_address) continue;
     feedbacks.push(sanitizeFeedback(fixTrade(feedback, itemData)));
   }
 

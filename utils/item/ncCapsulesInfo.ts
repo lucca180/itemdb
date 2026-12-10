@@ -227,6 +227,18 @@ export const capsulesInfo: CapsuleInfo = {
       text: '2020-2025',
     },
   },
+  78220: {
+    name: 'Big Wig Retired Mystery Capsule',
+    cat1: {
+      text: '2007-2011',
+    },
+    cat2: {
+      text: '2012',
+    },
+    cat3: {
+      text: '2013',
+    },
+  },
 };
 
 export const capInfoIds = Object.keys(capsulesInfo).map((id) => parseInt(id, 10));

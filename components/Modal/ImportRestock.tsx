@@ -5,11 +5,13 @@ import {
   CloseButton,
   Dialog,
   Flex,
+  Link,
   Portal,
   Spinner,
   Stack,
   Text,
 } from '@chakra-ui/react';
+import MainLink from '@components/Utils/MainLink';
 import { useToast } from '@utils/theme/toast';
 import { formatDistance } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
@@ -174,7 +176,22 @@ const ImportRestockModal = (props: ImportRestockModalProps) => {
                 })}
                 <br />
                 <Text fontSize="xs" mt={3} color="whiteAlpha.500">
-                  {t('Restock.import-modal-2')}
+                  {t.rich('Restock.import-modal-2', {
+                    Privacy: (chunk) => (
+                      <Link asChild color="green.200">
+                        <MainLink href="/privacy" target="_blank">
+                          {chunk}
+                        </MainLink>
+                      </Link>
+                    ),
+                    Terms: (chunk) => (
+                      <Link asChild color="green.200">
+                        <MainLink href="/terms" target="_blank">
+                          {chunk}
+                        </MainLink>
+                      </Link>
+                    ),
+                  })}
                 </Text>
               </Text>
             )}

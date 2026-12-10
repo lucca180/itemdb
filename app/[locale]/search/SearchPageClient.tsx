@@ -23,6 +23,7 @@ import type { SearchFilters as SearchFiltersType } from '@types';
 import Pagination from '@components/Input/Pagination';
 import { SearchFilterModalProps } from '@components/Search/SearchFiltersModal';
 import { BsFilter } from 'react-icons/bs';
+import { IoClose } from 'react-icons/io5';
 import { SelectItemsCheckbox } from '@components/Input/SelectItemsCheckbox';
 import ListSelect from '@components/UserLists/ListSelect';
 import { isDynamicActionDisabled } from '@utils/utils';
@@ -37,10 +38,14 @@ import dynamic from 'next/dynamic';
 import { useLists } from '@utils/useLists';
 import queryString from 'query-string';
 import isEqual from 'lodash/isEqual';
-import { ListBreadcrumb } from '@components/Breadcrumbs/ListBreadcrumb';
+import type { DynamicListLogsModalProps } from '@components/Modal/DynamicListLogsModal';
 import { loadSearchStats, runSearch, runSearchCount } from './actions';
+import { SpecialListSearchCard } from './SpecialListSearchCard';
 
-const Markdown = dynamic(() => import('@components/Utils/Markdown'));
+const DynamicListLogsModal = dynamic<DynamicListLogsModalProps>(
+  () => import('@components/Modal/DynamicListLogsModal'),
+  { ssr: false }
+);
 
 const SearchFilterModal = dynamic<SearchFilterModalProps>(
   () => import('@components/Search/SearchFiltersModal')
@@ -103,6 +108,7 @@ export function SearchPageClient(props: SearchPageClientProps) {
   const statsGenerationRef = useRef(0);
   const [isLargerThanLG] = useMediaQuery(['(min-width: 62em)'], { fallback: [true] });
   const { open, onOpen, onClose } = useDisclosure();
+  const { open: isOpenHistory, onOpen: onOpenHistory, onClose: onCloseHistory } = useDisclosure();
 
   const parseQueryString = () => {
     const queryStrings = parseSearchQuery(searchParamsString);
@@ -240,17 +246,19 @@ export function SearchPageClient(props: SearchPageClientProps) {
       return;
     }
 
-    let paramsString = queryString.stringify(newParams, {
+    const paramsString = queryString.stringify(newParams, {
       arrayFormat: 'bracket',
       encode: false,
     });
 
-    paramsString = paramsString ? '&' + paramsString : '';
-
     // Query-only History API: App Router equivalent of Pages `shallow: true`.
     // `router.push` is a real navigation (RSC + action queue). `pathname + query`
     // with next-intl's locale-stripped pathname would also drop `/pt`.
-    const url = '?s=' + encodeURIComponent(query) + paramsString;
+    const url = query
+      ? `?s=${encodeURIComponent(query)}${paramsString ? '&' + paramsString : ''}`
+      : paramsString
+        ? `?${paramsString}`
+        : '?s=';
     if (replace) window.history.replaceState(null, '', url);
     else window.history.pushState(null, '', url);
   };
@@ -317,8 +325,20 @@ export function SearchPageClient(props: SearchPageClientProps) {
       ...defaultFilters,
       sortBy: filters.sortBy,
       sortDir: filters.sortDir,
+      limit: filters.limit,
+      list_id: filters.list_id,
       page: 1,
     });
+  };
+
+  const clearSearchQuery = () => {
+    if (typeof window === 'undefined') return;
+    const next = new URLSearchParams(searchParamsString);
+    next.delete('s');
+    next.delete('page');
+    const qs = next.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.pushState(null, '', nextUrl);
   };
 
   const changePage = (page: number) => {
@@ -403,6 +423,13 @@ export function SearchPageClient(props: SearchPageClientProps) {
           isColorSearch={isColorSearch}
           resetFilters={resetFilters}
           applyFilters={applyFilterChange}
+        />
+      )}
+      {isOpenHistory && props.userList && (
+        <DynamicListLogsModal
+          list={props.userList}
+          isOpen={isOpenHistory}
+          onClose={onCloseHistory}
         />
       )}
       <Box position="absolute" h="20vh" left="0" width="100%" bg="blackAlpha.200" zIndex={-1} />
@@ -572,7 +599,9 @@ export function SearchPageClient(props: SearchPageClientProps) {
           maxW={{ base: 'none', md: '275px' }}
           w="100%"
         >
-          {props.userList && <SpecialListSearch userList={props.userList} />}
+          {props.userList && (
+            <SpecialListSearchCard userList={props.userList} onOpenHistory={onOpenHistory} />
+          )}
           <SearchFilterCard
             filters={filters}
             stats={searchStatus}
@@ -595,24 +624,37 @@ export function SearchPageClient(props: SearchPageClientProps) {
         <Box flex="1" w="100%" minW={0}>
           {/* The query takes the tip's spot (the tip moves to the bottom); no query keeps the tip */}
           {urlQuery ? (
-            <Text
-              as="h1"
-              textAlign="center"
-              fontSize="sm"
-              color="whiteAlpha.600"
-              truncate
-              px={2}
-              title={urlQuery}
-            >
-              {t.rich('Search.results-for', {
-                query: urlQuery,
-                Query: (chunk) => (
-                  <Text as="span" color="whiteAlpha.800">
-                    {chunk}
-                  </Text>
-                ),
-              })}
-            </Text>
+            <Flex alignItems="center" justifyContent="center" gap={1.5} px={2} minW={0}>
+              <Text
+                as={props.userList ? 'p' : 'h1'}
+                textAlign="center"
+                fontSize="sm"
+                color="whiteAlpha.600"
+                truncate
+                title={urlQuery}
+              >
+                {t.rich('Search.results-for', {
+                  query: urlQuery,
+                  Query: (chunk) => (
+                    <Text as="span" color="whiteAlpha.800">
+                      {chunk}
+                    </Text>
+                  ),
+                })}
+              </Text>
+              <IconButton
+                size="2xs"
+                variant="ghost"
+                color="whiteAlpha.600"
+                _hover={{ color: 'white', bg: 'whiteAlpha.200' }}
+                aria-label={t('Search.clear-search')}
+                title={t('Search.clear-search')}
+                onClick={clearSearchQuery}
+                flexShrink={0}
+              >
+                <IoClose />
+              </IconButton>
+            </Flex>
           ) : (
             <Text
               textAlign="center"
@@ -623,7 +665,15 @@ export function SearchPageClient(props: SearchPageClientProps) {
               <SearchTips searchTip={props.searchTip} />
             </Text>
           )}
-          {!isLargerThanLG && props.userList && <SpecialListSearch userList={props.userList} />}
+          {props.userList && (
+            <Box display={{ base: 'block', lg: 'none' }} mt={2}>
+              <SpecialListSearchCard
+                userList={props.userList}
+                onOpenHistory={onOpenHistory}
+                headingAs="h2"
+              />
+            </Box>
+          )}
           {searchResult && (
             <Pagination
               mt={2}
@@ -761,34 +811,5 @@ const SearchTips = (props: { searchTip: number }) => {
           ),
         })}
     </>
-  );
-};
-
-const SpecialListSearch = (props: { userList: UserList }) => {
-  return (
-    <Flex
-      bg="blackAlpha.400"
-      p={4}
-      borderRadius="md"
-      mb={4}
-      flexDir="column"
-      alignItems="center"
-      textAlign="center"
-    >
-      <Text opacity={0.66} fontSize="xs" as="div">
-        <ListBreadcrumb list={props.userList} show={2} skipCurrent useAppDir />
-      </Text>
-      <Text mb={2} fontSize="lg" fontWeight="bold">
-        {props.userList.name}
-      </Text>
-      <Text
-        fontSize="sm"
-        as="div"
-        color="whiteAlpha.700"
-        css={{ '& a': { color: 'whiteAlpha.800', fontWeight: 'bold' } }}
-      >
-        {props.userList.description && <Markdown>{props.userList.description}</Markdown>}
-      </Text>
-    </Flex>
   );
 };

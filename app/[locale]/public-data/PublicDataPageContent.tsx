@@ -41,13 +41,17 @@ export function PublicDataPageContent({ dumps, isNewAccount }: PublicDataPageCon
         <Text>
           By using this data, you agree to our{' '}
           <Link asChild>
-            <MainLink href="/terms">Terms of Service</MainLink>
+            <MainLink href="/terms">Terms of Use</MainLink>
           </Link>{' '}
           and comply with the{' '}
-          <Link href="https://www.mozilla.org/en-US/MPL/2.0/" target="_blank" rel="noreferrer">
-            MPL-2.0 license
+          <Link
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC BY-NC-SA 4.0 license
           </Link>
-          .
+          : credit itemdb, no commercial use, and share any adapted data under the same license.
         </Text>
         <Text>
           You can also check out our <Link href="https://docs.itemdb.com.br">API</Link> for general

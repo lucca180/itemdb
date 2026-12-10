@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Item Data Extractor
-// @version      2.1.0
+// @version      2.1.1
 // @author       itemdb
 // @namespace    itemdb
 // @description  Feeds itemdb.com.br with neopets item data
@@ -11,8 +11,8 @@
 // @exclude      *://*.nc.neopets.com/*
 // @exclude      *://*images.neopets.com/*
 // @icon         https://itemdb.com.br/favicon.ico
-// @require      https://raw.githubusercontent.com/lucca180/itemdb/e7f790917a31289faa1299df1c8322ec0fa1b463/userscripts/hash.min.js#sha256-2qmelWPqbQQc5LCWqzH+/vzmsSj0ToxaNjeDi6h1l2s=
-// @require      https://itemdb.com.br/js/script-utils.js?v4
+// @require      https://raw.githubusercontent.com/lucca180/itemdb/58f74737d281f18d92b870b7e2937e8ec960edd4/userscripts/hash.min.js#sha256-2Hmq91u7IbiE0lP1ceNQsEevlFmLfYrOET1OWWFpvOM=
+// @require      https://itemdb.com.br/js/script-utils.js?v5
 // @connect      itemdb.com.br
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -102,7 +102,7 @@ function itemdb_script() {
 
   function handleInventory() {
     if (isBeta) {
-      $(document).ajaxSuccess(() => {
+      $(document).ajaxSuccess(idb_safe(() => {
         $('.grid-item').each(function (i) {
           const itemEl = $(this).find('.item-img')[0];
           const itemSubEl = $(this).find('.item-subname').first();
@@ -126,7 +126,7 @@ function itemdb_script() {
         });
 
         submitItems();
-      });
+      }));
     }
   }
 
@@ -503,6 +503,9 @@ function itemdb_script() {
 
   async function handleCustomization () {
     const handleData = (petdata) => {
+      // the page also loads a preview with only the worn items and no pbitems; the full response has them all
+      if (!petdata.pbitems) return;
+
       const itemsRawData = petdata.editordata.object_info_registry;
       const pbitems = petdata.pbitems;
 
@@ -537,8 +540,9 @@ function itemdb_script() {
     }
 
     setInterval(() => {
-      if(resItemData) resItemData.map(x => handleData(x));
-      resItemData = [];      
+      const queue = resItemData;
+      resItemData = [];
+      queue.forEach(idb_safe(handleData));
     }, 1000);
   }
 
@@ -573,8 +577,9 @@ function itemdb_script() {
     }
 
     setInterval(() => {
-      if(resItemData) resItemData.map(x => handleData(x));
+      const queue = resItemData;
       resItemData = [];
+      queue.forEach(idb_safe(handleData));
     }, 1000);
   }
 
@@ -669,16 +674,16 @@ function itemdb_script() {
     const items = BDStatus.objInfo;
     if(items) handleData(items);
 
-    $(document).ajaxSuccess(() => {
+    $(document).ajaxSuccess(idb_safe(() => {
       const items = BDStatus.objInfo;
       if(items) handleData(items);
-    });
+    }));
   }
 
   // ------ prices ------ //
 
   function handleSWPrices() {
-    $(document).ajaxSuccess(() => {
+    $(document).ajaxSuccess(idb_safe(() => {
       const itemName = $('.wizard-results-text h3').text();
       const items = $('.wizard-results-grid-shop li').clone().slice(1);
       const minVal = $('input[name="rs_min_price"]').val();
@@ -711,11 +716,11 @@ function itemdb_script() {
       });
 
       submitPrices();
-    });
+    }));
   }
 
   function handleSSWPrices() {
-    $(document).ajaxSuccess(() => {
+    $(document).ajaxSuccess(idb_safe(() => {
       const resultTrs = isBeta
         ? $('.ssw-results-grid li').slice(1)
         : $('#ssw-tabs-2 #results_table tr').slice(1);
@@ -786,7 +791,7 @@ function itemdb_script() {
       }
 
       submitPrices();
-    });
+    }));
   }
 
   function handleAuctionPrices() {
@@ -899,7 +904,7 @@ function itemdb_script() {
   // ------ openables ------ //
 
   function handleNCCapsule(){
-    $(document).on('ajaxSuccess.gashapon', () => {
+    $(document).on('ajaxSuccess.gashapon', idb_safe(() => {
       const isGacha = !!$('#iteminfo_select_action option[value="gashapon"]').length;
       if(!isGacha) return;
 
@@ -926,7 +931,7 @@ function itemdb_script() {
 
         submitButton.off(`click.action`);
 
-        $(document).on(`ajaxSuccess.actionSuccess`, () => {
+        $(document).on(`ajaxSuccess.actionSuccess`, idb_safe(() => {
           const results = $('.gashapon_display');
 
           // neopets changes the jquery object and breaks everything.
@@ -958,13 +963,13 @@ function itemdb_script() {
           if(!items.length) return;
           $(document).off(`ajaxSuccess.actionSuccess`);
           submitOpenable(items, parentItem)
-        })
+        }))
       })
-    });
+    }));
   }
 
   function handleNCGram() {
-    $(document).on('ajaxSuccess.ncGram', () => {
+    $(document).on('ajaxSuccess.ncGram', idb_safe(() => {
       const popupTitle = $(".popup-body__2020 input[name='popup_title']");
       if(!popupTitle.length) return;
 
@@ -1000,7 +1005,7 @@ function itemdb_script() {
       submitButton.on(`click.action`, function(){
         submitButton.off(`click.action`);
 
-        $(document).on(`ajaxSuccess.actionSuccess`, () => {
+        $(document).on(`ajaxSuccess.actionSuccess`, idb_safe(() => {
           const result = $('#invResult');
 
           // neopets changes the jquery object and breaks everything.
@@ -1019,9 +1024,9 @@ function itemdb_script() {
           $(document).off(`ajaxSuccess.actionSuccess`);
 
           submitOpenable([item], parentItem, gramInfo)
-        })
+        }))
       })
-    });
+    }));
   }
 
   // NP openables (bags, chests, booster packs...): Neopets doesn't list what came out of an
@@ -1215,6 +1220,18 @@ function itemdb_script() {
       },
     })
   }
+}
+
+// Runs our code without letting an error reach the page. An error inside a jQuery ajaxSuccess
+// handler would stop the page's own callbacks for that request, so we only log it.
+function idb_safe(handler) {
+  return function (...args) {
+    try {
+      return handler.apply(this, args);
+    } catch (e) {
+      console.error('[itemdb] handler error:', e);
+    }
+  };
 }
 
 // this function is used to detect if the page is translated using google translate or similar

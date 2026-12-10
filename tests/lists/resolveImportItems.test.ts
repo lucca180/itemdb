@@ -111,6 +111,33 @@ describe('findImportCandidates', () => {
     expect(res.get('book_krawk_maraquan')).toEqual([7531, 8053]);
   });
 
+  it('looks up NeoDeck names that differ from the item name, keeping the session key', async () => {
+    prismaMock.$queryRaw.mockResolvedValueOnce([
+      { internal_id: 167, name: 'Yes Boy Ice-Cream', image_id: 'pinktradingcardback' },
+      { internal_id: 19100, name: 'Haiki-Lu', image_id: 'card' },
+      { internal_id: 20257, name: 'Merouladen and Heermeedjet', image_id: 'card' },
+    ] satisfies Row[]);
+
+    const res = await findImportCandidates('name', [
+      'Yes Boy Ice Cream',
+      'Haiki-Lu',
+      'Meerouladen and Heermeedjet',
+    ]);
+
+    expect(prismaMock.$queryRaw.mock.calls[0][0].values).toEqual([
+      'Yes Boy Ice-Cream',
+      'Haiki-Lu',
+      'Merouladen and Heermeedjet',
+    ]);
+    expect(res).toEqual(
+      new Map([
+        ['Yes Boy Ice Cream', [167]],
+        ['Haiki-Lu', [19100]],
+        ['Meerouladen and Heermeedjet', [20257]],
+      ])
+    );
+  });
+
   it('matches name_image_id exactly and falls back to the image for unmatched names', async () => {
     prismaMock.$queryRaw
       .mockResolvedValueOnce([

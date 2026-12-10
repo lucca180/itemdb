@@ -4,6 +4,7 @@ import SearchFilters from './SearchFilters';
 import { SearchFilters as SearchFiltersType, SearchStats } from '../../types';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { countActiveFilters } from '@utils/parseFilters';
 
 export type SearchFilterModalProps = {
   filters: SearchFiltersType;
@@ -43,6 +44,8 @@ const SearchFilterModal = (props: SearchFilterModalProps) => {
     onClose();
   };
 
+  const hasActiveFilters = countActiveFilters(filters) > 0 || countActiveFilters(props.filters) > 0;
+
   return (
     <Dialog.Root
       open={!!isOpen}
@@ -75,6 +78,7 @@ const SearchFilterModal = (props: SearchFilterModalProps) => {
               <Button
                 variant="outline"
                 onClick={resetFiltersAndClose}
+                disabled={!hasActiveFilters}
                 colorPalette="gray"
                 size="sm"
               >

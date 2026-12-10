@@ -377,10 +377,21 @@ const normalizeFilterValue = (value: unknown): string => {
   return isFilledValue(value) && value !== false ? String(value) : '';
 };
 
+// Keys controlled outside the filter form (pagination, toolbar selects, list scope).
+const nonFormFilterKeys: readonly (keyof SearchFilters)[] = [
+  'page',
+  'limit',
+  'sortBy',
+  'sortDir',
+  'list_id',
+];
+
 // Filter fields that differ between two filter sets, e.g. the sidebar draft vs. the applied ones.
 export const getChangedFilterKeys = (a: { [id: string]: any }, b: { [id: string]: any }) =>
   (Object.keys(defaultFilters) as (keyof SearchFilters)[]).filter(
-    (key) => key !== 'page' && normalizeFilterValue(a[key]) !== normalizeFilterValue(b[key])
+    (key) =>
+      !nonFormFilterKeys.includes(key) &&
+      normalizeFilterValue(a[key]) !== normalizeFilterValue(b[key])
   );
 
 export const getFiltersDiff = (

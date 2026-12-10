@@ -89,3 +89,9 @@ docker exec -it itemdb-db mariadb -u db_user -pdb_pass itemdb
 ```
 
 If you want to test something that isn't disclosed here you can reach us via [Feedback](https://itemdb.com.br/feedback)
+
+## License
+
+- **Source code**: [AGPL-3.0](LICENSE). If you run a modified version as a website or service, you must offer its source code to your users. Code published before December 9, 2026 also remains available under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/).
+- **Data** (API, public data dumps and list exports): [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See our [Terms of Use](https://itemdb.com.br/terms).
+- Neopets content and third-party data belong to their respective owners.

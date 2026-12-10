@@ -62,6 +62,8 @@ export type SearchModalContentProps = {
   inheritedFilters: Partial<SearchFilters>;
   /** Name of the list the current search is scoped to, if any. */
   listName?: string;
+  /** True when the modal opened from an active `?s=` search that can be cleared. */
+  canClearQuery?: boolean;
   onClose: () => void;
   inputRef: RefObject<HTMLInputElement | null>;
   focusedIndexRef: MutableRefObject<number>;
@@ -77,6 +79,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     buildSearchUrl,
     inheritedFilters,
     listName,
+    canClearQuery = false,
     onClose,
     inputRef,
     focusedIndexRef,
@@ -161,7 +164,9 @@ const SearchModalContent = (props: SearchModalContentProps) => {
       // App Router: next/navigation useRouter throws on Pages (no AppRouterContext),
       // so shared chrome cannot call it. Prefer the row's next-intl <Link>.
       const rowHref = new URL(href, window.location.origin);
-      if (rowHref.pathname === window.location.pathname) {
+      const currentListId = new URLSearchParams(window.location.search).get('list_id') ?? '';
+      const nextListId = rowHref.searchParams.get('list_id') ?? '';
+      if (rowHref.pathname === window.location.pathname && currentListId === nextListId) {
         window.history.pushState(null, '', `${rowHref.pathname}${rowHref.search}`);
         return;
       }
@@ -239,6 +244,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
 
   const navStateRef = useRef({
     search,
+    canClearQuery,
     searchCards,
     latestSearches,
     buildSearchUrl,
@@ -250,6 +256,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
   });
   navStateRef.current = {
     search,
+    canClearQuery,
     searchCards,
     latestSearches,
     buildSearchUrl,
@@ -269,6 +276,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
 
       const {
         search: searchValue,
+        canClearQuery: canClear,
         searchCards: cards,
         latestSearches: recent,
         buildSearchUrl: toUrl,
@@ -307,6 +315,11 @@ const SearchModalContent = (props: SearchModalContentProps) => {
               saveLatest({ type: 'search', query: q, index: 0, url: searchUrl });
               trackEvent('omni-search', !cards.length ? 'latest-enter-search' : 'enter-search');
               if (!activateRow(0)) go(searchUrl);
+              close();
+            } else if (canClear) {
+              const clearUrl = toUrl('');
+              trackEvent('omni-search', 'clear-query');
+              if (!activateRow(0)) go(clearUrl);
               close();
             }
             break;
@@ -379,7 +392,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
           background: rgba(255, 255, 255, 0.16) !important;
         }
       `}</style>
-      {search && (
+      {search.trim() ? (
         <Flex flexFlow="column" gap={4} py={4}>
           <Flex role="listbox" aria-labelledby="omni-search-label">
             <SearchQuery
@@ -397,6 +410,26 @@ const SearchModalContent = (props: SearchModalContentProps) => {
             />
           </Flex>
         </Flex>
+      ) : (
+        canClearQuery && (
+          <Flex flexFlow="column" gap={4} py={4}>
+            <Flex role="listbox" aria-labelledby="omni-search-label">
+              <SearchQuery
+                query={listName ? t('Search.show-all-in-list') : t('Search.clear-search')}
+                index={0}
+                url={buildSearchUrl('')}
+                hint={searchHint}
+                onSelect={onSelectCard}
+                selectCard={{
+                  type: 'search',
+                  query: '',
+                  index: 0,
+                  url: buildSearchUrl(''),
+                }}
+              />
+            </Flex>
+          </Flex>
+        )
       )}
       {!loading && searchCards.length === 0 && latestSearches.length > 0 && (
         <Flex flexFlow="column" gap={4} py={4}>

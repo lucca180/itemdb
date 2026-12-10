@@ -5,8 +5,8 @@
     "version": "2.0.1",
     "description": "OpenAPI document for /api/v2.",
     "license": {
-      "name": "MPL-2.0",
-      "url": "https://www.mozilla.org/en-US/MPL/2.0/"
+      "name": "CC BY-NC-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
     }
   },
   "servers": [

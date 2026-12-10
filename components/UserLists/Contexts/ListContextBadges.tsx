@@ -80,7 +80,8 @@ function FooterButton({
   return (
     <Flex
       as="button"
-      mt={1}
+      // pinned to the bottom of the card when a taller sibling stretches the row
+      mt="auto"
       mx={-3}
       mb={-2}
       px={3}

@@ -188,17 +188,22 @@ const LoginModal = (props: LoginModalProps) => {
                 )}
 
                 {!isSent && needsConfirmation && (
-                  <Alert.Root status="warning" variant="subtle" borderRadius="md" size="sm">
-                    <Alert.Indicator />
-                    <Alert.Content>
-                      <Alert.Title>
-                        <Box as="span" fontFamily="mono" wordBreak="break-all">
-                          {cred.trim()}
-                        </Box>
-                      </Alert.Title>
-                      <Alert.Description>{t('Login.new-account-confirm')}</Alert.Description>
-                    </Alert.Content>
-                  </Alert.Root>
+                  <>
+                    <Alert.Root status="warning" variant="subtle" borderRadius="md" size="sm">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Title>
+                          <Box as="span" fontFamily="mono" wordBreak="break-all">
+                            {cred.trim()}
+                          </Box>
+                        </Alert.Title>
+                        <Alert.Description>{t('Login.new-account-confirm')}</Alert.Description>
+                      </Alert.Content>
+                    </Alert.Root>
+                    <Text color="gray.400" fontSize="xs" textAlign="center">
+                      {t('Login.new-account-age')}
+                    </Text>
+                  </>
                 )}
               </Center>
 

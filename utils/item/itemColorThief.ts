@@ -9,6 +9,7 @@ import type { Items } from '@prisma/generated/client';
 import type { ColorType, ItemData } from '@types';
 import prisma from '@utils/prisma';
 import { getLabCell } from '@utils/item/labCell';
+import { normalizeMainLightness } from '@utils/normalizeMainLightness';
 
 // Same heuristic as utils/wp/getArticlePalette.ts: only treat a candidate as a distinct
 // secondary color when it's actually different enough from the dominant one; otherwise a
@@ -16,18 +17,7 @@ import { getLabCell } from '@utils/item/labCell';
 const MIN_HUE_DIFF = 20;
 const MIN_LIGHTNESS_DIFF = 20;
 
-// `main`'s background wash needs to stay visible over the card's dark background but not
-// blow out to near-white either — clamp its HSL lightness into a legible band.
-const MIN_MAIN_LIGHTNESS = 30;
-const MAX_MAIN_LIGHTNESS = 75;
-
 const MIN_SATURATION = 0.15; // 15%
-
-function normalizeMainLightness(color: ColorInstance): ColorInstance {
-  const lightness = color.lightness();
-  const clamped = Math.min(Math.max(lightness, MIN_MAIN_LIGHTNESS), MAX_MAIN_LIGHTNESS);
-  return clamped === lightness ? color : color.lightness(clamped);
-}
 
 type ItemColorRowType = 'main' | 'secondary' | ColorType;
 

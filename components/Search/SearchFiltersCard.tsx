@@ -1,10 +1,9 @@
-/* eslint-disable  */
 import { HStack, Button, Box, Text } from '@chakra-ui/react';
 import CardBase from '../Card/CardBase';
 import SearchFilters from './SearchFilters';
 import { SearchFilters as SearchFiltersType, SearchStats } from '../../types';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BsCheck2 } from 'react-icons/bs';
 import { countActiveFilters, getChangedFilterKeys } from '@utils/parseFilters';
 
@@ -21,13 +20,20 @@ const SearchFilterCard = (props: Props) => {
   const t = useTranslations();
   const { stats, isColorSearch, onChange, resetFilters } = props;
   const [filters, setFilters] = useState<SearchFiltersType>(props.filters);
+  const [prevPropsFilters, setPrevPropsFilters] = useState<SearchFiltersType>(props.filters);
+  // The footer only starts following the screen after the user edits a filter in the sidebar.
+  const [isFooterSticky, setIsFooterSticky] = useState(false);
 
-  useEffect(() => {
+  if (prevPropsFilters !== props.filters) {
+    setPrevPropsFilters(props.filters);
     setFilters(props.filters);
-  }, [props.filters]);
+  }
 
   const handleChange = (newFilters: SearchFiltersType) => {
     setFilters(newFilters);
+    if (getChangedFilterKeys(newFilters, props.filters).length > 0 && !isFooterSticky) {
+      setIsFooterSticky(true);
+    }
     onChange?.(newFilters);
   };
 
@@ -35,11 +41,13 @@ const SearchFilterCard = (props: Props) => {
     props.applyFilters(filters);
   };
 
-  const pendingChanges = getChangedFilterKeys(filters, props.filters).length;
+  const handleReset = () => {
+    setIsFooterSticky(false);
+    resetFilters();
+  };
 
-  // The footer only starts following the screen after the first change, then keeps doing so.
-  const [isFooterSticky, setIsFooterSticky] = useState(false);
-  if (pendingChanges > 0 && !isFooterSticky) setIsFooterSticky(true);
+  const pendingChanges = getChangedFilterKeys(filters, props.filters).length;
+  const activeFilterCount = countActiveFilters(props.filters);
 
   return (
     <>
@@ -91,14 +99,20 @@ const SearchFilterCard = (props: Props) => {
           ) : (
             <HStack justifyContent="space-between" minH="32px">
               <Text fontSize="xs" color="gray.300">
-                {countActiveFilters(props.filters) > 0 && (
+                {activeFilterCount > 0 && (
                   <>
                     <BsCheck2 style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
                     {t('Search.filters-applied')}
                   </>
                 )}
               </Text>
-              <Button variant="ghost" onClick={resetFilters} colorPalette="gray" size="sm">
+              <Button
+                variant="ghost"
+                onClick={handleReset}
+                disabled={activeFilterCount === 0}
+                colorPalette="gray"
+                size="sm"
+              >
                 {t('General.reset')}
               </Button>
             </HStack>
