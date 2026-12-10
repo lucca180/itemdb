@@ -193,29 +193,49 @@ export const StatTile = ({ value, label }: { value: string; label: string }) => 
   </Flex>
 );
 
+type StampSpot = { left: number; top: number; size: number; rotate: number };
+
+/** Where the stamps go on the intro, by how many there are: not everyone bought 5 different items. */
+const INTRO_STAMPS: Record<number, StampSpot[]> = {
+  1: [{ left: 100, top: 45, size: 140, rotate: -5 }],
+  2: [
+    { left: 36, top: 36, size: 110, rotate: -7 },
+    { left: 194, top: 78, size: 110, rotate: 5 },
+  ],
+  3: [
+    { left: 22, top: 18, size: 90, rotate: -8 },
+    { left: 228, top: 30, size: 90, rotate: 5 },
+    { left: 126, top: 128, size: 90, rotate: -3 },
+  ],
+  4: [
+    { left: 46, top: 18, size: 80, rotate: -8 },
+    { left: 206, top: 6, size: 80, rotate: 5 },
+    { left: 58, top: 138, size: 80, rotate: 6 },
+    { left: 212, top: 134, size: 80, rotate: -6 },
+  ],
+  5: [
+    { left: 18, top: 24, size: 80, rotate: -8 },
+    { left: 140, top: 4, size: 80, rotate: 5 },
+    { left: 252, top: 40, size: 72, rotate: -3 },
+    { left: 70, top: 140, size: 72, rotate: 6 },
+    { left: 200, top: 148, size: 72, rotate: -6 },
+  ],
+};
+
 export const IntroSlide = ({ data }: SlideProps) => {
   const t = useTranslations('RestockReview');
   const f = useReviewFormat();
-  const [a, b, c, d, e] = data.topBought;
+  const items = data.topBought.slice(0, 5);
+  const spots = INTRO_STAMPS[items.length] ?? [];
 
   return (
     <>
       <Box position="relative" h="250px" mt="8px">
-        <Box position="absolute" left="18px" top="24px">
-          <StampImage item={a} size={80} rotate={-8} />
-        </Box>
-        <Box position="absolute" left="140px" top="4px">
-          <StampImage item={b} size={80} rotate={5} />
-        </Box>
-        <Box position="absolute" left="252px" top="40px">
-          <StampImage item={c} size={72} rotate={-3} />
-        </Box>
-        <Box position="absolute" left="70px" top="140px">
-          <StampImage item={d} size={72} rotate={6} />
-        </Box>
-        <Box position="absolute" left="200px" top="148px">
-          <StampImage item={e} size={72} rotate={-6} />
-        </Box>
+        {spots.map(({ left, top, size, rotate }, i) => (
+          <Box key={items[i].name} position="absolute" left={`${left}px`} top={`${top}px`}>
+            <StampImage item={items[i]} size={size} rotate={rotate} />
+          </Box>
+        ))}
       </Box>
       <Flex direction="column" gap="12px">
         <Display size="64px" lineHeight="0.95">
@@ -264,9 +284,12 @@ export const HoursSlide = ({ data, theme }: SlideProps) => {
         {hoursText}
       </Text>
       <Grid templateColumns="repeat(3, minmax(0, 1fr))" gap="8px" mt="8px">
-        <StatTile value={f.number(data.sessions)} label={t('sessions')} />
-        <StatTile value={f.number(data.shops)} label={t('shops-visited')} />
-        <StatTile value={f.number(data.refreshes)} label={t('refreshes')} />
+        <StatTile value={f.number(data.sessions)} label={t('sessions', { count: data.sessions })} />
+        <StatTile value={f.number(data.shops)} label={t('shops-visited', { count: data.shops })} />
+        <StatTile
+          value={f.number(data.refreshes)}
+          label={t('refreshes', { count: data.refreshes })}
+        />
       </Grid>
     </>
   );
@@ -485,9 +508,12 @@ export const FastestSlide = ({ data, theme }: SlideProps) => {
           <Text>{t('fastest-bought')}</Text>
         </Flex>
       </Flex>
-      <Text fontSize="14px" color={theme.muted}>
-        {t('fastest-avg', { seconds: formatSeconds(data.avgReactionSeconds) })}
-      </Text>
+      {/* the average counts the clicks on lost items too, so it can be below the fastest buy */}
+      {data.avgReactionSeconds >= seconds && (
+        <Text fontSize="14px" color={theme.muted}>
+          {t('fastest-avg', { seconds: formatSeconds(data.avgReactionSeconds) })}
+        </Text>
+      )}
     </>
   );
 };
@@ -544,7 +570,7 @@ export const LossSlide = ({ data, theme }: SlideProps) => {
         </Text>
       </Flex>
       <Flex direction="column" gap="2px" align="center">
-        <Text fontSize="18px" fontWeight={700}>
+        <Text fontSize="18px" fontWeight={700} textAlign="center">
           {item.name}
         </Text>
         {/* lost items without any itemdb price */}
@@ -649,10 +675,12 @@ export const HeatmapSlide = ({ data, theme }: SlideProps) => {
           </Text>
           <Display size="24px">{t('streak-value', { days: streak.length })}</Display>
           <Text fontSize="12px" color={theme.muted}>
-            {t('date-range', {
-              start: f.day(addDaysIso(data.periodStart, streak.start)),
-              end: f.day(addDaysIso(data.periodStart, streak.end)),
-            })}
+            {streak.length > 1
+              ? t('date-range', {
+                  start: f.day(addDaysIso(data.periodStart, streak.start)),
+                  end: f.day(addDaysIso(data.periodStart, streak.end)),
+                })
+              : f.day(addDaysIso(data.periodStart, streak.start))}
           </Text>
         </Flex>
         {data.bestDay && (

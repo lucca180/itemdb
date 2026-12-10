@@ -419,7 +419,10 @@ export const ShareCard = ({ data, innerRef }: ShareCardProps) => {
                 <ShareStatCell
                   label={t('story-bought')}
                   value={`${f.compact(data.totalBoughtValue)} NP`}
-                  sub={t('story-refreshes', { count: f.compact(data.refreshes) })}
+                  sub={t('story-refreshes', {
+                    count: data.refreshes,
+                    value: f.compact(data.refreshes),
+                  })}
                 />
                 <ShareStatCell
                   label={t('story-top-shop')}
