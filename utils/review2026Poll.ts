@@ -19,9 +19,9 @@ export const REVIEW_2026_POLL_OPTIONS = [
     image: 'https://images.neopets.com/items/seasonal_pea.gif',
   },
   {
-    id: 'coffee-marshmallows',
-    name: 'Coffee and Marshmallows',
-    image: 'https://images.neopets.com/items/coffeandmarsh.gif',
+    id: 'donna-stamp',
+    name: 'ARGH!!!! DONNA STAMP',
+    image: 'https://images.neopets.com/items/stamp_hal_scary.gif',
   },
 ] as const;
 

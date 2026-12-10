@@ -25,7 +25,7 @@ describe('/api/review-2026/poll', () => {
       counts: {
         'cool-negg': 0,
         'seasonal-pea': 0,
-        'coffee-marshmallows': 0,
+        'donna-stamp': 0,
       },
       total: 0,
     });
@@ -44,7 +44,7 @@ describe('/api/review-2026/poll', () => {
       counts: {
         'cool-negg': 0,
         'seasonal-pea': 1,
-        'coffee-marshmallows': 0,
+        'donna-stamp': 0,
       },
       total: 1,
     });
@@ -53,7 +53,7 @@ describe('/api/review-2026/poll', () => {
       new Request('http://localhost/api/review-2026/poll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ option: 'coffee-marshmallows' }),
+        body: JSON.stringify({ option: 'donna-stamp' }),
       })
     );
     expect(post2.status).toBe(200);
@@ -61,7 +61,7 @@ describe('/api/review-2026/poll', () => {
       counts: {
         'cool-negg': 0,
         'seasonal-pea': 1,
-        'coffee-marshmallows': 1,
+        'donna-stamp': 1,
       },
       total: 2,
     });
@@ -71,7 +71,7 @@ describe('/api/review-2026/poll', () => {
       counts: {
         'cool-negg': 0,
         'seasonal-pea': 1,
-        'coffee-marshmallows': 1,
+        'donna-stamp': 1,
       },
       total: 2,
     });
