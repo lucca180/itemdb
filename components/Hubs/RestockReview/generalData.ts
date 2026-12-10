@@ -4,7 +4,7 @@ import { ReviewItem } from './mockData';
 /**
  * Data for the "General" chapter of the Review: Neopia and itemdb in the year, the same for everyone.
  * The 2026 values live in app/[locale]/review/general-2026.json, written by the read-only script
- * scripts/review-2026-general/build.ts (see docs/restock-review-2026.md). It runs again from Dec 7
+ * scripts/review-2026-general/build.ts. It runs again from Dec 7
  * with the data that arrived up to the final cutoff, Dec 6.
  */
 
