@@ -94,7 +94,7 @@ async function loadReviewPageState(searchParams: ReviewPageProps['searchParams']
 export default function ReviewPage({ searchParams }: ReviewPageProps) {
   return (
     <Suspense fallback={<AppServerLayoutSkeleton />}>
-      <SetMainColor color="#183829eb" />
+      <SetMainColor color="#D2FF72" />
       <ReviewPageContent searchParams={searchParams} />
     </Suspense>
   );
