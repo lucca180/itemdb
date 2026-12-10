@@ -15,6 +15,66 @@ export const compareShopRankingEntries = (a: ShopRankingEntry, b: ShopRankingEnt
   return b.estRevenue - a.estRevenue;
 };
 
+export type TimeInterval = [start: number, end: number];
+
+/**
+ * Total time covered by the intervals, counting overlaps only once.
+ * Sessions in simultaneous tabs overlap, so summing them inflates the time spent restocking.
+ */
+export const getMergedDuration = (intervals: TimeInterval[]) => {
+  const sorted = intervals.filter(([start, end]) => end > start).sort((a, b) => a[0] - b[0]);
+
+  let total = 0;
+  let currentStart = 0;
+  let currentEnd = -Infinity;
+
+  for (const [start, end] of sorted) {
+    if (start > currentEnd) {
+      if (currentEnd > currentStart) total += currentEnd - currentStart;
+      currentStart = start;
+      currentEnd = end;
+    } else if (end > currentEnd) {
+      currentEnd = end;
+    }
+  }
+
+  if (currentEnd > currentStart) total += currentEnd - currentStart;
+
+  return total;
+};
+
+/** Longest gap between refreshes that still counts as time spent restocking */
+export const MAX_IDLE_GAP = 5 * 60 * 1000;
+
+/**
+ * Splits a session into the stretches where the user was refreshing.
+ * Gaps longer than `maxGap` (a tab left open, a break) are left out.
+ */
+export const getSessionActiveIntervals = (
+  startedAt: number,
+  endedAt: number,
+  refreshes: number[],
+  maxGap = MAX_IDLE_GAP
+): TimeInterval[] => {
+  const points = [startedAt, ...refreshes, endedAt].sort((a, b) => a - b);
+  const intervals: TimeInterval[] = [];
+
+  let start = points[0];
+  let end = points[0];
+
+  for (const point of points.slice(1)) {
+    if (point - end > maxGap) {
+      if (end > start) intervals.push([start, end]);
+      start = point;
+    }
+    end = point;
+  }
+
+  if (end > start) intervals.push([start, end]);
+
+  return intervals;
+};
+
 export const getShopRankingMetric = (entry: ShopRankingEntry) => ({
   amount: entry.estProfit ?? entry.estRevenue,
   isProfit: entry.estProfit !== null,

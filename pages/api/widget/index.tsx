@@ -59,5 +59,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   res.setHeader('Content-Type', 'text/plain');
+  res.setHeader('Cache-Control', 'public, s-maxage=600');
   res.status(200).send(html);
 }
