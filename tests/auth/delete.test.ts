@@ -85,13 +85,14 @@ describe('POST /api/auth/delete', () => {
     expect(where.OR).toEqual([{ user_id: USER.id }, { email: USER.email }]);
   });
 
-  test('does not write the user id or email to the log', async () => {
+  test('logs the deleted id as the subject, never the email', async () => {
     await run(USER.email);
 
     expect(createLogMock).toHaveBeenCalledTimes(1);
-    const log = JSON.stringify(createLogMock.mock.calls[0]);
-    expect(log).not.toContain(USER.id);
-    expect(log).not.toContain(USER.email);
+    const [type, , subjectId, uid] = createLogMock.mock.calls[0];
+    expect([type, subjectId]).toEqual(['deleteUser', USER.id]);
+    expect(uid).toBeUndefined(); // the user row is gone, so it can't be the author
+    expect(JSON.stringify(createLogMock.mock.calls[0])).not.toContain(USER.email);
   });
 
   test('touches nothing for a wrong email or an admin', async () => {

@@ -27,10 +27,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     void invalidateCachedUser(user.id);
 
-    await LogService.createLog('deleteUser', {
-      movedOfficialLists: officialLists.count,
-      movedNcTrades: ncTrades.count,
-    });
+    // the id no longer links to anyone, but tells which accounts to delete again after a restore
+    await LogService.createLog(
+      'deleteUser',
+      {
+        movedOfficialLists: officialLists.count,
+        movedNcTrades: ncTrades.count,
+      },
+      user.id
+    );
 
     res.setHeader(
       'Set-Cookie',
