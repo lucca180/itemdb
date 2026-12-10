@@ -16,6 +16,12 @@ import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { routing } from '@utils/locales';
 import prisma from '@utils/prisma';
 
+const REVIEW_OG_IMAGE = {
+  url: 'https://itemdb.com.br/hub/review-2026.png',
+  width: 1200,
+  height: 630,
+};
+
 type ReviewPageProps = {
   searchParams: Promise<{ preview?: string; as?: string }>;
 };
@@ -23,11 +29,21 @@ type ReviewPageProps = {
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('ReviewLanding');
 
-  return await getStaticAppMetadata({
-    title: t('seo-title', { year: REVIEW_YEAR }),
+  const title = t('seo-title', { year: REVIEW_YEAR });
+  const metadata = await getStaticAppMetadata({
+    title,
     description: t('seo-description', { year: REVIEW_YEAR }),
     pathname: '/review',
   });
+
+  return {
+    ...metadata,
+    twitter: { ...metadata.twitter, card: 'summary_large_image' },
+    openGraph: {
+      ...metadata.openGraph,
+      images: [{ ...REVIEW_OG_IMAGE, alt: title }],
+    },
+  };
 }
 
 async function loadReviewPageState(searchParams: ReviewPageProps['searchParams']) {
