@@ -2379,7 +2379,16 @@
     "story-scores": "Percentil na comunidade",
     "story-restocking": "Restocando",
     "story-sessions": "Sessões",
-    "story-most-valuable": "Compra mais valiosa"
+    "story-most-valuable": "Compra mais valiosa",
+    "story-hours": "HORAS",
+    "story-bought": "COMPRADO",
+    "story-top-shop": "LOJA #1",
+    "story-fastest": "MAIS RÁPIDA",
+    "story-reaction": "REAÇÃO",
+    "story-top-buy": "COMPRA #1",
+    "story-favorite": "FAVORITO",
+    "story-refreshes": "{count} refreshes",
+    "story-streak": "{active}/{total}d · {streak}d sequência"
   },
   "ReviewGeneral": {
     "seo-title": "itemdb Review {year}",

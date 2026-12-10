@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, Flex, Grid, Image, Text } from '@chakra-ui/react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { getShopkeeperImage, restockShopInfo } from '@utils/utils';
 import {
@@ -26,14 +26,44 @@ const shopName = (id: number) => restockShopInfo[String(id)]?.name ?? '';
 export const formatReviewHours = (format: ReturnType<typeof useFormatter>, hours: number) =>
   hours < 1 ? `< ${format.number(1)}` : format.number(hours);
 
+// Neopets players write 984k, 1.5m and 2b, not "984 mil" or "1,5 mi" like Intl's compact notation
+const COMPACT_UNITS: Record<'pt' | 'en', [number, string][]> = {
+  pt: [
+    [1e12, ' tri'],
+    [1e9, ' bi'],
+    [1e6, 'm'],
+    [1e3, 'k'],
+  ],
+  en: [
+    [1e12, 't'],
+    [1e9, 'b'],
+    [1e6, 'm'],
+    [1e3, 'k'],
+  ],
+};
+
 // review dates are calendar days, so format them in UTC to avoid shifting a day
 export const useReviewFormat = () => {
   const format = useFormatter();
+  const locale = useLocale();
+  const units = COMPACT_UNITS[locale.startsWith('pt') ? 'pt' : 'en'];
+
+  const compactWith = (value: number, maximumFractionDigits: number) => {
+    const unit = units.find(([size]) => Math.abs(value) >= size);
+    if (!unit) return format.number(value, { maximumFractionDigits: 0 });
+    const scaled = value / unit[0];
+    // 984k reads better than 984.2k; decimals only help below 100 (1.1m, 28.4 bi)
+    const digits = Math.abs(scaled) >= 100 ? 0 : maximumFractionDigits;
+    return `${format.number(scaled, { maximumFractionDigits: digits })}${unit[1]}`;
+  };
 
   return {
     number: (value: number) => format.number(value),
     hours: (value: number) => formatReviewHours(format, value),
     percent: (value: number) => format.number(value / 100, { style: 'percent' }),
+    seconds: (value: number) => `${format.number(value, { maximumFractionDigits: 1 })}s`,
+    compact: (value: number) => compactWith(value, 1),
+    compactInt: (value: number) => compactWith(value, 0),
     day: (iso: string) =>
       format.dateTime(new Date(`${iso}T12:00:00Z`), {
         day: 'numeric',

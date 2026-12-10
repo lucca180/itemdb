@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import {
   MouseEvent,
   ReactNode,
+  Ref,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -59,20 +60,13 @@ const SHARE_ACTIONS = [
   { action: 'share', Icon: FaShareAlt },
 ] as const;
 
-// elements with this attribute (progress bar, buttons) are left out of the shared image
-const SHARE_EXCLUDE = 'data-share-exclude';
-const shareExclude = { [SHARE_EXCLUDE]: '' };
+const shareImageOptions = { width: SLIDE_WIDTH, height: SLIDE_HEIGHT };
 
-const shareImageOptions = {
-  width: SLIDE_WIDTH,
-  height: SLIDE_HEIGHT,
-  // the slide is scaled to fit the screen; the image is always drawn at the base size
-  style: { transform: 'none' },
-  filter: (node: HTMLElement) => !(node instanceof HTMLElement && node.hasAttribute(SHARE_EXCLUDE)),
-};
-
-/** Shrinks the slide content when it's taller than the room left, so the buttons never overflow. */
-const FitContent = ({ children }: { children: ReactNode }) => {
+/**
+ * Shrinks the slide content when it's taller than the room left, so the buttons never overflow.
+ * `margin` is the room left above and below it, which gives way when the content needs it.
+ */
+const FitContent = ({ children, margin = 0 }: { children: ReactNode; margin?: number }) => {
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(1);
@@ -95,23 +89,73 @@ const FitContent = ({ children }: { children: ReactNode }) => {
   }, []);
 
   return (
-    <Box ref={outerRef} flex="1" minH={0}>
+    <Flex ref={outerRef} direction="column" flex="1" minH={0}>
+      <Box flex={`0 1 ${margin}px`} />
       <Flex
         ref={innerRef}
         direction="column"
         gap="16px"
-        // lets a slide block grow into the free room (the type image)
-        minH="100%"
+        // fills the free room, so a block can be pinned to the bottom (the type scores)
+        flex="1 0 auto"
         transform={ratio < 1 ? `scale(${ratio})` : undefined}
         transformOrigin="top center"
       >
         {children}
       </Flex>
-    </Box>
+      <Box flex={`0 1 ${margin}px`} />
+    </Flex>
   );
 };
 
-// below this width the slide fills the screen edge to edge, like a phone story
+const BrandLabel = ({ brand, color }: { brand: string; color: string }) => (
+  <Flex align="center" gap="8px">
+    <Image src="/logo_icon.svg" alt="" w="22px" h="22px" />
+    <Text className={pixelFont.className} fontSize="11px" letterSpacing="0.06em" color={color}>
+      {brand}
+    </Text>
+  </Flex>
+);
+
+/**
+ * Off-screen copy of a slide at the base size, without the progress bar and the buttons: the
+ * shared image is always 9:16, while the slide on phones is as tall as the screen. It stays mounted
+ * and only the content changes, because `useToPng` keeps the first element it gets.
+ */
+const ShareFrame = ({
+  frameRef,
+  theme,
+  brand,
+  children,
+}: {
+  frameRef: Ref<HTMLDivElement>;
+  theme: SlideThemeColors;
+  brand: string;
+  children: ReactNode;
+}) => (
+  <Box position="fixed" top={0} left="-9999px" pointerEvents="none" aria-hidden inert>
+    <Flex
+      ref={frameRef}
+      className={bodyFont.className}
+      w={`${SLIDE_WIDTH}px`}
+      h={`${SLIDE_HEIGHT}px`}
+      p="20px 22px"
+      // the room of the buttons, so the content has the same 549px as on the 9:16 slide
+      pb="111px"
+      direction="column"
+      gap="16px"
+      bg={theme.bg}
+      color={theme.fg}
+      overflow="hidden"
+    >
+      <Flex align="center" minH="24px">
+        <BrandLabel brand={brand} color={theme.accent} />
+      </Flex>
+      {children}
+    </Flex>
+  </Box>
+);
+
+// below this width the slide fills the whole screen, like a phone story
 const NARROW_BREAKPOINT = 500;
 const SIDE_GAP = 32;
 const TOP_GAP = 44;
@@ -158,7 +202,8 @@ export const StoriesPlayer = ({
     imageOptions: shareImageOptions,
     trackData: { image: 'slide', slide: index + 1 },
   });
-  const [scale, setScale] = useState(1);
+  // `height` is in slide units, before the scale
+  const [{ scale, height }, setSize] = useState({ scale: 1, height: SLIDE_HEIGHT });
   const [isNarrow, setIsNarrow] = useState(false);
 
   const story = stories[index];
@@ -168,14 +213,23 @@ export const StoriesPlayer = ({
   const canShare = !!share && story.shareable !== false;
   const isSharing = canShare && shareIndex === index;
 
-  // full screen: the slide takes all the height on desktop and all the width on phones
+  // full screen: 9:16 with all the height on desktop, and the exact screen size on phones
   useEffect(() => {
     const update = () => {
-      const narrow = window.innerWidth < NARROW_BREAKPOINT;
+      const { innerWidth, innerHeight } = window;
+      const narrow = innerWidth < NARROW_BREAKPOINT;
       setIsNarrow(narrow);
-      const byWidth = (window.innerWidth - (narrow ? 0 : SIDE_GAP)) / SLIDE_WIDTH;
-      const byHeight = (window.innerHeight - (narrow ? 0 : TOP_GAP + BOTTOM_GAP)) / SLIDE_HEIGHT;
-      setScale(Math.min(byWidth, byHeight));
+
+      if (narrow) {
+        const byWidth = innerWidth / SLIDE_WIDTH;
+        // rounded up so no sliver of the backdrop shows at the bottom
+        setSize({ scale: byWidth, height: Math.ceil(innerHeight / byWidth) });
+        return;
+      }
+
+      const byWidth = (innerWidth - SIDE_GAP) / SLIDE_WIDTH;
+      const byHeight = (innerHeight - TOP_GAP - BOTTOM_GAP) / SLIDE_HEIGHT;
+      setSize({ scale: Math.min(byWidth, byHeight), height: SLIDE_HEIGHT });
     };
 
     update();
@@ -246,13 +300,12 @@ export const StoriesPlayer = ({
       >
         <Box
           w={`${SLIDE_WIDTH * scale}px`}
-          h={`${SLIDE_HEIGHT * scale}px`}
+          h={`${height * scale}px`}
           borderRadius={isNarrow ? 0 : '16px'}
           overflow="hidden"
           boxShadow="0 24px 80px rgba(0, 0, 0, 0.5)"
         >
           <Flex
-            ref={shareRef}
             role="region"
             aria-roledescription="carousel"
             aria-label={t('slide-label', { current: index + 1, total: stories.length })}
@@ -260,7 +313,7 @@ export const StoriesPlayer = ({
             onClick={handleTap}
             className={bodyFont.className}
             w={`${SLIDE_WIDTH}px`}
-            h={`${SLIDE_HEIGHT}px`}
+            h={`${height}px`}
             transform={`scale(${scale})`}
             transformOrigin="top left"
             p="20px 22px"
@@ -273,7 +326,7 @@ export const StoriesPlayer = ({
             userSelect="none"
             outline="none"
           >
-            <Flex gap="4px" aria-hidden {...shareExclude}>
+            <Flex gap="4px" aria-hidden>
               {stories.map((_, i) => (
                 <Box
                   key={i}
@@ -286,17 +339,7 @@ export const StoriesPlayer = ({
               ))}
             </Flex>
             <Flex align="center" justify="space-between" minH="24px">
-              <Flex align="center" gap="8px">
-                <Image src="/logo_icon.svg" alt="" w="22px" h="22px" />
-                <Text
-                  className={pixelFont.className}
-                  fontSize="11px"
-                  letterSpacing="0.06em"
-                  color={theme.accent}
-                >
-                  {brand}
-                </Text>
-              </Flex>
+              <BrandLabel brand={brand} color={theme.accent} />
               <Flex align="center" gap="12px">
                 {canShare && (
                   <IconButton
@@ -306,7 +349,6 @@ export const StoriesPlayer = ({
                     minW="auto"
                     aria-label={t('share-slide')}
                     onClick={() => setShareIndex(isSharing ? null : index)}
-                    {...shareExclude}
                   >
                     <FaShareAlt />
                   </IconButton>
@@ -319,7 +361,6 @@ export const StoriesPlayer = ({
                     minW="auto"
                     aria-label={t('close')}
                     onClick={onExit}
-                    {...shareExclude}
                   >
                     <FaTimes />
                   </IconButton>
@@ -333,9 +374,11 @@ export const StoriesPlayer = ({
               </Flex>
             </Flex>
             {/* keyed so slides with local state (quiz, badge) reset when revisited */}
-            <FitContent key={index}>{story.render(theme)}</FitContent>
+            <FitContent key={index} margin={Math.max(0, (height - SLIDE_HEIGHT) / 2)}>
+              {story.render(theme)}
+            </FitContent>
             {isSharing && (
-              <Flex gap="8px" align="center" {...shareExclude}>
+              <Flex gap="8px" align="center">
                 {SHARE_ACTIONS.map(({ action, Icon }) => (
                   <Button
                     key={action}
@@ -365,12 +408,7 @@ export const StoriesPlayer = ({
                 </IconButton>
               </Flex>
             )}
-            <Flex
-              justify="space-between"
-              align="center"
-              display={isSharing ? 'none' : 'flex'}
-              {...shareExclude}
-            >
+            <Flex justify="space-between" align="center" display={isSharing ? 'none' : 'flex'}>
               {isFirst ? (
                 <Box />
               ) : (
@@ -415,6 +453,9 @@ export const StoriesPlayer = ({
           </Flex>
         </Box>
       </Box>
+      <ShareFrame frameRef={shareRef} theme={theme} brand={brand}>
+        {isSharing && <FitContent key={index}>{story.render(theme)}</FitContent>}
+      </ShareFrame>
     </Flex>
   );
 };
