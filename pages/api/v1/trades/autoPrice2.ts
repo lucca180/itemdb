@@ -115,7 +115,6 @@ export const autoPriceTrades2 = async (tradeRaw: (Trades & { items: TradeItems[]
     subject_id: t.trade_id,
     user_id: AUTO_PRICE_UID,
     json: JSON.stringify({
-      ip: 'auto',
       pageRef: 'auto',
       auto_ref: originalId,
       content: { trade: omitOwnerHash(t) },

@@ -40,7 +40,7 @@ export const submitMailFeedback = async (
       <b>feedback_id</b>: ${id} |
       ${subject_id ? `<b>subject_id</b>: ${subject_id} | ` : ''}
       <b>pageRef</b>: ${pageRefLink(data.pageRef)} |
-      <b>ip</b>: ${data.ip} |
+      ${data.ip ? `<b>ip</b>: ${data.ip} | ` : ''}
       ${data.content.userAgent ? `<b>userAgent</b>: ${data.content.userAgent}<br/><br/>` : ''}
       </small>
     `,

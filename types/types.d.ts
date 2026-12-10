@@ -668,7 +668,8 @@ export type EditItemFeedbackJSON = {
 };
 
 export type FeedbackParsed = {
-  ip: string;
+  /** @deprecated only in old rows, use `Feedbacks.ip_address` */
+  ip?: string;
   pageRef: string;
   content: any;
   auto_ref?: number;

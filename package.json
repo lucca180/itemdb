@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Neopets Open Source Item Database",
   "keywords": [],
-  "license": "MPL-2.0",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "prepare": "husky install",
     "dev": "next dev --turbopack",

@@ -66,7 +66,6 @@ export async function POST(request: Request) {
         ip_address: ip ?? '1',
         votes: isAdmin ? FEEDBACK_VOTE_TARGET * 2 : getVoteMultiplier(user.xp),
         json: JSON.stringify({
-          ip: ip,
           pageRef: '/feedback/trades',
           content: { trade },
         }),

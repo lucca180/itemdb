@@ -292,12 +292,12 @@ export function getLayoutFooterColumns(t: LayoutTranslate): LayoutFooterColumn[]
       title: 'itemdb',
       links: [
         {
-          label: `${t('Layout.privacy-policy')} (Feb 2026)`,
+          label: `${t('Layout.privacy-policy')} (Dec 2026)`,
           href: '/privacy',
           trackEventLabel: 'privacy-policy',
         },
         {
-          label: t('Layout.terms-of-use'),
+          label: `${t('Layout.terms-of-use')} (Dec 2026)`,
           href: '/terms',
           trackEventLabel: 'terms-of-use',
         },

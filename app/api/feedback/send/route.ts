@@ -57,7 +57,6 @@ export async function POST(request: Request) {
 
   const ip = getClientIp(request);
   const obj = {
-    ip: ip,
     pageRef: pageInfo,
     content: parsed,
   };

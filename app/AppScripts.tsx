@@ -1,18 +1,12 @@
 import Script from 'next/script';
+import { UMAMI_BEFORE_SEND_SCRIPT } from '@utils/umamiBeforeSend';
 
 export function AppScripts() {
   return (
     <>
       {/* Must exist before Umami runs (lazyOnload). */}
       <Script id="pathOverwriter" strategy="afterInteractive">
-        {`function beforeSendHandler(type, payload) {
-            const url = payload.url;
-            if(['es', 'pt'].includes(url.split("/")[3])) {
-              payload.url = url.replace("/pt", "");
-            }
-
-            return payload;
-        }`}
+        {UMAMI_BEFORE_SEND_SCRIPT}
       </Script>
       <Script
         src={process.env.NEXT_PUBLIC_UMAMI_URL_2 + '/plutonita.js'}

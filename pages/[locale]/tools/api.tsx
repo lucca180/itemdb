@@ -285,7 +285,7 @@ const APIKeysPage = (props: APIKeysPageProps) => {
             By creating an API key, you agree to use our resources responsibly and follow our{' '}
             <Link asChild color="purple.400">
               <MainLink href="/terms" trackEvent="api-keys-link" trackEventLabel="terms">
-                Terms of Service
+                Terms of Use
               </MainLink>
             </Link>{' '}
             and{' '}

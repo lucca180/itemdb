@@ -3,6 +3,7 @@
 /* eslint-disable react/no-unescaped-entities */
 import { Flex, Heading, Link, List, Text } from '@chakra-ui/react';
 import HeaderCard from '@components/Card/HeaderCard';
+import MainLink from '@components/Utils/MainLink';
 
 export function PrivacyPageClient() {
   return (
@@ -15,13 +16,12 @@ export function PrivacyPageClient() {
         color="#7AB92A"
       >
         <Heading as="h1" size="lg">
-          Privacy Policy (Feb 2026)
+          Privacy Policy
         </Heading>
         <Text as="h2" fontSize={{ base: 'sm', md: 'md' }}>
-          itemdb collects some personal data during its use. No information is sold or used for
-          advertising.
+          What we collect, why we need it, and what you can do about it.
           <br />
-          Here we will detail more about how we collect, process, and use your data.
+          Last updated: December 9, 2026
         </Text>
       </HeaderCard>
       <Flex
@@ -30,78 +30,139 @@ export function PrivacyPageClient() {
         css={{ '& a': { color: '#7AB92A' }, b: { color: '#7AB92A' } }}
       >
         <Flex flexFlow="column" gap={3} maxW="1000px">
-          <Heading size="lg">What data do we collect and how we use it?</Heading>
           <Text>
-            We collect your email address when you choose to create an account. This info is used to
-            power features such as user lists. We may also collect your IP address when you visit
-            the site or use the itemdb API (such as when you use the itemdb's userscripts). We use
-            this info to help prevent abuse of the site and API. We also use your local storage to
-            store your preferences.
+            <b>In short:</b> we only collect what we need to run itemdb. We don't sell your data or
+            use it for advertising, and you can delete your account at any time.
           </Text>
-          <Text>
-            We also use third party services to help us run the site. These services may collect and
-            process data about your use of the site such as IP address and cookies. These services
-            include:
-          </Text>
-          <List.Root as="ul" gap={3} listStyle="disc" ps={6}>
+
+          <Heading size="lg">What we collect</Heading>
+          <List.Root as="ul" gap={2} listStyle="disc" ps={6}>
             <List.Item>
-              <Link href="https://www.cloudflare.com/">Cloudflare</Link>
-              <Text fontSize="sm" color="gray.400">
-                We use Cloudflare to help protect our site from attacks and to help speed up your
-                experience.
+              <Text>
+                <b>Your account:</b> your email, itemdb username, Neopets username and profile
+                details. We use your email to log you in and reply to you.
               </Text>
             </List.Item>
             <List.Item>
-              <Link href="https://sentry.io/" target="_blank" rel="noopener noreferrer">
-                Sentry
-              </Link>
-              <Text fontSize="sm" color="gray.400">
-                We use Sentry to help us track errors and crashes on the site.
+              <Text>
+                <b>What you send us:</b> lists, feedback, votes, suggestions and trade reports.
+                Feedback also includes the page you were on, your browser and your script versions,
+                so we can investigate problems.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Your IP address:</b> we store it with your account, API keys and the data you
+                submit, to prevent abuse.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>How the site is used:</b> pages visited, clicks, device type and approximate
+                location. These statistics are not linked to your account.
               </Text>
             </List.Item>
           </List.Root>
-          <Heading size="lg">Your Contributions and Creations</Heading>
           <Text>
-            You may choose to contribute to the site by using our Item Data Extractor script. This
-            script will allow you to extract data from the Neopets and upload it to the itemdb. This
-            data will be publicly available to all users of the site. No personally identifiable
-            information will be collected or stored by any of our scripts without your explicit
-            consent.
+            <b>Cookies and local storage</b> keep you logged in, remember your preferences and help
+            us block bots. We don't use advertising cookies.
           </Text>
           <Text>
-            You may also choose to create a user list. This list can be made public, unlisted or
-            private. Public lists will be visible to all users of the site. Unlisted lists will be
-            visible to all users that have the link. Private lists will only be visible to you. You
-            can choose to make your list public or private at any time. You can also choose to
-            delete your list at any time.
+            You must be at least 13 years old to create an itemdb account. If you believe a younger
+            child has created one, let us know and we will delete it.
+          </Text>
+
+          <Heading size="lg">What others can see</Heading>
+          <Text>
+            Your username, Neopets username, profile, achievements and the last day you used itemdb
+            may be visible to everyone. This helps users find active people to trade with.
           </Text>
           <Text>
-            Your Neopets username, if you set one, may be visible to all users of the site. This is
-            done to allow and facilitate item trades between itemdb users. We may also track and
-            display the last time you used the site. This is done to help other users to find active
-            users to trade with.
+            Public lists are visible to everyone, unlisted lists to anyone with the link, and
+            private lists are not shown to other users. You can change this or delete your lists at
+            any time, except for official lists, which only our team can change or delete.
+          </Text>
+
+          <Heading size="lg">Our scripts</Heading>
+          <Text>
+            <b>Item Data Extractor.</b> It sends us item data from the Neopets pages you visit, and
+            that data becomes public. We store your IP address with it, but never publish it. When a
+            page shows another player's username, we only receive its first three letters and a code
+            that lets us recognize listings from the same player.
           </Text>
           <Text>
-            Your lists may be labeled as "official" by the itemdb staff. This means that the list
-            curated by you has a public utility. Your itemdb username will be displayed as list
-            curator. All official lists will be visible to all users of the site. You cannot delete
-            an official list. If you wish to be removed from an official list, please contact us.
-          </Text>
-          <Heading size="lg">Account Deletion</Heading>
-          <Text>
-            You can delete your itemdb account at any time. This will remove every personal data we
-            have about you, including - but not limited to - your email address, lists and restock
-            sessions. This action is irreversible.
+            <b>Restock Tracker.</b> It saves your restock sessions on your device: the shops you
+            visit, when you refresh, the items you see, click and buy, and the prices you pay.
+            Nothing is sent to itemdb until you choose to import it.
           </Text>
           <Text>
-            Your personally identifiable contributions - such as Official Lists, Feedback, Trade
-            Pricing/Votes, NC Trade Reports, etc. - will be anonymized and kept on the site to
-            preserve their public utility.
+            Imported sessions are linked to your account and are not shown to other users. Only the
+            number of sessions you imported appears on your public profile. If an import fails, its
+            data may be sent to Sentry to help us fix the error. Your sessions are deleted when you
+            delete your account, or you can ask us to delete them at any time.
+          </Text>
+
+          <Heading size="lg">Services we use</Heading>
+          <List.Root as="ul" gap={2} listStyle="disc" ps={6}>
+            <List.Item>
+              <Text>
+                <b>Cloudflare:</b> protects and speeds up the site, blocks bots and stores files.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Sentry:</b> tells us about errors and slow pages. It may receive your IP address,
+                browser and details of the failed request.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Umami:</b> usage statistics, hosted by us.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Resend:</b> sends our emails, including login links and the feedback you send us.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Discord:</b> sends private notifications to our team, which may include your
+                itemdb username.
+              </Text>
+            </List.Item>
+            <List.Item>
+              <Text>
+                <b>Lebron:</b> receives the NC trades you report, along with your Neopets username.
+              </Text>
+            </List.Item>
+          </List.Root>
+          <Text>Some images load directly from Neopets, which may receive your IP address.</Text>
+
+          <Heading size="lg">Deleting your account</Heading>
+          <Text>
+            You can delete your account at any time, and this can't be undone. We delete your email,
+            profile, API keys, restock sessions, messages sent to our team and lists, except
+            official ones.
           </Text>
           <Text>
-            Logs containing your Ip Address might be kept for abuse prevention and security
-            purposes. These logs are not public and cannot be linked back to you or to your account
-            after deletion.
+            Official lists, price suggestions, votes and trade reports stay on itemdb without your
+            name, email or IP address. Copies may remain in our backups until they are replaced.
+            Reports already sent to Lebron are kept by them.
+          </Text>
+
+          <Heading size="lg">Questions and changes</Heading>
+          <Text>
+            Questions about your data, or want something corrected or deleted?{' '}
+            <Link asChild>
+              <MainLink href="/feedback">Send us feedback</MainLink>
+            </Link>
+            . We may update this policy, and the date at the top shows the latest version. See also
+            our{' '}
+            <Link asChild>
+              <MainLink href="/terms">Terms of Use</MainLink>
+            </Link>
+            .
           </Text>
         </Flex>
       </Flex>

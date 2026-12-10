@@ -5,6 +5,7 @@ import { DefaultSeo } from 'next-seo';
 import { getDefaultSEO } from '../utils/SEO';
 import { ProgressProvider } from '@bprogress/next/pages';
 import Script from 'next/script';
+import { UMAMI_BEFORE_SEND_SCRIPT } from '@utils/umamiBeforeSend';
 import { AuthProvider } from '../utils/auth';
 import { NextIntlClientProvider } from 'next-intl';
 import { useRouter } from 'next/router';
@@ -76,16 +77,7 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
               data-performance="true"
               defer
             />
-            <Script id="pathOverwriter">
-              {`function beforeSendHandler(type, payload) {
-                    const url = payload.url;
-                    if(['es', 'pt'].includes(url.split("/")[3])) {
-                      payload.url = url.replace("/pt", "");
-                    }
-
-                    return payload;
-                }`}
-            </Script>
+            <Script id="pathOverwriter">{UMAMI_BEFORE_SEND_SCRIPT}</Script>
           </AuthProvider>
         </NextIntlClientProvider>
       </Provider>
