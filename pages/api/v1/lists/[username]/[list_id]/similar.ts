@@ -61,64 +61,41 @@ export const getSimilarLists = async (list: UserList, limit: number) => {
       ORDER BY MATCH name AGAINST (${name} IN NATURAL LANGUAGE MODE) desc, MATCH description AGAINST (${name} IN NATURAL LANGUAGE MODE) desc, updatedAt desc
   `) as { internal_id: number }[];
 
-  const similarIds = similarIdsRaw
-    .map((x: { internal_id: number }) => x.internal_id)
-    .filter((id) => id !== list.internal_id);
+  const ids = similarIdsRaw
+    .map((x) => x.internal_id)
+    .filter((id) => id !== list.internal_id)
+    .slice(0, limit);
 
+  // Not enough matches by text: complete with lists of the same category, exact tags first.
+  if (ids.length < limit) {
+    const sameTag = await prisma.userList.findMany({
+      where: {
+        official: true,
+        OR: [
+          { official_tag: exactOfficialTag },
+          { official_tag: { contains: list.officialTag[0] } },
+        ],
+        NOT: { internal_id: { in: [list.internal_id, ...ids] } },
+      },
+      select: { internal_id: true, official_tag: true },
+    });
+
+    const isExact = (x: { official_tag: string | null }) => x.official_tag === exactOfficialTag;
+    sameTag.sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
+
+    ids.push(...sameTag.slice(0, limit - ids.length).map((x) => x.internal_id));
+  }
+
+  if (!ids.length) return [];
+
+  // Only the final lists are read, and without `items`: a common word in the name ("prizes")
+  // matches hundreds of lists, and loading their 100k+ items blocked the event loop for 1s+.
   const similarLists = await prisma.userList.findMany({
-    where: {
-      OR: [
-        {
-          internal_id: {
-            in: similarIds,
-          },
-        },
-        similarIds.length < limit
-          ? {
-              official: true,
-              OR: [
-                {
-                  official_tag: exactOfficialTag,
-                },
-                {
-                  official_tag: {
-                    contains: list.officialTag[0],
-                  },
-                },
-              ],
-              NOT: {
-                internal_id: list.internal_id,
-              },
-            }
-          : {},
-      ],
-    },
-    include: {
-      items: true,
-      user: true,
-    },
+    where: { internal_id: { in: ids } },
+    include: { user: true },
   });
 
-  if (!similarLists.length) return [];
-
-  similarLists.sort((a, b) => {
-    const aPos = similarIds.indexOf(a.internal_id);
-    const bPos = similarIds.indexOf(b.internal_id);
-
-    if (aPos === -1 && bPos === -1) {
-      const aExactTag = a.official_tag === exactOfficialTag;
-      const bExactTag = b.official_tag === exactOfficialTag;
-      if (aExactTag && !bExactTag) return -1;
-      if (!aExactTag && bExactTag) return 1;
-      return 0;
-    }
-
-    if (aPos === -1) return 1;
-    if (bPos === -1) return -1;
-    return aPos - bPos;
-  });
-
-  const result = similarLists.slice(0, limit).map((list) => rawToList(list, list.user, false));
-
-  return result;
+  return similarLists
+    .sort((a, b) => ids.indexOf(a.internal_id) - ids.indexOf(b.internal_id))
+    .map((raw) => rawToList(raw, raw.user, false));
 };
