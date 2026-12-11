@@ -36,6 +36,7 @@ import NCTradeSection from '@app/_components/Item/NCTrade/NCTradeSection';
 import { NCTradeSectionSkeleton } from '@app/_components/Item/NCTrade/NCTradePanelSkeleton';
 import ItemPriceSection from '@app/_components/Item/Price/ItemPriceSection';
 import { ItemPriceSectionSkeleton } from '@app/_components/Item/Price/ItemPriceSectionSkeleton';
+import { ItemReviewPromo } from '@app/_components/Item/ReviewPromo/ItemReviewPromo';
 import { getTranslations } from 'next-intl/server';
 
 type ItemPageProps = {
@@ -144,6 +145,9 @@ export async function ItemPage({ item }: ItemPageProps) {
             <SimilarItemsCard key={getKey('similar-items')} item={item} />
           </Flex>
           <Flex w={{ base: '100%', md: '300px' }} flexFlow="column" gap={6}>
+            <Suspense fallback={null}>
+              <ItemReviewPromo />
+            </Suspense>
             {item.isNC && <NCMallCardSection key={getKey('nc-mall-card')} item={item} />}
             {item.findAt.restockShop && (
               <Suspense fallback={null}>

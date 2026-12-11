@@ -2642,6 +2642,13 @@
     "classified-tape": "CONFIDENCIAL · ESTREIA 15 DEZ",
     "classified-title": "Rebobinando {year}.",
     "classified-sub": "Os altos, as quedas, as compras inesquecíveis e tudo o que você viveu em Neopia este ano.",
-    "classified-footnote": "Sua retrospectiva abre em 15/12"
+    "classified-footnote": "Sua retrospectiva abre em 15/12",
+    "item-promo-eyebrow-prelaunch": "REVIEW {year} · 15 DEZ",
+    "item-promo-eyebrow-live": "REVIEW {year} · NO AR",
+    "item-promo-headline-prelaunch": "O ano de Neopia em",
+    "item-promo-headline-live": "O que agitou Neopia em",
+    "item-promo-cta-prelaunch": "Dar palpite",
+    "item-promo-cta-live": "Abrir Review",
+    "item-promo-dismiss": "Dispensar"
   }
 }

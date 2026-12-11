@@ -2640,6 +2640,13 @@
     "classified-tape": "CLASSIFIED · DROPS DEC 15",
     "classified-title": "Rewinding {year}.",
     "classified-sub": "The highs, the crashes, the unforgettable snags, and everything you lived through in Neopia this year.",
-    "classified-footnote": "Your retrospective opens Dec 15"
+    "classified-footnote": "Your retrospective opens Dec 15",
+    "item-promo-eyebrow-prelaunch": "REVIEW {year} · DEC 15",
+    "item-promo-eyebrow-live": "REVIEW {year} · LIVE",
+    "item-promo-headline-prelaunch": "Your Neopian year in",
+    "item-promo-headline-live": "What moved Neopia in",
+    "item-promo-cta-prelaunch": "Take the guess",
+    "item-promo-cta-live": "Open Review",
+    "item-promo-dismiss": "Dismiss"
   }
 }
