@@ -415,14 +415,25 @@ export const shouldSkipTrade = (wishlist: string) => {
   return !digitRegex.test(wishlist);
 };
 
-export function getDateNST(timestamp?: number) {
-  const todayNST = (
-    typeof timestamp === 'number' ? new Date(timestamp) : new Date()
-  ).toLocaleString('en-US', {
-    timeZone: 'America/Los_Angeles',
-  });
+// Reused on purpose: `toLocaleString` with a time zone builds a new formatter on every call
+// (~65 µs), and restock prices call `getDateNST` once per item.
+const nstDateTimeFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
 
-  return new Date(todayNST);
+export function getDateNST(timestamp?: number) {
+  const date = typeof timestamp === 'number' ? new Date(timestamp) : new Date();
+
+  // `format` throws on an invalid date, `toLocaleString` didn't
+  if (isNaN(date.getTime())) return date;
+
+  return new Date(nstDateTimeFormat.format(date));
 }
 
 const nstDayKeyFormat = new Intl.DateTimeFormat('en-CA', {
@@ -623,8 +634,6 @@ export const getRestockPrice = (
   if (!item.category || !item.rarity || !item.estVal) return null;
   if (item.rarity !== 200 && !isNormalShopRestockRarity(item.rarity)) return null;
 
-  const todayNST = getDateNST(date);
-
   let minPrice = Math.round(item.estVal * 1.44);
   let maxPrice = Math.round(item.estVal * 1.92);
 
@@ -646,6 +655,8 @@ export const getRestockPrice = (
   }
 
   if (ignoreSpecialDays) return [minPrice, maxPrice];
+
+  const todayNST = getDateNST(date);
 
   if (item.rarity === 200) {
     if (isThirdWednesday(todayNST)) {
