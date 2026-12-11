@@ -2,7 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { ExtendedSearchQuery, User } from '../../../../../../types';
 import { CheckAuth } from '../../../../../../utils/googleCloud';
 import prisma from '../../../../../../utils/prisma';
-import { doSearch } from '../../../search';
+import { searchItemIds } from '@pages/api/v1/search';
 import { Prisma } from '@prisma/generated/client';
 import { isSameHour, startOfHour } from 'date-fns';
 import { ListService } from '@services/ListService';
@@ -276,8 +276,8 @@ export const syncDynamicList = async (list_id: number, force = false) => {
         dynamicQuery.limit = dynamicType === 'search' ? 100000 : 4000;
         dynamicQuery.page = 0;
 
-        const searchProm = doSearch(dynamicQuery.s, dynamicQuery, false).then((searchRes) => {
-          searchRes.content.map((item) => idsSet.add(item.internal_id));
+        const searchProm = searchItemIds(dynamicQuery.s, dynamicQuery).then((ids) => {
+          ids.forEach((id) => idsSet.add(id));
         });
 
         prom.push(searchProm);

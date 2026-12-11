@@ -14,7 +14,7 @@ import { NextApiRequest } from 'next';
 import { syncDynamicList } from '../pages/api/v1/lists/[username]/[list_id]/dynamic';
 import { createListSlug } from '../pages/api/v1/lists/[username]';
 import { UserList as RawList } from '@prisma/generated/client';
-import { doSearch } from '../pages/api/v1/search';
+import { doSearch, searchItemIds } from '@pages/api/v1/search';
 import { sortListItems } from '@utils/utils';
 import { sortListItemsV2 } from '@utils/item/v2';
 import { getManyItems } from '../pages/api/v1/items/many';
@@ -367,15 +367,9 @@ export class ListService {
       return result;
     }
 
-    const queryRes = await doSearch(
-      query ?? '',
-      searchFilters,
-      false,
-      list.internal_id,
-      canViewHidden
+    const itemIDs = new Set(
+      await searchItemIds(query ?? '', searchFilters, list.internal_id, canViewHidden)
     );
-
-    const itemIDs = new Set(queryRes.content.map((item) => item.internal_id));
 
     const result = itemInfo.filter(
       (item) => itemIDs.has(item.item_iid) && (!item.isHidden || canViewHidden)

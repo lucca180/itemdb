@@ -91,6 +91,32 @@ export async function doSearch(
   };
 }
 
+/**
+ * Same search as `doSearch` (same filters, order and limit), returning only the `internal_id`s.
+ * For callers that just need to know which items match: building the full item of every row
+ * blocks the event loop for 1s+ on large limits.
+ */
+export async function searchItemIds(
+  query: string,
+  filters?: SearchFilters,
+  list_id = 0,
+  includeHidden = false
+): Promise<number[]> {
+  const queryParts = buildSearchQueryParts({
+    query,
+    filters,
+    list: list_id ? { id: list_id, includeHidden } : undefined,
+    enableFuzzySearch: ENV_FUZZY_SEARCH,
+    mode: 'items',
+  });
+
+  const rows = (await prisma.$queryRaw`
+    SELECT internal_id FROM (${queryParts.itemsQuery(false)}) AS matches
+  `) as { internal_id: number }[];
+
+  return rows.map((row) => row.internal_id);
+}
+
 const trackUsage = (query: string, filters: SearchFilters, duration: number) => {
   const originalQuery = query;
   const [queryFilters, querySanitized] = parseFilters(originalQuery, false);
