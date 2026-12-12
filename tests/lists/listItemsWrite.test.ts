@@ -182,6 +182,7 @@ describe('listItemsWrite', () => {
             seriesEnd: '2026-12-11T18:00:00.000Z',
           },
           { internal_id: 2, order: 4, seriesStart: '', seriesEnd: null },
+          { internal_id: 3, capValue: 99 },
         ])
       );
 
@@ -202,8 +203,10 @@ describe('listItemsWrite', () => {
           seriesStart: '2026-12-01 18:00:00',
           seriesEnd: '2026-12-11 18:00:00',
         },
-        // fields left out stay out, so the UPDATE keeps their current value
+        // empty or null series dates clear them
         { internal_id: 2, order: 4, seriesStart: null, seriesEnd: null },
+        // fields left out stay out, series dates included, so the UPDATE keeps their value
+        { internal_id: 3, capValue: 99 },
       ]);
 
       expect(mockCountSql).toHaveBeenCalledWith(10, expect.any(Object));

@@ -95,9 +95,15 @@ function toSeriesDate(value: unknown): Date | null | undefined {
   return Number.isNaN(date.getTime()) || year < 1000 || year > 9999 ? undefined : date;
 }
 
-/** `YYYY-MM-DD HH:MM:SS` in UTC, the format JSON_TABLE reads into DATETIME. */
-const toSqlDateTime = (date: Date | null) =>
-  date ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+/**
+ * `YYYY-MM-DD HH:MM:SS` in UTC, the format JSON_TABLE reads into DATETIME. `undefined` stays
+ * `undefined` (the date is kept), empty or `null` clears it.
+ */
+const toSqlSeriesDate = (value: unknown) => {
+  if (value === undefined) return undefined;
+  const date = toSeriesDate(value);
+  return date ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+};
 
 /**
  * Checks an `updateItems` payload with the rules Prisma used to enforce. JSON_TABLE converts bad
@@ -148,8 +154,8 @@ export function getInvalidItemUpdate(items: ListItemInfo[]): string | null {
  * item, and one update per item took 15s+ for ~4k items (ITEMDB-89J).
  *
  * @param listId - Target list `internal_id`.
- * @param items - Rows identified by `internal_id`; fields left `undefined` keep their value.
- *   Series dates are always written (`null` when missing).
+ * @param items - Rows identified by `internal_id`; fields left `undefined` keep their value,
+ *   `null` (or an empty series date) clears it.
  * @throws When the payload fails {@link getInvalidItemUpdate}.
  */
 export async function updateItems(listId: number, items: ListItemInfo[]) {
@@ -171,8 +177,8 @@ export function buildUpdateItemsQuery(listId: number, items: ListItemInfo[]) {
       isHighlight: item.isHighlight,
       isHidden: item.isHidden,
       amount: item.amount,
-      seriesStart: toSqlDateTime(toSeriesDate(item.seriesStart) ?? null),
-      seriesEnd: toSqlDateTime(toSeriesDate(item.seriesEnd) ?? null),
+      seriesStart: toSqlSeriesDate(item.seriesStart),
+      seriesEnd: toSqlSeriesDate(item.seriesEnd),
     }))
   );
 
@@ -191,7 +197,9 @@ export function buildUpdateItemsQuery(listId: number, items: ListItemInfo[]) {
         amount INT PATH '$.amount',
         has_amount INT EXISTS PATH '$.amount',
         series_start DATETIME PATH '$.seriesStart',
-        series_end DATETIME PATH '$.seriesEnd'
+        has_series_start INT EXISTS PATH '$.seriesStart',
+        series_end DATETIME PATH '$.seriesEnd',
+        has_series_end INT EXISTS PATH '$.seriesEnd'
       )) v ON v.internal_id = l.internal_id
       SET
         l.capValue = IF(v.has_cap_value, v.cap_value, l.capValue),
@@ -199,8 +207,8 @@ export function buildUpdateItemsQuery(listId: number, items: ListItemInfo[]) {
         l.isHighlight = IF(v.has_is_highlight, v.is_highlight, l.isHighlight),
         l.isHidden = IF(v.has_is_hidden, v.is_hidden, l.isHidden),
         l.amount = IF(v.has_amount, v.amount, l.amount),
-        l.seriesStart = v.series_start,
-        l.seriesEnd = v.series_end,
+        l.seriesStart = IF(v.has_series_start, v.series_start, l.seriesStart),
+        l.seriesEnd = IF(v.has_series_end, v.series_end, l.seriesEnd),
         l.updatedAt = NOW()
       WHERE l.list_id = ${listId}
     `;
