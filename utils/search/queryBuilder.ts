@@ -115,7 +115,8 @@ export function buildSearchQueryParts(options: BuildSearchQueryOptions): SearchQ
   let petpetCanonical =
     typeof filters.p2Canonical !== 'undefined' ? (filters.p2Canonical as any) == 'true' : undefined;
 
-  let colorFilter = (filters.color as string) ?? '';
+  // URL params can turn it into an array (ITEMDB-8DZ); only a single color is supported.
+  let colorFilter = typeof filters.color === 'string' ? filters.color : '';
   const sortBy = (filters.sortBy as string) ?? 'name';
   let sortDir = (filters.sortDir as string) ?? 'asc';
   const mode = (filters.mode as string) ?? 'name';
