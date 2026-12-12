@@ -11,6 +11,9 @@ const ignoreErrors = [
   "The requested resource isn't a valid image",
   'The command was aborted',
   'Redis command got no reply before its deadline',
+  // The client left mid-stream: `after()` in the item page render switches the request to the
+  // after phase on close, and the still-pending Suspense boundaries then hit io() (ITEMDB-86W).
+  'used `io()` inside `after()` while rendering',
 ];
 
 function tracesSampler({
