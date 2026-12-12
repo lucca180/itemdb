@@ -57,7 +57,8 @@ const SearchEmptyState = (props: SearchEmptyStateProps) => {
       listJWT
     )
       .then((result) => {
-        if (cancelled) return;
+        // Fuzzy mode doesn't use fulltext syntax, so it is never an invalid query.
+        if (cancelled || 'invalidQuery' in result) return;
         const names = [...new Set(result.content.map((item) => item.name))].slice(0, 3);
         setFuzzySuggestions({ key: fuzzyKey, names });
       })

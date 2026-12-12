@@ -1398,6 +1398,8 @@
     "tip-official-lists": "Have a list other Neopians would find useful? <Link>Make it an Official List</Link>",
     "special-list-search": "Special List Search",
     "recent-searches": "Recent Searches",
+    "invalid-query": "Invalid search",
+    "invalid-query-description": "Check that every parenthesis is closed and that operators like + and - are followed by a word.",
     "remove-recent": "Remove from recent searches",
     "clear-recent": "Clear all",
     "omni-placeholder": "Search items, lists and restock shops",

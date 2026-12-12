@@ -7,6 +7,7 @@ import { ItemService } from '@services/ItemService';
 import type { SearchFilters, SearchStats } from '@types';
 import { verifyListJWT } from '@utils/api/api-utils';
 import { normalizeInteger } from '@utils/normalizeInteger';
+import { isFulltextSyntaxError } from '@utils/search/fulltextSyntaxError';
 
 type ListScope = { id: number; includeHidden: boolean };
 const MAX_SEARCH_LIMIT = 192;
@@ -46,19 +47,27 @@ async function resolveListScope(
   return { id, includeHidden: false };
 }
 
+/** The text query isn't valid fulltext syntax (e.g. "(snowglobe*" or "a -"). */
+export type InvalidSearchQuery = { invalidQuery: true };
+
 /** Page of ItemV2 card results (replaces GET /api/v1/search?skipStats). */
 export async function runSearch(
   query: string,
   filters: SearchFilters,
   listJWT?: string | null
-): Promise<SearchV2Result<'card'>> {
+): Promise<SearchV2Result<'card'> | InvalidSearchQuery> {
   const normalizedFilters = normalizeFilters(filters);
   const list = await resolveListScope(normalizedFilters.list_id, listJWT);
 
+  // Returned instead of thrown: production redacts errors thrown by server actions, and the
+  // page needs to tell this one apart to show the user what's wrong.
   return ItemService.search(normalizeQuery(query), normalizedFilters, {
     intent: 'card',
     includeStats: false,
     list,
+  }).catch((error) => {
+    if (isFulltextSyntaxError(error)) return { invalidQuery: true } as const;
+    throw error;
   });
 }
 

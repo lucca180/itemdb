@@ -1403,6 +1403,8 @@
     "navigate": "Navegar",
     "omni-placeholder": "Procure por itens, listas e lojas de restock",
     "recent-searches": "Buscas Recentes",
+    "invalid-query": "Busca inválida",
+    "invalid-query-description": "Confira se todos os parênteses estão fechados e se operadores como + e - vêm seguidos de uma palavra.",
     "remove-recent": "Remover das buscas recentes",
     "clear-recent": "Limpar tudo",
     "select": "Selecionar",

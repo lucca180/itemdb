@@ -10,6 +10,7 @@ import { rawToList } from '@services/ListService';
 import { Prisma, UserList as RawList, User as RawUser } from '@prisma/generated/client';
 import { CheckAuth } from '@utils/googleCloud';
 import { redis_setDataCount } from '@utils/api/redis';
+import { isFulltextSyntaxError } from '@utils/search/fulltextSyntaxError';
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET' && req.url) return GET(req, res);
@@ -39,7 +40,12 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   searchFilters.sortBy = 'match';
   searchFilters.limit = Number(reqQuery.limit) || 5;
 
-  const searchProm = doSearch(query, searchFilters, false);
+  // The preview searches while the user types, so a half-written query ("a -", "(snowglobe*")
+  // is expected: no items, and the fuzzy fallback below still runs.
+  const searchProm = doSearch(query, searchFilters, false).catch((error) => {
+    if (isFulltextSyntaxError(error)) return { content: [] };
+    throw error;
+  });
 
   const officialListsRaw = getListsRaw(query, 5);
   const userListsRaw = user ? getListsRaw(query, 5, user?.id) : [];

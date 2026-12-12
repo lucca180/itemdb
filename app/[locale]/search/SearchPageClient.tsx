@@ -174,6 +174,21 @@ export function SearchPageClient(props: SearchPageClientProps) {
     try {
       const result = await runSearch(query, filters, props.listJWT);
       if (searchGenerationRef.current !== searchGeneration) return;
+
+      // Count and stats would hit the same syntax error, so they are skipped.
+      if ('invalidQuery' in result) {
+        setResult({ content: [], page: 1, resultsPerPage: filters.limit });
+        setTotalResults(0);
+        toast({
+          id: 'search-invalid-query',
+          title: t('Search.invalid-query'),
+          description: t('Search.invalid-query-description'),
+          status: 'warning',
+          isClosable: true,
+        });
+        return;
+      }
+
       setResult(result);
       resultPage = result;
     } catch (err) {
