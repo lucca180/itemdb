@@ -110,6 +110,9 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     const item_iids = itemInfo?.map((item) => item.item_iid);
 
     if (itemInfo?.length && action === 'update') {
+      const invalid = ListService.getInvalidItemUpdate(itemInfo);
+      if (invalid) return res.status(400).json({ error: invalid });
+
       await ListService.updateItems(Number(list_id), itemInfo);
       await logOfficialListAction(list, 'updateItems', { item_iids }, user);
       await revalidateListCaches(Number(list_id));

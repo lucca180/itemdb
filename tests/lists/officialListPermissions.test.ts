@@ -21,6 +21,7 @@ vi.mock('@utils/triggerAppRevalidation', () => ({ triggerAppRevalidation: vi.fn(
 vi.mock('@services/ListService', () => ({
   ListService: {
     updateItems: updateItemsMock,
+    getInvalidItemUpdate: () => null,
     adminListSeoWriteData: () => ({}),
   },
 }));

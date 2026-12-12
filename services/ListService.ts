@@ -24,6 +24,7 @@ import { fillCount, fillCounts, updateCount } from '@services/list/listCount';
 import {
   applyDynamicItemChanges,
   deleteItemsByInternalId,
+  getInvalidItemUpdate,
   hideItems,
   moveOrCopyItems,
   removeItems,
@@ -86,6 +87,7 @@ export class ListService {
   user: User | null = null;
 
   static updateItems = updateItems;
+  static getInvalidItemUpdate = getInvalidItemUpdate;
   static deleteItemsByInternalId = deleteItemsByInternalId;
   static moveOrCopyItems = moveOrCopyItems;
   static upsertItems = upsertItems;

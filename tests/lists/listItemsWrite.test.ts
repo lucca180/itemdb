@@ -1,5 +1,12 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
-import { applyDynamicItemChanges, hideItems, upsertItems } from '@services/list/listItemsWrite';
+import type { ListItemInfo } from '@types';
+import {
+  applyDynamicItemChanges,
+  getInvalidItemUpdate,
+  hideItems,
+  updateItems,
+  upsertItems,
+} from '@services/list/listItemsWrite';
 
 const mockCountSql = vi.fn();
 const mockTransaction = vi.fn();
@@ -154,6 +161,90 @@ describe('listItemsWrite', () => {
     expect(mockCreateMany).toHaveBeenCalledWith({
       data: [{ list_id: 5, item_iid: 99 }],
       skipDuplicates: true,
+    });
+  });
+
+  describe('updateItems', () => {
+    const asItems = (items: Record<string, unknown>[]) => items as unknown as ListItemInfo[];
+
+    test('sends one UPDATE joined to the payload, scoped to the list', async () => {
+      await updateItems(
+        10,
+        asItems([
+          {
+            internal_id: 1,
+            capValue: null,
+            order: 3,
+            isHighlight: true,
+            isHidden: false,
+            amount: 2,
+            seriesStart: '2026-12-01',
+            seriesEnd: '2026-12-11T18:00:00.000Z',
+          },
+          { internal_id: 2, order: 4, seriesStart: '', seriesEnd: null },
+        ])
+      );
+
+      expect(mockExecuteRaw).toHaveBeenCalledTimes(1);
+      const [query] = mockExecuteRaw.mock.calls[0];
+      expect(sqlText(query)).toContain('JSON_TABLE(?');
+      expect(sqlText(query)).toContain('WHERE l.list_id = ?');
+      expect(query.values[1]).toBe(10);
+
+      expect(JSON.parse(query.values[0])).toEqual([
+        {
+          internal_id: 1,
+          capValue: null,
+          order: 3,
+          isHighlight: true,
+          isHidden: false,
+          amount: 2,
+          seriesStart: '2026-12-01 18:00:00',
+          seriesEnd: '2026-12-11 18:00:00',
+        },
+        // fields left out stay out, so the UPDATE keeps their current value
+        { internal_id: 2, order: 4, seriesStart: null, seriesEnd: null },
+      ]);
+
+      expect(mockCountSql).toHaveBeenCalledWith(10, expect.any(Object));
+    });
+
+    test('does nothing for an empty payload', async () => {
+      await updateItems(10, []);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    test('rejects an invalid payload before touching the database', async () => {
+      await expect(updateItems(10, asItems([{ internal_id: 1, order: 'abc' }]))).rejects.toThrow(
+        'order of 1 must be an integer or null'
+      );
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [{ internal_id: 0 }, 'internal_id must be a positive integer'],
+      [{ internal_id: '1' }, 'internal_id must be a positive integer'],
+      [{ internal_id: 1, capValue: 1.5 }, 'capValue of 1 must be an integer or null'],
+      [{ internal_id: 1, order: 99_999_999_999 }, 'order of 1 must be an integer or null'],
+      [{ internal_id: 1, amount: null }, 'amount of 1 must be an integer'],
+      [{ internal_id: 1, amount: '3' }, 'amount of 1 must be an integer'],
+      [{ internal_id: 1, isHidden: 'true' }, 'isHidden of 1 must be a boolean'],
+      [{ internal_id: 1, isHighlight: 1 }, 'isHighlight of 1 must be a boolean'],
+      [{ internal_id: 1, seriesStart: '2026-13-45' }, 'seriesStart of 1 must be a valid date'],
+      [{ internal_id: 1, seriesEnd: 20261212 }, 'seriesEnd of 1 must be a valid date'],
+    ])('getInvalidItemUpdate(%o) explains the problem', (item, message) => {
+      expect(getInvalidItemUpdate(asItems([item]))).toBe(message);
+    });
+
+    test('getInvalidItemUpdate accepts nulls and missing fields', () => {
+      expect(
+        getInvalidItemUpdate(
+          asItems([
+            { internal_id: 1 },
+            { internal_id: 2, capValue: null, order: null, seriesStart: null, seriesEnd: '' },
+          ])
+        )
+      ).toBeNull();
     });
   });
 });

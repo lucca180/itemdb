@@ -79,39 +79,131 @@ async function touchList(listId: number, tx: DbClient) {
   });
 }
 
+const INT32_MIN = -2_147_483_648;
+const INT32_MAX = 2_147_483_647;
+
+const isInt32 = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= INT32_MIN && (value as number) <= INT32_MAX;
+
+/** Series dates are stored at 18:00 UTC of the given day; `null` for empty/missing values. */
+function toSeriesDate(value: unknown): Date | null | undefined {
+  if (!value) return null;
+  if (typeof value !== 'string') return undefined;
+  const date = new UTCDate(new UTCDate(value).setHours(18));
+  const year = date.getUTCFullYear();
+  // DATETIME only holds years 1000–9999
+  return Number.isNaN(date.getTime()) || year < 1000 || year > 9999 ? undefined : date;
+}
+
+/** `YYYY-MM-DD HH:MM:SS` in UTC, the format JSON_TABLE reads into DATETIME. */
+const toSqlDateTime = (date: Date | null) =>
+  date ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+
+/**
+ * Checks an `updateItems` payload with the rules Prisma used to enforce. JSON_TABLE converts bad
+ * values without failing ("abc" → 0, 1.7 → 2, a bad date → 0000-00-00, which breaks reading the
+ * list), so nothing reaches the query unless it passes here.
+ *
+ * @returns A message describing the first invalid field, or `null` when the payload is valid.
+ */
+export function getInvalidItemUpdate(items: ListItemInfo[]): string | null {
+  if (!Array.isArray(items)) return 'itemInfo must be an array';
+
+  for (const item of items as unknown as Record<string, unknown>[]) {
+    if (!item || typeof item !== 'object') return 'itemInfo entries must be objects';
+
+    const id = item.internal_id;
+    if (!isInt32(id) || id <= 0) return 'internal_id must be a positive integer';
+
+    for (const field of ['capValue', 'order'] as const) {
+      const value = item[field];
+      if (value !== undefined && value !== null && !isInt32(value))
+        return `${field} of ${id} must be an integer or null`;
+    }
+
+    if (item.amount !== undefined && !isInt32(item.amount))
+      return `amount of ${id} must be an integer`;
+
+    for (const field of ['isHighlight', 'isHidden'] as const) {
+      const value = item[field];
+      if (value !== undefined && typeof value !== 'boolean')
+        return `${field} of ${id} must be a boolean`;
+    }
+
+    for (const field of ['seriesStart', 'seriesEnd'] as const) {
+      if (toSeriesDate(item[field]) === undefined) return `${field} of ${id} must be a valid date`;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Updates metadata on existing list items (POST `action=update`).
  *
  * Mutates cap value, order, highlight/hidden flags, amount, and series dates.
  * Does not change `list_id` or `item_iid`.
  *
+ * A single UPDATE joined to the payload through JSON_TABLE: reordering a big list sends every
+ * item, and one update per item took 15s+ for ~4k items (ITEMDB-89J).
+ *
  * @param listId - Target list `internal_id`.
- * @param items - Rows identified by `internal_id`; only provided fields are written.
+ * @param items - Rows identified by `internal_id`; fields left `undefined` keep their value.
+ *   Series dates are always written (`null` when missing).
+ * @throws When the payload fails {@link getInvalidItemUpdate}.
  */
 export async function updateItems(listId: number, items: ListItemInfo[]) {
-  await withItemWrite([listId], async (tx) => {
-    await Promise.all(
-      items.map((item) =>
-        tx.listItems.updateMany({
-          where: { internal_id: item.internal_id, list_id: listId },
-          data: {
-            capValue: item.capValue,
-            updatedAt: new Date(),
-            order: item.order,
-            isHighlight: item.isHighlight,
-            isHidden: item.isHidden,
-            amount: item.amount,
-            seriesStart: item.seriesStart
-              ? new UTCDate(new UTCDate(item.seriesStart).setHours(18))
-              : null,
-            seriesEnd: item.seriesEnd
-              ? new UTCDate(new UTCDate(item.seriesEnd).setHours(18))
-              : null,
-          },
-        })
-      )
-    );
-  });
+  const invalid = getInvalidItemUpdate(items);
+  if (invalid) throw new Error(`Invalid list item update: ${invalid}`);
+  if (!items.length) return;
+
+  await withItemWrite([listId], (tx) => tx.$executeRaw(buildUpdateItemsQuery(listId, items)));
+}
+
+/** The UPDATE run by {@link updateItems}; only for an already validated payload. */
+export function buildUpdateItemsQuery(listId: number, items: ListItemInfo[]) {
+  // JSON.stringify drops undefined keys, which EXISTS PATH below reads as "not provided".
+  const payload = JSON.stringify(
+    items.map((item) => ({
+      internal_id: item.internal_id,
+      capValue: item.capValue,
+      order: item.order,
+      isHighlight: item.isHighlight,
+      isHidden: item.isHidden,
+      amount: item.amount,
+      seriesStart: toSqlDateTime(toSeriesDate(item.seriesStart) ?? null),
+      seriesEnd: toSqlDateTime(toSeriesDate(item.seriesEnd) ?? null),
+    }))
+  );
+
+  return Prisma.sql`
+      UPDATE ListItems l
+      JOIN JSON_TABLE(${payload}, '$[*]' COLUMNS (
+        internal_id INT PATH '$.internal_id',
+        cap_value INT PATH '$.capValue',
+        has_cap_value INT EXISTS PATH '$.capValue',
+        item_order INT PATH '$.order',
+        has_order INT EXISTS PATH '$.order',
+        is_highlight BOOLEAN PATH '$.isHighlight',
+        has_is_highlight INT EXISTS PATH '$.isHighlight',
+        is_hidden BOOLEAN PATH '$.isHidden',
+        has_is_hidden INT EXISTS PATH '$.isHidden',
+        amount INT PATH '$.amount',
+        has_amount INT EXISTS PATH '$.amount',
+        series_start DATETIME PATH '$.seriesStart',
+        series_end DATETIME PATH '$.seriesEnd'
+      )) v ON v.internal_id = l.internal_id
+      SET
+        l.capValue = IF(v.has_cap_value, v.cap_value, l.capValue),
+        l.\`order\` = IF(v.has_order, v.item_order, l.\`order\`),
+        l.isHighlight = IF(v.has_is_highlight, v.is_highlight, l.isHighlight),
+        l.isHidden = IF(v.has_is_hidden, v.is_hidden, l.isHidden),
+        l.amount = IF(v.has_amount, v.amount, l.amount),
+        l.seriesStart = v.series_start,
+        l.seriesEnd = v.series_end,
+        l.updatedAt = NOW()
+      WHERE l.list_id = ${listId}
+    `;
 }
 
 /**
