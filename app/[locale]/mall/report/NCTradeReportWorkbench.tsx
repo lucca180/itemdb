@@ -94,6 +94,30 @@ const getSubmitErrorCode = (error: unknown) => {
   return String(error.response?.status ?? 'network');
 };
 
+type LebronError = {
+  code: 'items-not-found' | 'lebron-invalid-input' | 'lebron-server-error';
+  items: string | null;
+  message: string | null;
+};
+
+const LEBRON_ERROR_CODES = new Set<string>([
+  'items-not-found',
+  'lebron-invalid-input',
+  'lebron-server-error',
+]);
+
+/** The reason Lebron refused the report, as `/api/v1/mall/trades` relays it (ITEMDB-87F). */
+const getLebronError = (error: unknown): LebronError | null => {
+  if (!axios.isAxiosError(error)) return null;
+  const data = error.response?.data;
+  if (!LEBRON_ERROR_CODES.has(data?.error)) return null;
+  return {
+    code: data.error,
+    items: typeof data.items === 'string' && data.items ? data.items : null,
+    message: typeof data.message === 'string' && data.message ? data.message : null,
+  };
+};
+
 const getInvalidReason = (
   offered: ReportTradeItem[],
   received: ReportTradeItem[],
@@ -227,6 +251,8 @@ function WorkbenchInner({
   const [showErrors, setShowErrors] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [hasSubmitError, setHasSubmitError] = useState<boolean>(false);
+  /** Only read while `hasSubmitError` is true; every failed submit sets it again. */
+  const [lebronError, setLebronError] = useState<LebronError | null>(null);
   const [submittedTrade, setSubmittedTrade] = useState<LebronTrade | null>(null);
   const [restoredDraftAt, setRestoredDraftAt] = useState<string | null>(() =>
     hasInitialContent ? (initialDraft?.updatedAt ?? null) : null
@@ -377,6 +403,17 @@ function WorkbenchInner({
     setReceived(offered);
   };
 
+  const getSubmitErrorText = () => {
+    if (lebronError?.code === 'items-not-found' && lebronError.items)
+      return t('Owls.items-not-found', { items: lebronError.items });
+    if (lebronError?.code === 'lebron-invalid-input')
+      return lebronError.message
+        ? t('Owls.lebron-invalid-input-message', { message: lebronError.message })
+        : t('Owls.lebron-invalid-input');
+    if (lebronError?.code === 'lebron-server-error') return t('Owls.lebron-server-error');
+    return t('Owls.send-error');
+  };
+
   const resetForNext = () => {
     setOffered([]);
     setReceived([]);
@@ -430,6 +467,7 @@ function WorkbenchInner({
         result: 'error',
         code: getSubmitErrorCode(error),
       });
+      setLebronError(getLebronError(error));
       const summary = `${formatLebronSide(offered)} ⇄ ${formatLebronSide(received)}`;
       const trimmedNotes = notes.trim();
 
@@ -940,7 +978,7 @@ function WorkbenchInner({
                     <Flex align="center" gap={2} color="red.300">
                       <BsExclamationTriangleFill />
                       <Text fontSize="xs" fontWeight="semibold">
-                        {t('Owls.send-error')}
+                        {getSubmitErrorText()}
                       </Text>
                     </Flex>
                     <Text fontSize="2xs" color="orange.200">

@@ -69,12 +69,24 @@ async function POST(req: NextApiRequest, res: NextApiResponse<any>) {
     notes: notes,
   };
 
-  const result = await axios.post(LEBRON_URL + 'report', body, {
-    headers: {
-      Authorization: 'Bearer ' + process.env.LEBRON_API_KEY,
-      Referer: 'https://itemdb.com.br',
-    },
-  });
+  let result;
+  try {
+    result = await axios.post(LEBRON_URL + 'report', body, {
+      headers: {
+        Authorization: 'Bearer ' + process.env.LEBRON_API_KEY,
+        Referer: 'https://itemdb.com.br',
+      },
+    });
+  } catch (error) {
+    const lebron = toLebronError(error);
+    if (!lebron) throw error;
+    console.warn(
+      '[mall/trades] Lebron refused the report:',
+      lebron.lebronStatus,
+      lebron.body.message
+    );
+    return res.status(lebron.status).json(lebron.body);
+  }
 
   await prisma.ncTrade.create({
     data: {
@@ -95,6 +107,41 @@ async function POST(req: NextApiRequest, res: NextApiResponse<any>) {
     .status(200)
     .json({ success: true, message: 'Trade submitted successfully', lebron: result.data });
 }
+
+/**
+ * The documented errors of Lebron's POST /api/report, as an answer the report page can explain
+ * (ITEMDB-87F). `null` for anything else (no response, other statuses), which stays a 500.
+ * - 400: invalid input (e.g. "Invalid trade date.")
+ * - 404: some of the items aren't in Lebron's database yet
+ * - 500: Lebron failed to save the trade
+ */
+const toLebronError = (error: unknown) => {
+  if (!axios.isAxiosError(error) || !error.response) return null;
+  const message: string | undefined =
+    typeof error.response.data?.error === 'string' ? error.response.data.error : undefined;
+
+  switch (error.response.status) {
+    case 400:
+      return { lebronStatus: 400, status: 422, body: { error: 'lebron-invalid-input', message } };
+    case 404:
+      return {
+        lebronStatus: 404,
+        status: 422,
+        body: { error: 'items-not-found', items: parseMissingItems(message), message },
+      };
+    case 500:
+      return { lebronStatus: 500, status: 502, body: { error: 'lebron-server-error', message } };
+    default:
+      return null;
+  }
+};
+
+/** Item names from Lebron's "Items not found in DB: a, b" message; `null` if it reads differently. */
+const parseMissingItems = (message: unknown): string | null => {
+  if (typeof message !== 'string') return null;
+  const match = message.match(/^Items not found in DB:\s*(.+)$/i);
+  return match?.[1].trim() || null;
+};
 
 const tradeReportToOwlsTrade = (report: NCTradeReport): LebronTrade => {
   return {
