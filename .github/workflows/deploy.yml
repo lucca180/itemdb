@@ -49,6 +49,8 @@ jobs:
             npx prisma generate
 
             rm -rf .next/types .next/dev/types
+            # next-env.d.ts is not tracked: typegen recreates it along with the route types
+            npx next typegen
             yarn typecheck:fast
 
             if git log -1 --pretty=%B | grep -q '\[skip test\]'; then

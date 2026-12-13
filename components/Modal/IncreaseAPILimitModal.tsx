@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Button,
   Input,
@@ -11,7 +13,10 @@ import {
   Portal,
 } from '@chakra-ui/react';
 import { useToast } from '@utils/theme/toast';
-import axios from 'axios';
+import {
+  requestApiLimitIncrease,
+  type RequestApiLimitIncreaseResult,
+} from '@app/server/apiKeys/actions';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -33,19 +38,21 @@ export default function IncreaseAPIModal(props: IncreaseAPIModalProps) {
   const handleSubmit = async () => {
     window.umami?.track('api-keys-limit-request', { label: 'submit' });
     setLoading(true);
+
+    // Only the request goes inside `try`: a `finally` or a `throw` in it makes the
+    // React Compiler skip this whole component.
+    let res: RequestApiLimitIncreaseResult;
     try {
-      await axios.post('/api/auth/apikeys', { key_id, newLimit, justification });
-      window.umami?.track('api-keys-limit-request', { label: 'submit-success', newLimit });
-      toast({
-        id: 'api-limit-increase-success',
-        title: 'API Limit Increase Requested',
-        description:
-          'Your request has been submitted. We will get back to you as soon as possible.',
-        status: 'success',
-      });
-      onClose();
+      res = await requestApiLimitIncrease({ key_id, newLimit, justification });
     } catch (e) {
       console.error(e);
+      res = { success: false, error: 'Internal Server Error' };
+    }
+
+    setLoading(false);
+
+    if (!res.success) {
+      console.error(res.error);
       window.umami?.track('api-keys-limit-request', { label: 'submit-error', newLimit });
       toast({
         id: 'api-limit-increase-error',
@@ -55,9 +62,17 @@ export default function IncreaseAPIModal(props: IncreaseAPIModalProps) {
         duration: 5000,
         isClosable: true,
       });
-    } finally {
-      setLoading(false);
+      return;
     }
+
+    window.umami?.track('api-keys-limit-request', { label: 'submit-success', newLimit });
+    toast({
+      id: 'api-limit-increase-success',
+      title: 'API Limit Increase Requested',
+      description: 'Your request has been submitted. We will get back to you as soon as possible.',
+      status: 'success',
+    });
+    onClose();
   };
 
   return (
