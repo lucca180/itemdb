@@ -229,6 +229,7 @@ In `resolveListCore`:
 1. Dynamic list of type `search` → `/search?list_id=...`
 2. Numeric URL with existing slug → `/lists/{user}/{slug}`
 3. Official list accessed with wrong username → `/lists/official/{slug}`
+4. Old slug of an official list (`SlugRedirect`, kind `official_list`, only when nothing matches) → the list's current URL; 404 if it was deleted or the viewer can't see it
 
 ## Errors
 

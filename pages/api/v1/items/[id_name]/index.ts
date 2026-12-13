@@ -16,6 +16,7 @@ import { LogService } from '@services/ActionLogService';
 import { getOrCreateColorThiefColors } from '@utils/item/itemColorThief';
 import { getImageId } from '@utils/item/imageId';
 import { createItemSlug } from '@utils/item/itemSlug';
+import { recordSlugChange, revalidateItemSlugRedirects } from '@utils/slugRedirect';
 
 const DISABLE_SALE_STATS = process.env.DISABLE_SALE_STATS === 'true';
 // const NC_VALUES_TYPE = process.env.NC_VALUES_TYPE; // 'itemdb' or 'lebron'
@@ -118,34 +119,47 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
     addedAt = new UTCDate(new UTCDate(itemData.firstSeen).setHours(18));
   }
 
-  const item = await prisma.items.update({
-    where: { internal_id: internal_id },
-    data: {
-      item_id: itemId,
-      canonical_id: canonical_id,
-      name: itemData.name,
-      description: itemData.description,
-      image: itemData.image,
-      image_id: imageId,
-      type: itemData.type,
-      rarity: rarity,
-      est_val: estVal,
-      weight: weight,
-      isNC: !!itemData.isNC,
-      addedAt: addedAt,
-      isWearable: !!itemData.isWearable,
-      isNeohome: !!itemData.isNeohome,
-      category: itemData.category,
-      comment: itemData.comment,
-      status: itemData.status,
-      isBD: itemData.isBD,
-      canEat: itemData.useTypes.canEat,
-      canPlay: itemData.useTypes.canPlay,
-      canRead: itemData.useTypes.canRead,
-      canOpen: itemData.useTypes.canOpen,
-      slug: itemSlug,
-      flags: itemData.itemFlags,
-    },
+  const { item, claimedRedirect } = await prisma.$transaction(async (tx) => {
+    const updated = await tx.items.update({
+      where: { internal_id: internal_id },
+      data: {
+        item_id: itemId,
+        canonical_id: canonical_id,
+        name: itemData.name,
+        description: itemData.description,
+        image: itemData.image,
+        image_id: imageId,
+        type: itemData.type,
+        rarity: rarity,
+        est_val: estVal,
+        weight: weight,
+        isNC: !!itemData.isNC,
+        addedAt: addedAt,
+        isWearable: !!itemData.isWearable,
+        isNeohome: !!itemData.isNeohome,
+        category: itemData.category,
+        comment: itemData.comment,
+        status: itemData.status,
+        isBD: itemData.isBD,
+        canEat: itemData.useTypes.canEat,
+        canPlay: itemData.useTypes.canPlay,
+        canRead: itemData.useTypes.canRead,
+        canOpen: itemData.useTypes.canOpen,
+        slug: itemSlug,
+        flags: itemData.itemFlags,
+      },
+    });
+
+    const claimed = itemSlug
+      ? await recordSlugChange(tx, {
+          kind: 'item',
+          targetId: internal_id,
+          oldSlug: originalItem?.slug,
+          newSlug: itemSlug,
+        })
+      : false;
+
+    return { item: updated, claimedRedirect: claimed };
   });
 
   await logChanges(originalItem!, item, user.id);
@@ -153,6 +167,7 @@ const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
   // await processTags(itemTags, itemCats, internal_id);
 
   await revalidateItem(item.internal_id, ItemRevalidateTags.root(item.internal_id));
+  if (claimedRedirect && itemSlug) await revalidateItemSlugRedirects([itemSlug]);
 
   return res.status(200).json({ success: true });
 };

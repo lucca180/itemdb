@@ -7,6 +7,7 @@ import {
   fitCacheTag,
   goalCounterAlbumTag,
   isAppCacheTag,
+  itemSlugRedirectTag,
   itemRootTag,
   itemSectionCacheTags,
   itemSectionTag,
@@ -59,6 +60,9 @@ describe('appCacheTags', () => {
     expect(isAppCacheTag('outfits-aisha-2')).toBe(false);
     expect(isAppCacheTag('item-1-unknown-scope')).toBe(false);
     expect(isAppCacheTag('not-a-tag')).toBe(false);
+    expect(isAppCacheTag(itemSlugRedirectTag('faerie-queen-doll_2'))).toBe(true);
+    expect(isAppCacheTag('slug-redirect-item-')).toBe(false);
+    expect(isAppCacheTag('slug-redirect-item-Foo Bar')).toBe(false);
   });
 
   it('builds list mutation tag sets', () => {

@@ -22,6 +22,7 @@ import prisma from '@utils/prisma';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { withLocalePrefix, type AppLocale } from '@utils/locales';
+import { findSlugRedirectTarget } from '@utils/slugRedirect';
 import {
   getSortedListItemInfo,
   LIST_FULL_SERVER_LOAD_THRESHOLD,
@@ -52,9 +53,14 @@ async function resolveListCore(
     listSlug: slug,
   });
 
-  if (!list) notFound();
-
   const appLocale = locale as AppLocale;
+
+  if (!list) {
+    const movedPath =
+      username === 'official' && slug ? await findRenamedOfficialListPath(slug, viewer) : null;
+    if (movedPath) permanentRedirect(withLocalePrefix(movedPath, appLocale));
+    notFound();
+  }
 
   if (list.dynamicType === 'search') {
     permanentRedirect(withLocalePrefix(`/search?list_id=${list.internal_id}`, appLocale));
@@ -73,6 +79,28 @@ async function resolveListCore(
   }
 
   return toListCore(list, viewer);
+}
+
+/**
+ * Current path of an official list that was renamed (or stopped being official), from an old
+ * `/lists/official/<slug>`. Null when there is no redirect, the target was deleted, or the viewer
+ * can't see it.
+ */
+async function findRenamedOfficialListPath(
+  oldSlug: string,
+  viewer: ListCore['viewer']
+): Promise<string | null> {
+  const targetId = await findSlugRedirectTarget('official_list', oldSlug);
+  if (!targetId) return null;
+
+  const target = await prisma.userList.findUnique({
+    where: { internal_id: targetId },
+    include: { user: { select: { username: true } } },
+  });
+  if (!target?.slug || !ListService.canSeeList(target, viewer)) return null;
+
+  const owner = target.official ? 'official' : target.user.username;
+  return owner ? `/lists/${owner}/${target.slug}` : null;
 }
 
 function toListCore(list: UserList, viewer: ListCore['viewer']): ListCore {

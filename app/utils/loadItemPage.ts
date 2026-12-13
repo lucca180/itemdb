@@ -8,7 +8,9 @@ import {
   normalizeItemDbLocale,
 } from '@app/utils/appPage';
 import { getDefaultSEO } from '@utils/SEO';
-import { cacheLife } from 'next/cache';
+import { findSlugRedirectTarget } from '@utils/slugRedirect';
+import { cacheLife, cacheTag } from 'next/cache';
+import { itemSlugRedirectTag } from '@utils/appCacheTags';
 import { cacheLifeNotFound } from '@app/utils/cacheLifeNotFound';
 import { hasDisplayedDrops } from '@app/_components/Item/Drops/loadItemDrops';
 import { needsDrops } from '@app/_components/Item/itemPageGates';
@@ -81,7 +83,15 @@ async function resolveItemSlug(slugParam: string): Promise<ItemPageRouteMetadata
     item = await getCachedItem(Number(slugParam));
     if (!item) return notFound();
   } else {
-    const internalId = await getCachedItemInternalId(slugParam);
+    let internalId = await getCachedItemInternalId(slugParam);
+
+    if (!internalId) {
+      // An old slug of a renamed item loads the item and redirects to its current slug below.
+      // Expires as soon as an item takes this slug (claimItemSlugs / recordSlugChange).
+      internalId = await findSlugRedirectTarget('item', slugParam);
+      if (internalId) cacheTag(itemSlugRedirectTag(slugParam));
+    }
+
     item = internalId ? await getCachedItem(internalId) : null;
     if (!item) return notFound();
   }

@@ -549,6 +549,26 @@ enum ListContextMode {
   badge
 }
 
+/// Old slugs of renamed items and official lists. Pages look here only when the slug matches
+/// nothing, then redirect to the target's current URL. Rows point at the target id, so a chain of
+/// renames is still one redirect; a deleted target leaves an orphan row that resolves to 404.
+model SlugRedirect {
+  id        Int              @id @default(autoincrement())
+  kind      SlugRedirectKind
+  oldSlug   String
+  /// Items.internal_id or UserList.internal_id
+  targetId  Int
+  createdAt DateTime         @default(now())
+
+  @@unique([kind, oldSlug])
+  @@index([kind, targetId])
+}
+
+enum SlugRedirectKind {
+  item
+  official_list
+}
+
 enum SeriesType {
   listCreation
   itemAddition

@@ -84,9 +84,13 @@ export type GoalCounterAlbumCacheTag = `goal-counter-album-${number}`;
 /** Species-exclusive clothes page (`/hub/outfits/[species]`). */
 export type OutfitsSpeciesCacheTag = `outfits-${string}`;
 
+/** Item page reached through an old slug (`SlugRedirect`); expires when an item takes the slug. */
+export type ItemSlugRedirectCacheTag = `slug-redirect-item-${string}`;
+
 export type AppCacheTag =
   | HomeCacheTag
   | MallHubCacheTag
+  | ItemSlugRedirectCacheTag
   | ItemScopedCacheTag
   | UserListsPageCacheTag
   | ListItemsCacheTag
@@ -115,6 +119,10 @@ export function listItemsTag(
   scope: ListItemCacheScope
 ): ListItemsCacheTag {
   return fitCacheTag(`list-items-${username}-${listId}-${scope}`) as ListItemsCacheTag;
+}
+
+export function itemSlugRedirectTag(slug: string): ItemSlugRedirectCacheTag {
+  return fitCacheTag(`slug-redirect-item-${slug}`) as ItemSlugRedirectCacheTag;
 }
 
 export function goalCounterAlbumTag(albumListId: number): GoalCounterAlbumCacheTag {
@@ -217,6 +225,8 @@ const USER_MATCHES_TAG_PATTERN = /^user-matches-[a-zA-Z0-9_]+-[a-zA-Z0-9_]+$/;
 const LIST_ITEMS_TAG_PATTERN = /^list-items-[a-zA-Z0-9_]+-\d+-(preload|full|full-owner)$/;
 const GOAL_COUNTER_ALBUM_TAG_PATTERN = /^goal-counter-album-\d+$/;
 const OUTFITS_SPECIES_TAG_PATTERN = /^outfits-[a-z]+$/;
+// slugify output: lowercase word characters and hyphens
+const ITEM_SLUG_REDIRECT_TAG_PATTERN = /^slug-redirect-item-[a-z0-9_-]+$/;
 
 export function parseItemTagInternalId(tag: ItemScopedCacheTag): number {
   const rootMatch = tag.match(ITEM_ROOT_TAG_PATTERN);
@@ -263,7 +273,8 @@ export function isAppCacheTag(tag: string): tag is AppCacheTag {
     USER_MATCHES_TAG_PATTERN.test(tag) ||
     LIST_ITEMS_TAG_PATTERN.test(tag) ||
     GOAL_COUNTER_ALBUM_TAG_PATTERN.test(tag) ||
-    OUTFITS_SPECIES_TAG_PATTERN.test(tag)
+    OUTFITS_SPECIES_TAG_PATTERN.test(tag) ||
+    ITEM_SLUG_REDIRECT_TAG_PATTERN.test(tag)
   ) {
     return true;
   }

@@ -10,6 +10,12 @@ const prismaMock = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     count: vi.fn(),
   },
+  slugRedirect: {
+    deleteMany: vi.fn(async () => ({ count: 0 })),
+    upsert: vi.fn(),
+  },
+  // the list info update runs in a transaction (slug redirects)
+  $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prismaMock)),
 }));
 const checkAuthMock = vi.hoisted(() => vi.fn());
 const updateItemsMock = vi.hoisted(() => vi.fn());

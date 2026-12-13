@@ -12,6 +12,7 @@ import {
 import prisma from '@utils/prisma';
 import { revalidateItemPriceCaches } from '@utils/revalidateAppCacheTags';
 import { createItemSlug } from '@utils/item/itemSlug';
+import { claimItemSlugs, recordSlugChange, revalidateItemSlugRedirects } from '@utils/slugRedirect';
 import { decodeItemTextFields } from '@utils/item/itemFieldMerge';
 import { buildNewItemFields, mergeItemProcessRows } from '@utils/item/processItemQueue';
 import { detectWearable } from '@utils/item/detectWearable';
@@ -308,10 +309,16 @@ async function applyManualCheckAction(
 
 async function handleItemUpdate(id: number, field: string, value: unknown, user: User) {
   let itemSlug = '';
+  let oldSlug: string | null = null;
   let image_id = '';
 
   if (field === 'name') {
     itemSlug = await createItemSlug(String(value), { excludeId: Number(id) });
+    const current = await prisma.items.findUnique({
+      where: { internal_id: Number(id) },
+      select: { slug: true },
+    });
+    oldSlug = current?.slug ?? null;
   }
 
   if (field === 'image') {
@@ -322,16 +329,29 @@ async function handleItemUpdate(id: number, field: string, value: unknown, user:
     ? Number(value)
     : value;
 
-  await prisma.items.update({
-    where: {
-      internal_id: Number(id),
-    },
-    data: {
-      [field]: parsedValue,
-      slug: itemSlug || undefined,
-      image_id: image_id || undefined,
-    },
+  const claimedRedirect = await prisma.$transaction(async (tx) => {
+    await tx.items.update({
+      where: {
+        internal_id: Number(id),
+      },
+      data: {
+        [field]: parsedValue,
+        slug: itemSlug || undefined,
+        image_id: image_id || undefined,
+      },
+    });
+
+    if (!itemSlug) return false;
+
+    return recordSlugChange(tx, {
+      kind: 'item',
+      targetId: Number(id),
+      oldSlug,
+      newSlug: itemSlug,
+    });
   });
+
+  if (claimedRedirect) await revalidateItemSlugRedirects([itemSlug]);
 
   await LogService.createLog(
     'itemUpdate',
@@ -385,6 +405,8 @@ async function handleForceCreate(targetId: number, checkID: number, user: User, 
       canonical_id: asClone ? targetId : undefined,
     } as Prisma.ItemsCreateInput,
   });
+
+  await claimItemSlugs([itemSlug]);
 
   await prisma.itemProcess.updateMany({
     where: { processed: false, manual_check: { contains: `(${targetId})` } },

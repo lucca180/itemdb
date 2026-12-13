@@ -3,6 +3,7 @@ import pMap from 'p-map';
 import prisma from '@utils/prisma';
 import { allBooksCats, allFoodsCats, allPlayCats, genItemKey, slugify } from '@utils/utils';
 import { revalidateAppCache, HomeRevalidateTags } from '@utils/item/revalidateItem';
+import { claimItemSlugs } from '@utils/slugRedirect';
 import { getColorThiefItemColors } from '@utils/item/itemColorThief';
 import { detectWearable } from '@utils/item/detectWearable';
 import { createItemSlug } from '@utils/item/itemSlug';
@@ -141,6 +142,11 @@ export async function processItemProcessQueue(
   ]);
 
   if (newItems) {
+    // a new item may take the old slug of a renamed one: it wins over the redirect
+    await claimItemSlugs(
+      itemAddList.map((item) => item.slug).filter((slug): slug is string => !!slug)
+    );
+
     await revalidateAppCache([
       HomeRevalidateTags.latestItems,
       HomeRevalidateTags.latestWearableItems,

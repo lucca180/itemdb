@@ -79,7 +79,8 @@ export const getCachedItemInternalId = cache(async (slugOrName: string) => {
     return null;
   }
 
-  // slug renames still work: the cached id loads the item and the route redirects to its new slug
+  // A rename revalidates the root tag, so an old slug stops resolving here; the item route then
+  // finds it in SlugRedirect and redirects to the current slug.
   cacheLife('itemStatic');
   cacheTag(itemRootTag(internalId));
   return internalId;

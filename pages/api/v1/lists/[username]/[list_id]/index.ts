@@ -11,6 +11,7 @@ import { listMutationCacheTags, userListsTag } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { canEditListInfo } from '@utils/list/listPermissions';
 import { logOfficialListAction } from '@services/OfficialListLogService';
+import { recordSlugChange } from '@utils/slugRedirect';
 
 export const config = {
   api: {
@@ -276,40 +277,50 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
         );
       }
 
-      await prisma.userList.update({
-        where: {
-          internal_id: Number(list_id),
-        },
-        data: {
-          name,
-          description,
-          updatedAt: new Date(),
-          cover_url: coverURL,
-          colorHex: colorHexVar,
-          official: isAdmin ? official : undefined,
-          order: order ? Number(order) : undefined,
-          purpose: purpose,
-          visibility: visibility,
-          official_tag: isAdmin ? officialTag : undefined,
-          sortBy: sortInfo?.sortBy,
-          sortDir: sortInfo?.sortDir,
-          listUserTag: listUserTag ?? null,
-          canBeLinked: canBeLinked ?? undefined,
-          ...(isAdmin
-            ? {
-                seriesType: seriesType === 'none' ? null : (seriesType as SeriesType),
-                seriesStart: seriesStart
-                  ? new UTCDate(new UTCDate(seriesStart).setHours(18))
-                  : null,
-                seriesEnd: seriesEnd ? new UTCDate(new UTCDate(seriesEnd).setHours(18)) : null,
-              }
-            : {}),
-          slug: slug,
-          highlight: highlight?.trim() ?? undefined,
-          highlightText: highlightText?.trim() ?? undefined,
-          groupByContext: typeof groupByContext === 'boolean' ? groupByContext : undefined,
-          ...ListService.adminListSeoWriteData(req.body, isAdmin),
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.userList.update({
+          where: {
+            internal_id: Number(list_id),
+          },
+          data: {
+            name,
+            description,
+            updatedAt: new Date(),
+            cover_url: coverURL,
+            colorHex: colorHexVar,
+            official: isAdmin ? official : undefined,
+            order: order ? Number(order) : undefined,
+            purpose: purpose,
+            visibility: visibility,
+            official_tag: isAdmin ? officialTag : undefined,
+            sortBy: sortInfo?.sortBy,
+            sortDir: sortInfo?.sortDir,
+            listUserTag: listUserTag ?? null,
+            canBeLinked: canBeLinked ?? undefined,
+            ...(isAdmin
+              ? {
+                  seriesType: seriesType === 'none' ? null : (seriesType as SeriesType),
+                  seriesStart: seriesStart
+                    ? new UTCDate(new UTCDate(seriesStart).setHours(18))
+                    : null,
+                  seriesEnd: seriesEnd ? new UTCDate(new UTCDate(seriesEnd).setHours(18)) : null,
+                }
+              : {}),
+            slug: slug,
+            highlight: highlight?.trim() ?? undefined,
+            highlightText: highlightText?.trim() ?? undefined,
+            groupByContext: typeof groupByContext === 'boolean' ? groupByContext : undefined,
+            ...ListService.adminListSeoWriteData(req.body, isAdmin),
+          },
+        });
+
+        // only /lists/official/<slug> URLs get redirects: a slug counts only while the list is official
+        await recordSlugChange(tx, {
+          kind: 'official_list',
+          targetId: list.internal_id,
+          oldSlug: list.official ? list.slug : null,
+          newSlug: nextOfficial ? slug : null,
+        });
       });
 
       // also logs a list being made (or no longer) official
