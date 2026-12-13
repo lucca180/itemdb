@@ -17,7 +17,6 @@ import axios from 'axios';
 import debounce from 'lodash/debounce';
 import dynamic from 'next/dynamic';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/compat/router';
 import { IoClose, IoSearchOutline } from 'react-icons/io5';
 import { MdArrowDownward, MdArrowUpward, MdOutlineKeyboardReturn } from 'react-icons/md';
 import queryString from 'query-string';
@@ -64,7 +63,6 @@ const SearchModalBodySkeleton = () => (
 
 const SearchModal = (props: SearchModalProps) => {
   const t = useTranslations();
-  const router = useRouter();
   const { isOpen, onClose, initialQuery = '' } = props;
   const [search, setSearch] = useState<string>('');
   const [searchCards, setSearchCards] = useState<SearchCard[]>([]);
@@ -102,17 +100,13 @@ const SearchModal = (props: SearchModalProps) => {
 
   // Filters and sort of the current search carry over to a new query; the page never does.
   const getUrlFilters = useCallback(() => {
-    const currentPath =
-      router?.asPath ??
-      (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '');
-    const queryStrings = queryString.parse(currentPath.split('?')[1] || '', {
-      arrayFormat: 'bracket',
-    });
+    const urlSearch = typeof window !== 'undefined' ? window.location.search : '';
+    const queryStrings = queryString.parse(urlSearch, { arrayFormat: 'bracket' });
 
     const urlFilters = getFiltersDiff(queryStrings);
     delete urlFilters.page;
     return urlFilters;
-  }, [router?.asPath]);
+  }, []);
 
   const buildSearchUrl = useCallback(
     (searchQuery: string) => {

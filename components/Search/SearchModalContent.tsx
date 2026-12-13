@@ -34,7 +34,7 @@ import {
   type MutableRefObject,
   type RefObject,
 } from 'react';
-import { useRouter } from 'next/compat/router';
+import { useRouter } from 'next/navigation';
 import { GrSearchAdvanced } from 'react-icons/gr';
 import { IoClose } from 'react-icons/io5';
 import { useLocale, useTranslations } from 'next-intl';
@@ -158,11 +158,10 @@ const SearchModalContent = (props: SearchModalContentProps) => {
 
   const navigate = useCallback(
     (url: string) => {
+      // Fallback for rows not rendered yet: rows are next-intl <Link>s, clicked by activateOmniRow.
       const href = getLocalizedHref(url, locale);
-      if (router) return router.push(href);
 
-      // App Router: next/navigation useRouter throws on Pages (no AppRouterContext),
-      // so shared chrome cannot call it. Prefer the row's next-intl <Link>.
+      // Same page and list: only the query changes, and the search page reads it from the URL.
       const rowHref = new URL(href, window.location.origin);
       const currentListId = new URLSearchParams(window.location.search).get('list_id') ?? '';
       const nextListId = rowHref.searchParams.get('list_id') ?? '';
@@ -171,7 +170,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
         return;
       }
 
-      window.location.assign(href);
+      router.push(href);
     },
     [locale, router]
   );
