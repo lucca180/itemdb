@@ -14,6 +14,7 @@ import axios from 'axios';
 import React, { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import CustomNumberInput from '@components/Input/CustomNumber';
+import { MAX_PRICE_CONTEXT_LENGTH } from '@app/api/admin/price-context/priceContextShared';
 import { ItemData, PriceData } from '../../types';
 
 export type AdminEditPriceModalProps = {
@@ -145,9 +146,13 @@ const AdminEditPriceModal = (props: AdminEditPriceModalProps) => {
                     <Field.Label>Price Context</Field.Label>
                     <Textarea
                       variant="subtle"
+                      maxLength={MAX_PRICE_CONTEXT_LENGTH}
                       onChange={(e) => setPriceContext(e.target.value)}
                       value={priceContext}
                     />
+                    <Field.HelperText alignSelf="flex-end">
+                      {priceContext.length}/{MAX_PRICE_CONTEXT_LENGTH}
+                    </Field.HelperText>
                   </Field.Root>
                 </VStack>
               )}

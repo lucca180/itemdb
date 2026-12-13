@@ -93,6 +93,7 @@ export function ItemPageEditSection(props: ItemPageEditSectionProps) {
       await axios.post('/api/internal/revalidate', {
         tags: [itemRootTag(item.internal_id)],
         context: { internalId: item.internal_id },
+        immediate: true,
       });
       window.location.reload();
     } catch {
