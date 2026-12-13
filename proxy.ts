@@ -46,7 +46,6 @@ const API_SKIPS = {
 const PUBLIC_FILE = /\.(.*)$/;
 
 const skipAPIMiddleware = process.env.SKIP_API_MIDDLEWARE === 'true';
-const MAINTENANCE_MODE = process.env.MAINTENANCE_MODE === 'true';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -57,10 +56,6 @@ export const config = {
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/_next') || PUBLIC_FILE.test(request.nextUrl.pathname)) {
     return NextResponse.next();
-  }
-
-  if (MAINTENANCE_MODE) {
-    return NextResponse.rewrite(new URL('/maintenance', request.url), { status: 503 });
   }
 
   if (request.nextUrl.pathname.startsWith('/api/')) {

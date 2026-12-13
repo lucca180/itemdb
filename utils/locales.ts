@@ -1,5 +1,4 @@
 import { hasLocale } from 'next-intl';
-import type { NextRouter } from 'next/router';
 import { routing, type AppLocale } from '../i18n/routing';
 
 export { routing, type AppLocale };
@@ -111,36 +110,8 @@ export function localizeInternalHref(
   return getLocalizedHref(path, locale);
 }
 
-export function getLocaleStaticPaths() {
-  return {
-    paths: routing.locales.map((locale) => ({ params: { locale } })),
-    fallback: false as const,
-  };
-}
-
 export function resolvePageLocale(locale: string | undefined): AppLocale {
   return isValidLocale(locale) ? locale : DEFAULT_LOCALE;
-}
-
-/** Current pathname from Pages Router, without query or hash. */
-export function getPageRouterBasePath(router: Pick<NextRouter, 'asPath'>) {
-  return router.asPath.split('?')[0].split('#')[0];
-}
-
-/** Locale param from pages/[locale]/* routes. */
-export function getPageRouterLocale(router: Pick<NextRouter, 'query'>) {
-  return resolvePageLocale(router.query.locale as string | undefined);
-}
-
-/**
- * Build a client navigation href for pages/[locale]/* routes.
- * Prefer this over router.pathname, which returns `/[locale]/...` and breaks Next.js href interpolation.
- */
-export function getPageRouterHref(
-  router: Pick<NextRouter, 'asPath' | 'query'>,
-  internalPathWithSearch: string
-) {
-  return getLocalizedHref(internalPathWithSearch, getPageRouterLocale(router));
 }
 
 export function getCurrentPath(pathname: string, search: string, localizedCurrentPath?: string) {

@@ -1,9 +1,10 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'next-intl';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { isGuaranteedPool, renderDropText } from '@app/_components/Item/Drops/renderDropText';
-import { loadTranslation } from '@utils/load-translation';
+import enMessages from '@translations/en.json';
+import ptMessages from '@translations/pt.json';
 import type { ItemOpenable, PrizePoolData } from '@types';
 
 type TFunction = Parameters<typeof renderDropText>[0];
@@ -166,11 +167,10 @@ describe('renderDropText message selection', () => {
 
 describe('Drops messages', () => {
   const locales = ['en', 'pt'] as const;
-  const messages = {} as Record<(typeof locales)[number], Record<string, unknown>>;
-
-  beforeAll(async () => {
-    for (const locale of locales) messages[locale] = await loadTranslation(locale, 'item');
-  });
+  const messages: Record<(typeof locales)[number], Record<string, unknown>> = {
+    en: enMessages,
+    pt: ptMessages,
+  };
 
   const rich = (locale: (typeof locales)[number], key: string, values: Record<string, unknown>) => {
     const t = createTranslator({ locale, messages: messages[locale] });

@@ -9,9 +9,6 @@ import {
   getLocalizedHref,
   getLocalizedLoginRedirect,
   getLocalePrefix,
-  getPageRouterBasePath,
-  getPageRouterHref,
-  getPageRouterLocale,
   isValidLocale,
   routing,
   localizeInternalHref,
@@ -71,20 +68,6 @@ describe('i18n routing helpers', () => {
     expect(`https://itemdb.com.br${withLocalePrefix('/privacy', 'pt')}`).toBe(
       'https://itemdb.com.br/pt/privacy'
     );
-  });
-
-  it('builds page router hrefs from locale param', () => {
-    const router = {
-      asPath: '/pt/search?s=%23143CCC&sortBy=color',
-      query: { locale: 'pt', s: '#143CCC', sortBy: 'color' },
-    };
-
-    expect(getPageRouterLocale(router)).toBe('pt');
-    expect(getPageRouterBasePath(router)).toBe('/pt/search');
-    expect(getPageRouterHref(router, '/search?s=%23143CCC&sortBy=color')).toBe(
-      '/pt/search?s=%23143CCC&sortBy=color'
-    );
-    expect(getPageRouterHref(router, '/rainbow-pool/acara/')).toBe('/pt/rainbow-pool/acara/');
   });
 
   it('builds breadcrumb JSON-LD URLs with next-intl getPathname', () => {
