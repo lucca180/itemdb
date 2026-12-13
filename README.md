@@ -1,14 +1,56 @@
 # itemdb - Neopets Open-Source item database
 
-[itemdb](https://itemdb.com.br/) is a database of information about Neopets items. It is built using **Next.js**, **MySQL** and **[Prisma](https://www.prisma.io/docs)**
+[itemdb](https://itemdb.com.br/) is an open-source database of Neopets items, prices, lists, and tools.
+
+## Tech Stack
+
+- **Framework:** [Next.js 16](https://nextjs.org/) (React 19, TypeScript)
+- **UI:** [Chakra UI v3](https://chakra-ui.com/)
+- **Database & ORM:** [MariaDB 11](https://mariadb.org/) with [Prisma 7](https://www.prisma.io/docs)
+- **Cache & Rate Limiting:** [Redis](https://redis.io/)
+- **Edge & Storage:** [Cloudflare](https://www.cloudflare.com/) (CDN & R2)
+
+## Infrastructure
+
+itemdb runs behind Cloudflare (proxy, CDN, and R2 object storage) across two VPS instances — an **App VPS** running Nginx, Redis, and a blue/green PM2 cluster of Next.js workers, and a **Database VPS** hosting MariaDB 11 and Umami analytics.
+
+```mermaid
+flowchart LR
+    Clients["Clients (Web · Userscripts · API)"]
+
+    subgraph Cloudflare["Cloudflare"]
+        CDN["Proxy & CDN"]
+        R2[("R2 Storage (Assets · Backups)")]
+    end
+
+    subgraph AppVPS["App VPS"]
+        Nginx["Nginx (Reverse Proxy)"]
+        Next["Next.js · PM2 Cluster (Blue / Green)"]
+        Redis[("Redis (Cache · Rate Limit)")]
+    end
+
+    subgraph DataVPS["Database VPS"]
+        MariaDB[("MariaDB 11")]
+        Umami["Umami (Analytics)"]
+    end
+
+    Clients --> CDN
+    Clients -.->|"cdn.itemdb.com.br"| R2
+    CDN --> Nginx
+    Nginx --> Next
+    R2 <-->|"Assets"| Next
+    Next --> Redis
+    Next --> MariaDB
+    Next -.-> Umami
+```
 
 ## Running Locally
 
 ### Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) (for the database)
-- Node.js 22+
-- Yarn
+- Node.js 24+ (see [.nvmrc](.nvmrc))
+- Yarn 4 (`corepack enable`)
 
 ### First-time setup
 
