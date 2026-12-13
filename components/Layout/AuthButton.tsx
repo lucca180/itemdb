@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { keyframes } from '@emotion/react';
 import { ChevronDownIcon } from '@utils/theme/chakraIcons';
 import { Box, Button, Icon, Menu, Portal, Text, Flex } from '@chakra-ui/react';
 import { User } from '@types';
 import { refreshSessionCookie, useAuth } from '@utils/auth';
-import { getTeaserHref, isHeaderTeaserActive } from '@utils/homeTeaser';
 import { getScriptStatus } from '@utils/scriptUtils';
 import { useTranslations } from 'next-intl';
 import MainLink from '@components/Utils/MainLink';
@@ -21,26 +20,14 @@ const headerDotPulse = keyframes`
 
 type AuthButtonProps = {
   initialUser?: User | null;
-  /** Resolved on the server in App Router; Pages Router checks the clock after hydration. */
-  headerTeaserHref?: string | null;
+  /** Resolved on the server (LayoutAuthServer), which switches it at the teaser launch time. */
+  headerTeaserHref: string | null;
 };
 
 export const AuthButton = (props: AuthButtonProps) => {
   const t = useTranslations();
   const { user: authUser, signout, authLoading, openLogin } = useAuth();
   const { initialUser, headerTeaserHref } = props;
-  const [clientTeaserHref, setClientTeaserHref] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof headerTeaserHref !== 'undefined') return;
-    const timer = window.setTimeout(() => {
-      setClientTeaserHref(isHeaderTeaserActive(Date.now()) ? getTeaserHref() : null);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [headerTeaserHref]);
-
-  const resolvedTeaserHref = headerTeaserHref ?? clientTeaserHref;
-
   const user = authUser ?? initialUser;
   // Avoid SSR mismatch: LayoutAuthServer already resolved initialUser (User | null).
   const isResolving = authLoading && typeof initialUser === 'undefined';
@@ -56,11 +43,10 @@ export const AuthButton = (props: AuthButtonProps) => {
         maxW="30%"
         minW="15%"
       >
-        {resolvedTeaserHref && (
+        {headerTeaserHref && (
           <MainLink
-            viaNextLink
             prefetch={false}
-            href={resolvedTeaserHref}
+            href={headerTeaserHref}
             aria-label="2026"
             data-umami-event="header-teaser-button"
             style={{ textDecoration: 'none', flexShrink: 0 }}
@@ -160,7 +146,7 @@ export const AuthButton = (props: AuthButtonProps) => {
                       _hover={{ bg: 'blackAlpha.400' }}
                       cursor="pointer"
                     >
-                      <MainLink viaNextLink prefetch={false} href={`/lists/${user.username}`}>
+                      <MainLink prefetch={false} href={`/lists/${user.username}`}>
                         {t('Layout.my-lists')}
                       </MainLink>
                     </Menu.Item>
@@ -170,7 +156,7 @@ export const AuthButton = (props: AuthButtonProps) => {
                       _hover={{ bg: 'blackAlpha.400' }}
                       cursor="pointer"
                     >
-                      <MainLink viaNextLink prefetch={false} href="/contribute">
+                      <MainLink prefetch={false} href="/contribute">
                         {t('Layout.how-to-contribute')}
                       </MainLink>
                     </Menu.Item>
@@ -248,7 +234,7 @@ const ScriptStatus = () => {
         _hover={{ bg: 'blackAlpha.400' }}
         cursor="pointer"
       >
-        <MainLink viaNextLink prefetch={false} href="/tools/troubleshooting">
+        <MainLink prefetch={false} href="/tools/troubleshooting">
           {t('Layout.troubleshooting')}
         </MainLink>
       </Menu.Item>
@@ -260,7 +246,7 @@ type LayoutAuthProps = {
   initialUser?: User | null;
   /** The SSR session cookie is near expiry (or outdated) and must be re-issued. */
   needsSessionRefresh?: boolean;
-  headerTeaserHref?: string | null;
+  headerTeaserHref: string | null;
 };
 
 export function LayoutAuth({
@@ -273,7 +259,7 @@ export function LayoutAuth({
   const { user, hydrateFromSSR } = useAuth();
   const resolvedUser = user ?? initialUser;
 
-  // Apply SSR user before AuthProvider's useEffect so /api/auth/me is skipped.
+  // Apply the SSR user before effects that read it from useAuth().
   useLayoutEffect(() => {
     if (typeof initialUser !== 'undefined') {
       hydrateFromSSR(initialUser);

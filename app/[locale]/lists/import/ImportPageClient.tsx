@@ -126,7 +126,6 @@ export function ImportPageClient() {
                     ),
                     HelpLink: (chunks) => (
                       <MainLink
-                        viaNextLink
                         prefetch={false}
                         href="/articles/help-my-scripts-are-not-working"
                         trackEvent="import-page-guide"
@@ -137,7 +136,6 @@ export function ImportPageClient() {
                     ),
                     PriceCheckerLink: (chunks) => (
                       <MainLink
-                        viaNextLink
                         prefetch={false}
                         href="/tools/price-checker"
                         trackEvent="import-page-link"
@@ -236,7 +234,6 @@ function GoalPicker() {
                 </a>
               ) : (
                 <MainLink
-                  viaNextLink
                   prefetch={false}
                   href={goal.href}
                   trackEvent="import-page-goal"
@@ -279,7 +276,6 @@ function AdvancedImportCard() {
       </Box>
       <Button asChild size="sm" variant="outline" flexShrink={0}>
         <MainLink
-          viaNextLink
           prefetch={false}
           href="/lists/import/advanced"
           trackEvent="import-page-link"

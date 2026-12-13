@@ -5,10 +5,6 @@ import { Box, Center, Spinner } from '@chakra-ui/react';
 
 export type AppServerLayoutSkeletonProps = {
   children?: ReactNode;
-  /** @deprecated Chrome color is owned by the route layout; ignored. */
-  mainColor?: string;
-  /** @deprecated Chrome width is owned by the route layout; ignored. */
-  fullWidth?: boolean;
 };
 
 /** Content-only Suspense fallback — chrome lives in the locale layout. */

@@ -91,7 +91,7 @@ function FeedbackCard({
   if (href) {
     return (
       <Card.Root {...cardProps} asChild cursor="pointer">
-        <MainLink viaNextLink prefetch={false} href={href}>
+        <MainLink prefetch={false} href={href}>
           {cardContent}
         </MainLink>
       </Card.Root>

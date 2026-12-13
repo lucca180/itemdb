@@ -65,7 +65,6 @@ function StepBody({ step, bodyKey }: { step: StepKey; bodyKey: `PriceChecker.${S
     ),
     HelpLink: (chunks) => (
       <MainLink
-        viaNextLink
         prefetch={false}
         href="/articles/help-my-scripts-are-not-working"
         trackEvent="price-checker-guide"
@@ -78,7 +77,6 @@ function StepBody({ step, bodyKey }: { step: StepKey; bodyKey: `PriceChecker.${S
     ),
     SellGuideLink: (chunks) => (
       <MainLink
-        viaNextLink
         prefetch={false}
         href="/articles/how-to-sell-expensive-items"
         trackEvent="price-checker-guide"

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, useId, useRef } from 'react';
+import { ChangeEvent, useId } from 'react';
 import { NativeSelect, VisuallyHidden } from '@chakra-ui/react';
 import { useLocale, useTranslations } from 'next-intl';
 import axios from 'axios';
@@ -9,27 +9,7 @@ import { useAuth } from '@utils/auth';
 import { usePathname, useRouter } from '@i18n/navigation';
 import type { AppLocale } from '@utils/locales';
 
-type LayoutLocaleSelectProps = {
-  action: (formData: FormData) => void | Promise<void>;
-  locale: string;
-};
-
-export function LayoutLocaleSelect({ action, locale }: LayoutLocaleSelectProps) {
-  const t = useTranslations();
-  const formRef = useRef<HTMLFormElement>(null);
-
-  return (
-    <form ref={formRef} action={action}>
-      <LocaleSelect
-        defaultValue={locale}
-        label={t('General.select-language')}
-        onChange={() => formRef.current?.requestSubmit()}
-      />
-    </form>
-  );
-}
-
-export function LayoutLocalePages() {
+export function LayoutLocale() {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();

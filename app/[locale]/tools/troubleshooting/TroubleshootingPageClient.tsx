@@ -50,7 +50,7 @@ const ScriptStatus = () => {
         description={
           <>
             That usually means there is an issue with your browser extension. Please check our{' '}
-            <MainLink viaNextLink prefetch={false} href="/articles/help-my-scripts-are-not-working">
+            <MainLink prefetch={false} href="/articles/help-my-scripts-are-not-working">
               Scripts Not Working
             </MainLink>{' '}
             article
@@ -72,7 +72,7 @@ const ScriptStatus = () => {
           <>
             The following scripts are outdated: {outdatedScripts.join(', ')}. Please update them to
             the latest version{' '}
-            <MainLink viaNextLink prefetch={false} href="/articles/userscripts">
+            <MainLink prefetch={false} href="/articles/userscripts">
               here
             </MainLink>
             .

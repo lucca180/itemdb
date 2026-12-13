@@ -106,7 +106,6 @@ export function HomeCardBody(props: HomeCardBodyProps) {
         {viewAllLink && (
           <Button asChild variant={'ghost'} size={'sm'}>
             <MainLink
-              viaNextLink
               prefetch={false}
               href={viewAllLink}
               trackEvent={utm_content}
@@ -228,7 +227,6 @@ function HomeItemInner({
       >
         <Link asChild _hover={{ textDecoration: 'none' }} w="100%" minW={0} display="block">
           <MainLink
-            viaNextLink
             prefetch="auto"
             href={'/item/' + (item.slug ?? item.internal_id)}
             trackEvent={utm_content || undefined}

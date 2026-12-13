@@ -20,11 +20,6 @@ export interface MainLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElem
   isExternal?: boolean;
   style?: React.CSSProperties;
   hardNavigation?: boolean;
-  /**
-   * Soft-nav via next-intl `Link` (default for internal links).
-   * Kept for call-site compatibility; internal links always use `Link`.
-   */
-  viaNextLink?: boolean;
   'data-testid'?: string;
   'data-umami-event'?: string;
   'data-umami-event-label'?: string;
@@ -44,8 +39,6 @@ const MainLink: React.FC<MainLinkProps> = React.forwardRef(
       isExternal,
       style,
       hardNavigation,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      viaNextLink: _viaNextLink,
       'data-testid': dataTestId,
       // Umami hard-reloads on click of `a[data-umami-event]`, breaking soft navigation.
       // Use `trackEvent` here instead.

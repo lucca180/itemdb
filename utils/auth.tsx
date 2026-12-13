@@ -1,6 +1,6 @@
 import { useState, useEffect, useContext, createContext, useCallback, ReactNode } from 'react';
 import { atom, useAtom, useSetAtom } from 'jotai';
-import { atomWithStorage, useHydrateAtoms } from 'jotai/utils';
+import { atomWithStorage } from 'jotai/utils';
 import { User, UserPreferences } from '@types';
 import axios from 'axios';
 import { notifyApiSessionSettled, waitForApiSession } from '@utils/api/apiSessionGate';
@@ -10,6 +10,7 @@ import { loginRequestAtom, type LoginSource, type OpenLoginOptions } from '@util
 type AuthContextType = {
   user: User | null;
   signout: () => Promise<void>;
+  /** False inside AuthProvider: the user comes from the server (LayoutAuth.hydrateFromSSR). */
   authLoading: boolean;
   apiSessionReady: boolean;
   waitForApiSession: () => Promise<void>;
@@ -39,26 +40,16 @@ const AuthContext = createContext<AuthContextType>({
   openLogin: () => {},
 });
 
-const UserState = atom<User | null | undefined>(null);
+const UserState = atom<User | null>(null);
 export const UserPrefs = atomWithStorage<UserPreferences | null>('UserPrefs', null);
 
 type AuthProviderProps = {
   children: ReactNode;
-  initialUser?: User | null;
-  /**
-   * When false (App Router), skip /api/auth/me — LayoutAuth hydrates from SSR.
-   * Pages Router keeps the default true.
-   */
-  clientAuthSync?: boolean;
 };
 
-export function AuthProvider({ children, initialUser, clientAuthSync = true }: AuthProviderProps) {
-  useHydrateAtoms([[UserState, initialUser]]);
+export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useAtom(UserState);
   const [userPref, setUserPref] = useAtom(UserPrefs);
-  const [authLoading, setAuthLoading] = useState<boolean>(
-    clientAuthSync && typeof initialUser === 'undefined'
-  );
   const [apiSessionReady, setApiSessionReady] = useState(false);
   const setLoginRequest = useSetAtom(loginRequestAtom);
 
@@ -77,7 +68,6 @@ export function AuthProvider({ children, initialUser, clientAuthSync = true }: A
   const hydrateFromSSR = useCallback(
     (ssrUser: User | null) => {
       setUser(ssrUser);
-      setAuthLoading(false);
     },
     [setUser]
   );
@@ -100,32 +90,10 @@ export function AuthProvider({ children, initialUser, clientAuthSync = true }: A
 
     void ensureApiSession();
 
-    const syncFromClientApi = async () => {
-      try {
-        const res = await axios.get('/api/auth/me');
-        const userData = res.data as User;
-
-        if (!isMounted || (user && checkEqual(userData, user))) return;
-        setUser(userData);
-      } catch {
-        if (isMounted) setUser(null);
-      } finally {
-        if (isMounted) setAuthLoading(false);
-      }
-    };
-
-    // App Router: LayoutAuthServer → LayoutAuth.hydrateFromSSR — never /api/auth/me.
-    // Pages Router: no SSR auth slot → client sync when initialUser is omitted.
-    if (!clientAuthSync || typeof initialUser !== 'undefined') {
-      setAuthLoading(false);
-    } else {
-      void syncFromClientApi();
-    }
-
     return () => {
       isMounted = false;
     };
-  }, [clientAuthSync, initialUser]);
+  }, []);
 
   const updatePref = (
     key: keyof UserPreferences,
@@ -142,9 +110,9 @@ export function AuthProvider({ children, initialUser, clientAuthSync = true }: A
   return (
     <AuthContext.Provider
       value={{
-        user: user ?? null,
+        user,
         signout,
-        authLoading,
+        authLoading: false,
         apiSessionReady,
         waitForApiSession,
         setUser,
@@ -172,8 +140,4 @@ export const refreshSessionCookie = () =>
 
 export const useAuth = () => {
   return useContext(AuthContext);
-};
-
-const checkEqual = (a: object, b: object) => {
-  return JSON.stringify(a) === JSON.stringify(b);
 };

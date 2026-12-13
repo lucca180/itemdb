@@ -77,7 +77,6 @@ export function TampermonkeyExtraStep({ trackFrom }: { trackFrom: string }) {
       {t.rich('extra-step', {
         Link: (chunks) => (
           <MainLink
-            viaNextLink
             prefetch={false}
             href="/articles/help-my-scripts-are-not-working"
             trackEvent="checklist-guide-link"
@@ -238,7 +237,6 @@ export function ChecklistHowToTabs({
         b,
         Link: (chunks) => (
           <MainLink
-            viaNextLink
             prefetch={false}
             href="/lists/official"
             trackEvent="checklist-guide-link"

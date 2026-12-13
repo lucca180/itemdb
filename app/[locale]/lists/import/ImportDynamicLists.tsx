@@ -80,7 +80,6 @@ function GoalCounterShowcase() {
           _hover={{ bg: goalsAccentAlpha(0.15) }}
         >
           <MainLink
-            viaNextLink
             prefetch={false}
             href="/tools/goals"
             trackEvent="import-page-link"
@@ -183,7 +182,6 @@ export function ImportDynamicLists() {
         <Flex gap={2} flexWrap="wrap">
           <Button asChild size="sm" variant="outline">
             <MainLink
-              viaNextLink
               prefetch={false}
               href="/lists/official"
               trackEvent="import-page-link"
@@ -194,7 +192,6 @@ export function ImportDynamicLists() {
           </Button>
           <Button asChild size="sm" variant="ghost">
             <MainLink
-              viaNextLink
               prefetch={false}
               href="/articles/checklists-and-dynamic-lists"
               trackEvent="import-page-link"

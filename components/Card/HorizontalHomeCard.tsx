@@ -84,7 +84,6 @@ export function HorizontalHomeCard(props: HorizontalHomeCardProps) {
               {viewAllLink && (
                 <Button asChild variant={'ghost'} size={'sm'}>
                   <MainLink
-                    viaNextLink
                     prefetch={false}
                     href={viewAllLink}
                     trackEvent={utm_content}

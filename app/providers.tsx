@@ -25,7 +25,7 @@ export function Providers({ children }: ProvidersProps) {
       <ChakraProvider value={system}>
         <Provider>
           <ProgressProvider color="#718096">
-            <AuthProvider clientAuthSync={false}>
+            <AuthProvider>
               {children}
               <GlobalLoginModal />
               <Toaster />

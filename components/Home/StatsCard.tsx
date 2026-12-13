@@ -128,7 +128,7 @@ function StatCard(props: StatCardProps) {
 function LinkedStatLabel({ href, children }: LinkedStatLabelProps) {
   return (
     <Link asChild color="gray.300" _hover={{ color: 'whiteAlpha.900' }}>
-      <MainLink viaNextLink prefetch={false} href={href}>
+      <MainLink prefetch={false} href={href}>
         <Box as="span" display="inline-flex" alignItems="center" gap={1}>
           {children}
           <LuExternalLink />

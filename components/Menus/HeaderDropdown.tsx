@@ -1,3 +1,5 @@
+'use client';
+
 import { Popover, Button, Flex, Badge, useMediaQuery, Portal } from '@chakra-ui/react';
 import React, { useState, useSyncExternalStore } from 'react';
 import { Link } from '@i18n/navigation';

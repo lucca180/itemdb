@@ -41,7 +41,7 @@ function LatestArticlesSectionFallback({ title, limit }: { title: string; limit:
   return (
     <Flex flex={1} direction="column">
       <Heading as="h2" size="md" lineHeight="1.2" textAlign="center" mb={5}>
-        <MainLink viaNextLink prefetch={false} href="/articles">
+        <MainLink prefetch={false} href="/articles">
           {title}
         </MainLink>
       </Heading>
@@ -74,7 +74,7 @@ async function LatestArticlesSectionContent({ title, limit = 5 }: LatestArticles
   return (
     <Flex flex={1} direction="column">
       <Heading as="h2" size="md" lineHeight="1.2" textAlign="center" mb={5}>
-        <MainLink viaNextLink prefetch={false} href="/articles">
+        <MainLink prefetch={false} href="/articles">
           {title}
         </MainLink>
       </Heading>

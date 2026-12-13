@@ -17,8 +17,6 @@ type LayoutFrameProps = {
   auth: ReactNode;
   navigation: ReactNode;
   footer?: ReactNode;
-  fullWidth?: boolean;
-  mainMinH?: string;
 };
 
 export function LayoutFrame({
@@ -29,8 +27,6 @@ export function LayoutFrame({
   auth,
   navigation,
   footer,
-  fullWidth,
-  mainMinH,
 }: LayoutFrameProps) {
   return (
     // overflowX clip (not hidden, which would break sticky): full-bleed sections use 100vw,
@@ -69,17 +65,7 @@ export function LayoutFrame({
         </Flex>
       </Flex>
 
-      <Box
-        as="main"
-        flex="1"
-        w="full"
-        maxW={fullWidth ? undefined : '8xl'}
-        marginX="auto"
-        px={fullWidth ? undefined : 4}
-        pb={6}
-        h="100%"
-        minH={mainMinH}
-      >
+      <Box as="main" flex="1" w="full" maxW="8xl" marginX="auto" px={4} pb={6} h="100%">
         {children}
       </Box>
 

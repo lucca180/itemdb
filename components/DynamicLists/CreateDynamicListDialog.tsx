@@ -307,7 +307,6 @@ const CreateDynamicListDialog = (props: CreateDynamicListDialogProps) => {
               Link: (chunks) => (
                 <MainLink
                   onClick={onClose}
-                  viaNextLink
                   prefetch={false}
                   href="/articles/help-my-scripts-are-not-working"
                   trackEvent="dynamic-list-next-step"
@@ -365,7 +364,6 @@ const CreateDynamicListDialog = (props: CreateDynamicListDialogProps) => {
               <Box key={nextStep.key}>
                 <Box onClick={onClose}>
                   <MainLink
-                    viaNextLink={!nextStep.isExternal}
                     isExternal={nextStep.isExternal}
                     prefetch={false}
                     href={nextStep.href}
@@ -417,7 +415,6 @@ const CreateDynamicListDialog = (props: CreateDynamicListDialogProps) => {
         <Box onClick={onClose}>
           <Button asChild {...primaryProps}>
             <MainLink
-              viaNextLink
               prefetch={false}
               href={newListHref}
               trackEvent="dynamic-list-open"

@@ -269,7 +269,6 @@ function HowItWorks() {
                   b: (chunks) => <b>{chunks}</b>,
                   StampsLink: (chunks) => (
                     <MainLink
-                      viaNextLink
                       prefetch={false}
                       href={STAMP_ALBUMS_HREF}
                       trackEvent="goals-tool-link"
@@ -343,7 +342,6 @@ function SampleCard({ src, surface, title, variant, collection }: SampleCardProp
         </Text>
         {collection && (
           <MainLink
-            viaNextLink
             prefetch={false}
             href={collectionHref(collection)}
             trackEvent="goals-tool-link"
