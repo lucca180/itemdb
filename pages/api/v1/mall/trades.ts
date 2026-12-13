@@ -136,10 +136,13 @@ const toLebronError = (error: unknown) => {
   }
 };
 
-/** Item names from Lebron's "Items not found in DB: a, b" message; `null` if it reads differently. */
+/**
+ * Item names from Lebron's "Item(s) not found in DB: a, b" message (the docs say "Items"), or
+ * `null` if it reads differently.
+ */
 const parseMissingItems = (message: unknown): string | null => {
   if (typeof message !== 'string') return null;
-  const match = message.match(/^Items not found in DB:\s*(.+)$/i);
+  const match = message.match(/not found in DB:\s*(.+)$/i);
   return match?.[1].trim() || null;
 };
 
