@@ -1,4 +1,4 @@
-import type { ItemData, LebronTrade, NCTradeReport } from '@types';
+import type { LebronTrade, NCTradeReport } from '@types';
 import { tradeReportToLebronTrade } from '@utils/item/ncTrades';
 
 export function getUniqueTrades(trades: LebronTrade[]) {
@@ -32,9 +32,6 @@ export function prepareNCTradeHistory(
 }
 
 export const isValidTradeDate = (date: Date) => date instanceof Date && !isNaN(date.valueOf());
-
-export const isSameTradeItem = (tradeStr: string, item: ItemData) =>
-  tradeStr.toLowerCase().includes(item.name.toLowerCase());
 
 export const getTradeItemSearchLink = (tradeStr: string) => {
   const itemName = tradeStr.trim().replaceAll(/\(?\d+-?\d+\)?$|\(?\d+\)?$/gm, '');
