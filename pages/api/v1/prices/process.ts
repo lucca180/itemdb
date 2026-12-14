@@ -3,7 +3,13 @@ import prisma from '../../../../utils/prisma';
 import { ItemPrices, PriceProcess2, Prisma } from '@prisma/generated/client';
 import { differenceInCalendarDays } from 'date-fns';
 import { processPrices3, type PriceSignals, type PriceSkipReason } from '@utils/prices/pricing3';
-import { handleInflation, PRICING, shouldUpdatePrice } from '@utils/prices/process-helpers';
+import {
+  handleInflation,
+  PRICING,
+  shouldUpdatePrice,
+  type PriceHistory,
+} from '@utils/prices/process-helpers';
+import { countReasons, getPriceHistories, parseProcessIds } from '@utils/prices/process-batch';
 import pMap from 'p-map';
 import { HomeRevalidateTags, ItemRevalidateTags } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
@@ -38,9 +44,20 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
-const GET = async (req: NextApiRequest, res: NextApiResponse) => {
-  const checkPopular = req.query.checkPopular === 'true';
+/** Popular items need this many unprocessed rows in the last MIN_LAST_UPDATE days. */
+const POPULAR_MIN_ROWS = 20;
 
+type QueueRow = { item_iid: number; count: bigint | number };
+
+/**
+ * Items waiting for a price check. The normal queue holds items without a recent price; the
+ * popular one, items with a recent price that got many new rows since. No ORDER BY: every run
+ * walks the whole queue, and PriceProcessHistory is what moves it forward.
+ */
+const getQueueItems = async (
+  checkPopular: boolean,
+  page?: { limit: number; offset: number }
+): Promise<{ item_iid: number; count: number }[]> => {
   const maxDate = new Date(Date.now() - MAX_DAYS * 24 * 60 * 60 * 1000);
   const maxDateFormated = maxDate.toISOString().split('T')[0];
 
@@ -50,121 +67,18 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   const lastDays = new Date(Date.now() - MIN_LAST_UPDATE * 24 * 60 * 60 * 1000);
   const lastDaysFormated = lastDays.toISOString().split('T')[0];
 
-  // Group first, then check ItemPrices/PriceProcessHistory once per item instead of once per row.
-  let query = prisma.$queryRaw`
-    SELECT g.item_iid, g.count, g.MAX_addedAt, count(*) OVER() AS full_count FROM (
-      SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2
-      WHERE
-        addedAt >= ${maxPastFormated} AND
-        processed = 0
-      GROUP BY item_iid
-      HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
-    ) g
-    WHERE
-      NOT EXISTS (
-        SELECT 1 FROM ItemPrices a WHERE
-        a.addedAt >= ${lastDaysFormated}
-        and a.item_iid = g.item_iid
-      ) AND
-      NOT EXISTS (
-        SELECT 1 FROM PriceProcessHistory b WHERE
-        b.item_iid = g.item_iid
-      )
-    LIMIT 1
-  ` as any;
-
-  if (checkPopular)
-    query = prisma.$queryRaw`
-      SELECT g.item_iid, g.count, count(*) OVER() AS full_count FROM (
-        SELECT item_iid, COUNT(*) as count FROM PriceProcess2
-        WHERE
-          addedAt >= ${lastDaysFormated} AND
-          processed = 0
-        GROUP BY item_iid
-        HAVING count >= 20
-      ) g
-      WHERE
-        EXISTS (
-          SELECT 1 FROM ItemPrices a WHERE
-          a.addedAt >= ${lastDaysFormated}
-          and a.item_iid = g.item_iid
-        ) AND
-        NOT EXISTS (
-          SELECT 1 FROM PriceProcessHistory b WHERE
-          b.item_iid = g.item_iid
-        )
-      LIMIT 1
-  ` as any;
-
-  const groupBy2 = await query;
-
-  const convertedGroupBy: { name: string; count: number; addedAt: Date; totalCount: number }[] =
-    groupBy2.map((x: any) => ({
-      name: x.name,
-      count: Number(x.count),
-      addedAt: new Date(x.addedAt),
-      totalCount: Number(x.full_count),
-    }));
-
-  if (convertedGroupBy.length === 0) return res.status(200).json({ totalQueue: 0 });
-
-  return res.status(200).json({ totalQueue: convertedGroupBy[0].totalCount });
-};
-
-const POST = async (req: NextApiRequest, res: NextApiResponse) => {
-  let limit = Number(req.body.limit);
-  limit = isNaN(limit) ? 10000 : limit;
-
-  const checkPopular = req.body.checkPopular === 'true';
-
-  let groupByLimit = Number(req.body.groupByLimit);
-  groupByLimit = isNaN(groupByLimit) ? 1000 : groupByLimit;
-
-  let page = Number(req.body.page);
-  page = isNaN(page) ? 0 : page;
-
-  const maxDate = new Date(Date.now() - MAX_DAYS * 24 * 60 * 60 * 1000);
-  const maxDateFormated = maxDate.toISOString().split('T')[0];
-
-  const maxPast = new Date(Date.now() - MAX_PAST_DAYS * 24 * 60 * 60 * 1000);
-  const maxPastFormated = maxPast.toISOString().split('T')[0];
-
-  const lastDays = new Date(Date.now() - MIN_LAST_UPDATE * 24 * 60 * 60 * 1000);
-  const lastDaysFormated = lastDays.toISOString().split('T')[0];
+  const limitSql = page ? Prisma.sql`LIMIT ${page.limit} OFFSET ${page.offset}` : Prisma.empty;
 
   // Group first, then check ItemPrices/PriceProcessHistory once per item instead of once per row.
-  let query = prisma.$queryRaw`
-    SELECT g.item_iid, g.count, g.MAX_addedAt FROM (
-      SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2
-      WHERE
-        addedAt >= ${maxPastFormated} AND
-        processed = 0
-      GROUP BY item_iid
-      HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
-    ) g
-    WHERE
-      NOT EXISTS (
-        SELECT 1 FROM ItemPrices a WHERE
-        a.addedAt >= ${lastDaysFormated}
-        and a.item_iid = g.item_iid
-      ) AND
-      NOT EXISTS (
-        SELECT 1 FROM PriceProcessHistory b WHERE
-        b.item_iid = g.item_iid
-      )
-    ORDER BY g.MAX_addedAt asc
-    LIMIT ${groupByLimit} OFFSET ${page * groupByLimit}
-  ` as any;
-
-  if (checkPopular)
-    query = prisma.$queryRaw`
+  const rows = checkPopular
+    ? await prisma.$queryRaw<QueueRow[]>`
       SELECT g.item_iid, g.count FROM (
         SELECT item_iid, COUNT(*) as count FROM PriceProcess2
         WHERE
           addedAt >= ${lastDaysFormated} AND
           processed = 0
         GROUP BY item_iid
-        HAVING count >= 30
+        HAVING count >= ${POPULAR_MIN_ROWS}
       ) g
       WHERE
         EXISTS (
@@ -176,28 +90,99 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
           SELECT 1 FROM PriceProcessHistory b WHERE
           b.item_iid = g.item_iid
         )
-      ORDER BY g.count desc
-      LIMIT ${groupByLimit} OFFSET ${page * groupByLimit}
-    ` as any;
+      ${limitSql}
+    `
+    : await prisma.$queryRaw<QueueRow[]>`
+      SELECT g.item_iid, g.count FROM (
+        SELECT item_iid, COUNT(*) as count, MAX(addedAt) as MAX_addedAt FROM PriceProcess2
+        WHERE
+          addedAt >= ${maxPastFormated} AND
+          processed = 0
+        GROUP BY item_iid
+        HAVING count >= 10 OR (MAX_addedAt <= ${maxDateFormated} and count >= 3)
+      ) g
+      WHERE
+        NOT EXISTS (
+          SELECT 1 FROM ItemPrices a WHERE
+          a.addedAt >= ${lastDaysFormated}
+          and a.item_iid = g.item_iid
+        ) AND
+        NOT EXISTS (
+          SELECT 1 FROM PriceProcessHistory b WHERE
+          b.item_iid = g.item_iid
+        )
+      ${limitSql}
+    `;
 
-  const groupBy2 = await query;
+  return rows.map((x) => ({ item_iid: Number(x.item_iid), count: Number(x.count) }));
+};
 
-  const convertedGroupBy: { item_iid: number; count: number; MAX_addedAt: Date }[] = groupBy2.map(
-    (x: any) => ({
-      item_iid: x.item_iid,
-      count: Number(x.count),
-      addedAt: new Date(x.MAX_addedAt),
-    })
-  );
+const GET = async (req: NextApiRequest, res: NextApiResponse) => {
+  // list=true: both queues as item ids, computed once per run; the caller then POSTs them in chunks
+  if (req.query.list === 'true') {
+    const normal = await getQueueItems(false);
+    const popular = await getQueueItems(true);
 
-  let total = 0;
-  const ids: number[] = [];
+    return res.status(200).json({
+      normal: normal.map((x) => x.item_iid),
+      popular: popular.map((x) => x.item_iid),
+      totalQueue: normal.length + popular.length,
+    });
+  }
 
-  for (const rawItem of convertedGroupBy) {
-    if (total >= limit) break;
+  const queue = await getQueueItems(req.query.checkPopular === 'true');
 
-    ids.push(rawItem.item_iid);
-    total += rawItem.count;
+  return res.status(200).json({ totalQueue: queue.length });
+};
+
+const POST = async (req: NextApiRequest, res: NextApiResponse) => {
+  const maxPast = new Date(Date.now() - MAX_PAST_DAYS * 24 * 60 * 60 * 1000);
+
+  const parsedIds = parseProcessIds(req.body.ids);
+  if (parsedIds === 'invalid') return res.status(400).json({ error: 'Invalid ids' });
+
+  let ids: number[] = [];
+
+  if (parsedIds) {
+    // ids come from GET ?list=true; skip items already checked since (e.g. a retried call)
+    const checked = await prisma.priceProcessHistory.findMany({
+      where: { item_iid: { in: parsedIds } },
+      select: { item_iid: true },
+    });
+    const checkedIds = new Set(checked.map((x) => x.item_iid));
+    ids = parsedIds.filter((id) => !checkedIds.has(id));
+  } else {
+    let limit = Number(req.body.limit);
+    limit = isNaN(limit) ? 10000 : limit;
+
+    let groupByLimit = Number(req.body.groupByLimit);
+    groupByLimit = isNaN(groupByLimit) ? 1000 : groupByLimit;
+
+    let page = Number(req.body.page);
+    page = isNaN(page) ? 0 : page;
+
+    const queue = await getQueueItems(req.body.checkPopular === 'true', {
+      limit: groupByLimit,
+      offset: page * groupByLimit,
+    });
+
+    let total = 0;
+
+    for (const rawItem of queue) {
+      if (total >= limit) break;
+
+      ids.push(rawItem.item_iid);
+      total += rawItem.count;
+    }
+  }
+
+  if (!ids.length) {
+    return res.send({
+      priceUpdate: { count: 0 },
+      priceProcessed: { count: 0 },
+      manualCheck: [],
+      reasons: {},
+    });
   }
 
   const processList = await prisma.priceProcess2.findMany({
@@ -208,7 +193,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     },
   });
 
-  const { priceUpdate, priceProcessed, manualCheck, updatedIDs } = await doProcessPrices(
+  const { priceUpdate, priceProcessed, manualCheck, updatedIDs, reasons } = await doProcessPrices(
     processList,
     ids
   );
@@ -232,6 +217,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     priceUpdate,
     priceProcessed,
     manualCheck,
+    reasons: countReasons(reasons),
   });
 };
 
@@ -249,36 +235,51 @@ export const doProcessPrices = async (
   forceMode = false
 ) => {
   const processedIDs: number[] = [];
-  // per-item reason the algorithm produced no price row, additive — the bulk/cron
-  // caller ignores this field, only the admin force-run path reads it.
+  // per-item reason the algorithm produced no price row: the admin force-run path reads the
+  // item's reason, the bulk/cron POST returns counts per reason.
   const reasons: Record<number, PriceSkipReason | 'error'> = {};
 
-  // list of unique entries
+  // 1) compute a price for every item (pure, no DB)
+  const computed: {
+    itemId: number;
+    allItemData: PriceProcess2[];
+    newPrice: Extract<ReturnType<typeof processPrices3>, { price: number }>;
+  }[] = [];
+
+  for (const itemId of ids) {
+    const allItemData = processList.filter((x) => x.item_iid === itemId);
+
+    let newPrice: ReturnType<typeof processPrices3>;
+    try {
+      newPrice = processPrices3(allItemData, forceMode);
+    } catch (e) {
+      console.error(e, allItemData[0]);
+      if (e === 'NaN price') {
+        reasons[itemId] = 'error';
+        continue;
+      }
+      throw e;
+    }
+
+    if ('reason' in newPrice) {
+      reasons[itemId] = newPrice.reason;
+      continue;
+    }
+
+    computed.push({ itemId, allItemData, newPrice });
+  }
+
+  // 2) price history of the items that got a price, in one query
+  const histories = await getPriceHistories(computed.map((x) => x.itemId));
+
+  // 3) decide and build the new price rows
   const priceAddResults = await pMap(
-    ids,
-    async (itemId) => {
-      const allItemData = processList.filter((x) => x.item_iid === itemId);
+    computed,
+    async ({ itemId, allItemData, newPrice }) => {
       const item = allItemData[0];
 
-      let newPrice: ReturnType<typeof processPrices3>;
-      try {
-        newPrice = processPrices3(allItemData, forceMode);
-      } catch (e) {
-        console.error(e, item);
-        if (e === 'NaN price') {
-          reasons[itemId] = 'error';
-          return undefined;
-        }
-        throw e;
-      }
-
-      if ('reason' in newPrice) {
-        reasons[itemId] = newPrice.reason;
-        return undefined;
-      }
-
       const allIDs = allItemData
-        .filter((x) => x.addedAt <= newPrice!.latestDate)
+        .filter((x) => x.addedAt <= newPrice.latestDate)
         .map((x) => x.internal_id);
 
       try {
@@ -287,6 +288,7 @@ export const doProcessPrices = async (
           newPrice.price,
           allItemData.map((x) => x.internal_id),
           newPrice.latestDate,
+          histories.get(itemId) ?? [],
           forceMode,
           newPrice.signals
         );
@@ -363,6 +365,8 @@ async function updateOrAddDB(
   priceValue: number,
   usedIDs: number[],
   latestDate: Date,
+  /** Latest prices of the item, newest first (getPriceHistories). */
+  priceHistory: PriceHistory[],
   forceMode = false,
   signals?: PriceSignals
 ): Promise<UpdateOrAddResult> {
@@ -377,21 +381,6 @@ async function updateOrAddDB(
 
   try {
     if (!priceData.item_iid) throw 'invalid data';
-
-    const priceHistory = await prisma.itemPrices.findMany({
-      where: {
-        item_iid: priceData.item_iid,
-      },
-      orderBy: { addedAt: 'desc' },
-      select: {
-        price: true,
-        addedAt: true,
-        internal_id: true,
-        noInflation_id: true,
-        manual_check: true,
-      },
-      take: 40,
-    });
 
     const oldPriceRaw = priceHistory[0] || null;
 
