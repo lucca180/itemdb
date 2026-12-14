@@ -208,6 +208,7 @@
     "unmark-as-highlight": "Desmarcar como destaque",
     "change-quantity": "Alterar quantidade",
     "delete-from-list": "Excluir da lista",
+    "checklist-pending": "Pendente",
     "do-you-want-to-change-its-quantity": "Deseja alterar sua quantidade?",
     "this-will-overwrite-the-existing-quantity-on-the-list": "Isso substituirá a quantidade existente na lista",
     "x-is-already-in-y": "<b>{x}</b> já está em <b>{y}</b>",

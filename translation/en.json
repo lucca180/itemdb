@@ -209,6 +209,7 @@
     "do-you-want-to-change-its-quantity": "Do you want to change its quantity?",
     "this-will-overwrite-the-existing-quantity-on-the-list": "This will overwrite the existing quantity on the list",
     "delete-from-list": "Delete from list",
+    "checklist-pending": "Pending",
     "wrongPrice-2": "Install the <Link>Item Data Extractor Script</Link>",
     "wrongPrice-3": "Browse Neopets and find the item for sale",
     "wrongPrice-4": "Tip: you can use the quick links in the \"Find At\" section",
