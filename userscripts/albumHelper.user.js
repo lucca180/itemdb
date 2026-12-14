@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Stamp Album Helper
-// @version      2.1.3
+// @version      2.1.4
 // @author       itemdb
 // @namespace    itemdb
 // @description  Shows the price of your missing stamps, your album progress and imports it to your itemdb checklist
@@ -45,6 +45,20 @@ const albumID = location.search.match(/page_id=(\d+)/)?.[1];
 if (!albumID) return;
 
 const hasPremium = !!$("#sswmenu .imgmenu").length;
+// the album is the .content table with the most stamp cells (td > img). Other scripts can add their own
+// tables before it (the Pet Sidebar Module does it after this script starts), so never use .first()
+const $album = (() => {
+  let best = $();
+  let bestCount = 0;
+  $(".content table").each(function () {
+    const count = $(this).children("tbody").children("tr").children("td").children("img").length;
+    if (count > bestCount) {
+      best = $(this);
+      bestCount = count;
+    }
+  });
+  return best;
+})();
 // the "You have N stamps on this page!" line only shows on your own album
 const $youHave = $(".content center").filter(function () {
   return /You have \d+ stamps?/.test($(this).text());
@@ -207,8 +221,8 @@ let stamps = [];
 let selected = null;
 
 function loadAlbum() {
-  // no stamp images where the album should be, usually another script adding its own tables to the page
-  if (!$(".content table").first().find("img").length) return showNoStamps();
+  // no stamp grid on the page, usually another script or extension changing the album
+  if (!$album.length) return showNoStamps();
 
   GM_xmlhttpRequest({
     method: "GET",
@@ -218,6 +232,7 @@ function loadAlbum() {
     onload: (res) => {
       if (res.status !== 200) return showError(res);
       buildStamps(JSON.parse(res.responseText));
+      if (!stamps.length) return showNoStamps();
       render();
     },
   });
@@ -236,19 +251,24 @@ function showNoStamps() {
 
 function showErrorBox(message) {
   $(".idb-api-error-box").remove();
-  ($youHave.length ? $youHave : $(".content table").first()).after(`
+  const box = `
     <div class="idb idb-bar idb-api-error-box">
       <img src="${LOGO}" width="22" height="22">
       <div class="idb-col" style="flex:1; gap:2px">
         <span style="font-weight:700; color:#fff">Stamp Album Helper</span>
         <span class="idb-error">${message}</span>
       </div>
-    </div>`);
+    </div>`;
+
+  // below "You have N stamps" or the album; at the top of the page when neither is there
+  const $anchor = $youHave.length ? $youHave : $album;
+  if ($anchor.length) $anchor.after(box);
+  else $(".content").first().prepend(box);
 }
 
 function buildStamps(data) {
   stamps = [];
-  $(".content table").first().find("img").each(function (i) {
+  $album.find("img").each(function (i) {
     const position = i + 1;
     const $img = $(this);
     const owned = $img.attr("alt") !== "No Stamp";
@@ -349,7 +369,7 @@ function select(position) {
   if (!s) return;
 
   selected = position;
-  $(".content table").first().find("td").removeClass("idb-cell-selected");
+  $album.find("td").removeClass("idb-cell-selected");
   s.$cell.addClass("idb-cell-selected");
   $("#idb-info-slot").html(infoPanel(s));
 }
@@ -396,7 +416,6 @@ function progressBar() {
 // everything goes below Neopets' "You have N stamps on this page!" (below the album when it's missing):
 // stamp panel, progress bar, SSW tip
 function render() {
-  const $album = $(".content table").first();
   $(".idb").remove();
   $("#idb-info-slot").remove();
 
