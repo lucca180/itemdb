@@ -19,7 +19,6 @@ export type MatchedDyeworksItem = {
   item_iid: number;
   name: string;
   kind: DyeworksListEntry['kind'];
-  end: string | null;
 };
 
 export type DyeworksMatchResult = {
@@ -52,32 +51,6 @@ export type DyeworksSyncResult = {
 /** Same UTC 18:00 convention used by list series date writers. */
 export function toListSeriesDate(value: Date = new Date()): Date {
   return new UTCDate(new UTCDate(value).setHours(18));
-}
-
-/**
- * Parse Neopets Dyeworks `mm/dd` into a list series date (UTC 18:00).
- * End dates are always in the future — use this year’s 18:00 UTC, or next year
- * if that instant has already passed (do not compare against midnight).
- */
-export function parseDyeworksEndDate(
-  end: string | null | undefined,
-  now: Date = new Date()
-): Date | null {
-  if (!end) return null;
-  const match = end.trim().match(/^(\d{1,2})\/(\d{1,2})$/);
-  if (!match) return null;
-
-  const month = Number(match[1]);
-  const day = Number(match[2]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-
-  const year = now.getUTCFullYear();
-  let date = toListSeriesDate(new Date(Date.UTC(year, month - 1, day)));
-  if (date.getTime() <= now.getTime()) {
-    date = toListSeriesDate(new Date(Date.UTC(year + 1, month - 1, day)));
-  }
-
-  return date;
 }
 
 export function imageIdFromUrl(image: string): string {
@@ -157,7 +130,6 @@ export async function matchDyeworksEntries(
         item_iid: byId.internal_id,
         name: item.name,
         kind: item.kind,
-        end: item.end,
       });
       continue;
     }
@@ -169,7 +141,6 @@ export async function matchDyeworksEntries(
         item_iid: byName.internal_id,
         name: item.name,
         kind: item.kind,
-        end: item.end,
       });
       continue;
     }
@@ -225,10 +196,11 @@ function toListItemInfo(
  *
  * - Originals: current + highlight; no seriesStart/seriesEnd; when gone, delete
  *   from current (never retired).
- * - Color variants: current with seriesStart/seriesEnd; when gone, move to
- *   retired with seriesEnd.
- * - `end: "mm/dd"` from Neopets is written to `seriesEnd` on color variants only
- *   (UTC 18:00).
+ * - Color variants: current with seriesStart; when gone, move to retired with
+ *   seriesEnd.
+ * - The Dyeworks page no longer exposes end dates, so `seriesEnd` on current
+ *   color rows is never written here; dates already stored (from the old page
+ *   or set by hand) are kept and reused when the color retires.
  *
  * Leaving items are classified by `isHighlight` on the current list row
  * (originals are always stored highlighted).
@@ -272,9 +244,6 @@ export async function syncDyeworksLists(
     else retireColorIids.push(iid);
   }
 
-  const seriesEndForColor = (item_iid: number): Date | null =>
-    parseDyeworksEndDate(matchedByIid.get(item_iid)?.end ?? null, now);
-
   const creates = [
     ...toAddOriginals.map((item_iid) => ({
       list_id: DYEWORKS_CURRENT_LIST_ID,
@@ -288,7 +257,7 @@ export async function syncDyeworksLists(
       item_iid,
       isHighlight: false,
       seriesStart: seriesNow,
-      seriesEnd: seriesEndForColor(item_iid),
+      seriesEnd: null,
     })),
   ];
 
@@ -299,8 +268,9 @@ export async function syncDyeworksLists(
     });
   }
 
-  // Keep highlight + series dates in sync for items already on the current list.
-  // Originals never carry seriesStart/seriesEnd (clear if leftover from older syncs).
+  // Keep highlight in sync for items already on the current list.
+  // Originals never carry seriesStart/seriesEnd (clear if leftover from older syncs);
+  // color series dates are left untouched.
   const existingToUpdate = currentRows.filter((row) => {
     if (!snapshotIids.has(row.item_iid)) return false;
     const matchedItem = matchedByIid.get(row.item_iid);
@@ -315,11 +285,7 @@ export async function syncDyeworksLists(
       );
     }
 
-    const desiredEnd = seriesEndForColor(row.item_iid);
-    const currentEndMs = row.seriesEnd?.getTime() ?? null;
-    const desiredEndMs = desiredEnd?.getTime() ?? null;
-
-    return row.isHighlight !== shouldHighlight || currentEndMs !== desiredEndMs;
+    return row.isHighlight !== shouldHighlight;
   });
 
   if (existingToUpdate.length > 0) {
@@ -336,12 +302,7 @@ export async function syncDyeworksLists(
           });
         }
 
-        const desiredEnd = seriesEndForColor(row.item_iid);
-        return toListItemInfo(row, {
-          isHighlight: false,
-          seriesStart: row.seriesStart ? row.seriesStart.toJSON() : null,
-          seriesEnd: desiredEnd ? desiredEnd.toJSON() : null,
-        });
+        return toListItemInfo(row, { isHighlight: false });
       })
     );
   }
@@ -360,7 +321,7 @@ export async function syncDyeworksLists(
           seriesStart: row.seriesStart
             ? row.seriesStart.toJSON()
             : toListSeriesDate(row.addedAt).toJSON(),
-          // Prefer the Neopets end date already on the row; otherwise close now.
+          // Prefer the end date already on the row; otherwise close now.
           seriesEnd: row.seriesEnd ? row.seriesEnd.toJSON() : seriesEndIso,
         })
       ),

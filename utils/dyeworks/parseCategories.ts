@@ -1,59 +1,54 @@
 export type DyeworksColorVariant = {
   item_id: number;
-  color: string;
+  /** Full item name as Neopets sends it, e.g. `Dyeworks Green: Elegant Mutant Cape`. */
+  name: string;
   hex: string;
   image: string;
-  /** `null` when permanent / no end; otherwise raw `mm/dd` from Neopets. */
-  end: string | null;
 };
 
 export type DyeworksSnapshotItem = {
   item_id: number;
   name: string;
   image: string;
-  /** `null` when permanent / no end; otherwise raw `mm/dd` from Neopets. */
-  end: string | null;
   categoryId: number;
   categoryName: string;
   colors: DyeworksColorVariant[];
 };
 
-type RawColor = {
-  color?: string;
-  hex?: string;
+type RawColour = {
+  oii?: number;
+  name?: string;
   image?: string;
-  end?: boolean | string;
+  hex?: string;
 };
 
 type RawItem = {
+  oii?: number;
   name?: string;
   image?: string;
-  end?: boolean | string;
-  colors?: Record<string, RawColor>;
+  colours?: RawColour[];
 };
 
 type RawCategory = {
+  id?: number;
   name?: string;
-  items?: Record<string, RawItem>;
+  items?: RawItem[];
 };
 
-/** Keep only Neopets `mm/dd` end strings; `false` / invalid → null. */
-export function normalizeDyeworksEnd(end: unknown): string | null {
-  if (typeof end !== 'string') return null;
-  const trimmed = end.trim();
-  return /^\d{1,2}\/\d{1,2}$/.test(trimmed) ? trimmed : null;
-}
+type RawDyeworksConfig = {
+  categories?: RawCategory[];
+};
 
-/** Extract the `var categories = {...}` object literal from the Dyeworks HTML. */
-export function extractCategoriesLiteral(html: string): string {
-  const match = html.match(/var\s+categories\s*=\s*(\{)/);
+/** Extract the `window.dyeworksConfig = {...}` JSON object from the Dyeworks HTML. */
+export function extractDyeworksConfigJson(html: string): string {
+  const match = html.match(/window\.dyeworksConfig\s*=\s*(\{)/);
   if (!match || match.index == null) {
-    throw new Error('categories object not found in dyeworks HTML');
+    throw new Error('dyeworksConfig not found in dyeworks HTML');
   }
 
   const start = match.index + match[0].length - 1;
   let depth = 0;
-  let inString: '"' | "'" | null = null;
+  let inString = false;
   let escaped = false;
 
   for (let i = start; i < html.length; i++) {
@@ -64,14 +59,14 @@ export function extractCategoriesLiteral(html: string): string {
         escaped = false;
       } else if (ch === '\\') {
         escaped = true;
-      } else if (ch === inString) {
-        inString = null;
+      } else if (ch === '"') {
+        inString = false;
       }
       continue;
     }
 
-    if (ch === '"' || ch === "'") {
-      inString = ch;
+    if (ch === '"') {
+      inString = true;
       continue;
     }
 
@@ -82,50 +77,52 @@ export function extractCategoriesLiteral(html: string): string {
     }
   }
 
-  throw new Error('categories object is truncated');
+  throw new Error('dyeworksConfig object is truncated');
 }
 
-/** Parse the JS object literal Neopets embeds (unquoted keys / bare booleans). */
-export function parseCategoriesLiteral(literal: string): Record<string, RawCategory> {
+export function parseDyeworksConfig(json: string): RawDyeworksConfig {
+  let parsed: unknown;
   try {
-    // Controlled Neopets page content — evaluate as an expression, not free JS.
-    const parsed = new Function(`"use strict"; return (${literal});`)();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('categories is not an object');
-    }
-    return parsed as Record<string, RawCategory>;
+    parsed = JSON.parse(json);
   } catch (e) {
     throw new Error(
-      `failed to parse categories literal: ${e instanceof Error ? e.message : String(e)}`
+      `failed to parse dyeworksConfig: ${e instanceof Error ? e.message : String(e)}`
     );
   }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('dyeworksConfig is not an object');
+  }
+
+  const config = parsed as RawDyeworksConfig;
+  if (!Array.isArray(config.categories)) {
+    throw new Error('dyeworksConfig.categories is not an array');
+  }
+
+  return config;
 }
 
 /** Flatten category → base items currently listed in Dyeworks. */
-export function flattenDyeworksCategories(
-  categories: Record<string, RawCategory>
-): DyeworksSnapshotItem[] {
+export function flattenDyeworksCategories(categories: RawCategory[]): DyeworksSnapshotItem[] {
   const items: DyeworksSnapshotItem[] = [];
 
-  for (const [categoryIdRaw, category] of Object.entries(categories)) {
-    const categoryId = Number(categoryIdRaw);
+  for (const category of categories) {
+    const categoryId = Number(category?.id);
     const categoryName = category?.name ?? '';
-    const categoryItems = category?.items ?? {};
 
-    for (const [itemIdRaw, item] of Object.entries(categoryItems)) {
-      const item_id = Number(itemIdRaw);
+    for (const item of category?.items ?? []) {
+      const item_id = Number(item?.oii);
       if (!Number.isFinite(item_id) || !item?.name || !item?.image) continue;
 
       const colors: DyeworksColorVariant[] = [];
-      for (const [colorIdRaw, color] of Object.entries(item.colors ?? {})) {
-        const colorId = Number(colorIdRaw);
-        if (!Number.isFinite(colorId) || !color?.image) continue;
+      for (const colour of item.colours ?? []) {
+        const colourId = Number(colour?.oii);
+        if (!Number.isFinite(colourId) || !colour?.name || !colour?.image) continue;
         colors.push({
-          item_id: colorId,
-          color: color.color ?? '',
-          hex: color.hex ?? '',
-          image: color.image,
-          end: normalizeDyeworksEnd(color.end),
+          item_id: colourId,
+          name: colour.name,
+          hex: colour.hex ?? '',
+          image: colour.image,
         });
       }
 
@@ -133,7 +130,6 @@ export function flattenDyeworksCategories(
         item_id,
         name: item.name,
         image: item.image,
-        end: normalizeDyeworksEnd(item.end),
         categoryId: Number.isFinite(categoryId) ? categoryId : 0,
         categoryName,
         colors,
@@ -145,9 +141,8 @@ export function flattenDyeworksCategories(
 }
 
 export function parseDyeworksHtml(html: string): DyeworksSnapshotItem[] {
-  const literal = extractCategoriesLiteral(html);
-  const categories = parseCategoriesLiteral(literal);
-  return flattenDyeworksCategories(categories);
+  const config = parseDyeworksConfig(extractDyeworksConfigJson(html));
+  return flattenDyeworksCategories(config.categories ?? []);
 }
 
 export type DyeworksListEntryKind = 'original' | 'color';
@@ -158,8 +153,6 @@ export type DyeworksListEntry = {
   name: string;
   image: string;
   kind: DyeworksListEntryKind;
-  /** Raw `mm/dd` end date from Neopets, if any. */
-  end: string | null;
 };
 
 /** Expand base items + their color variants into sync entries. */
@@ -172,16 +165,14 @@ export function expandDyeworksEntries(items: DyeworksSnapshotItem[]): DyeworksLi
       name: item.name,
       image: item.image,
       kind: 'original',
-      end: item.end,
     });
 
     for (const color of item.colors) {
       entries.push({
         item_id: color.item_id,
-        name: color.color ? `Dyeworks ${color.color}: ${item.name}` : item.name,
+        name: color.name,
         image: color.image,
         kind: 'color',
-        end: color.end,
       });
     }
   }

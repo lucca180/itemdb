@@ -3,106 +3,75 @@ import { join } from 'path';
 import { describe, expect, test } from 'vitest';
 import {
   expandDyeworksEntries,
-  extractCategoriesLiteral,
-  flattenDyeworksCategories,
-  parseCategoriesLiteral,
+  extractDyeworksConfigJson,
+  parseDyeworksConfig,
   parseDyeworksHtml,
 } from '@utils/dyeworks/parseCategories';
-import {
-  diffDyeworksListMembership,
-  imageIdFromUrl,
-  parseDyeworksEndDate,
-} from '@utils/dyeworks/sync';
+import { diffDyeworksListMembership, imageIdFromUrl } from '@utils/dyeworks/sync';
 
 const fixtureHtml = readFileSync(join(__dirname, '../fixtures/dyeworks-categories.html'), 'utf8');
 
 describe('parseDyeworksHtml', () => {
-  test('extracts and flattens base items from categories', () => {
+  test('extracts and flattens base items from dyeworksConfig', () => {
     const items = parseDyeworksHtml(fixtureHtml);
     expect(items.length).toBe(2);
     expect(items[0]).toMatchObject({
       item_id: 52790,
       name: 'Elegant Mutant Cape',
+      image: 'https://images.neopets.com/items/mall_mutant_cape.gif',
+      categoryId: 1,
       categoryName: 'Accessories',
     });
-    expect(items[0].colors.length).toBeGreaterThan(0);
-    expect(items[0].colors[0]).toMatchObject({
+    expect(items[0].colors.length).toBe(4);
+    expect(items[0].colors[0]).toEqual({
       item_id: 70688,
-      color: 'Green',
+      name: 'Dyeworks Green: Elegant Mutant Cape',
+      hex: '12b532',
+      image: 'https://images.neopets.com/items/mall_cape_mutantyellow.gif',
     });
   });
 
-  test('throws when categories is missing', () => {
-    expect(() => parseDyeworksHtml('<html></html>')).toThrow(/categories object not found/);
+  test('throws when dyeworksConfig is missing', () => {
+    expect(() => parseDyeworksHtml('<html></html>')).toThrow(/dyeworksConfig not found/);
+  });
+
+  test('throws when dyeworksConfig is truncated', () => {
+    expect(() => parseDyeworksHtml('<script>window.dyeworksConfig = {"a":{"b":1}')).toThrow(
+      /truncated/
+    );
   });
 });
 
 describe('expandDyeworksEntries', () => {
-  test('includes originals and color variants', () => {
+  test('includes originals and color variants with the Neopets color names', () => {
     const items = parseDyeworksHtml(fixtureHtml);
     const entries = expandDyeworksEntries(items);
     const originals = entries.filter((e) => e.kind === 'original');
     const colors = entries.filter((e) => e.kind === 'color');
 
     expect(originals.map((e) => e.item_id).sort()).toEqual([52790, 57627]);
-    expect(colors.length).toBeGreaterThan(0);
-    expect(colors[0]).toMatchObject({
+    expect(colors.length).toBe(6);
+    expect(colors[0]).toEqual({
       item_id: 70688,
-      kind: 'color',
       name: 'Dyeworks Green: Elegant Mutant Cape',
+      image: 'https://images.neopets.com/items/mall_cape_mutantyellow.gif',
+      kind: 'color',
     });
   });
-
-  test('preserves mm/dd end strings', () => {
-    const items = parseDyeworksHtml(fixtureHtml);
-    const withEnd = items.find((i) => i.end === '09/22');
-    expect(withEnd).toBeTruthy();
-    const entries = expandDyeworksEntries([withEnd!]);
-    expect(entries.every((e) => e.end === '09/22')).toBe(true);
-  });
 });
 
-describe('parseDyeworksEndDate', () => {
-  test('parses mm/dd into UTC 18:00 series date', () => {
-    const now = new Date(Date.UTC(2026, 7, 24)); // Aug 24 2026
-    const end = parseDyeworksEndDate('09/22', now);
-    expect(end?.toISOString()).toBe('2026-09-22T18:00:00.000Z');
+describe('parseDyeworksConfig', () => {
+  test('stops at the closing brace of the config object', () => {
+    const json = extractDyeworksConfigJson(
+      '<script>window.dyeworksConfig = {"categories":[],"x":"} {"};\nvar other = {};</script>'
+    );
+    expect(json).toBe('{"categories":[],"x":"} {"}');
+    expect(parseDyeworksConfig(json).categories).toEqual([]);
   });
 
-  test('uses next year when mm/dd has already passed', () => {
-    const now = new Date(Date.UTC(2026, 9, 1)); // Oct 1 2026
-    const end = parseDyeworksEndDate('09/22', now);
-    expect(end?.toISOString()).toBe('2027-09-22T18:00:00.000Z');
-  });
-
-  test('keeps this year when today is before the 18:00 UTC end', () => {
-    const now = new Date(Date.UTC(2026, 8, 22, 12, 0, 0)); // Sep 22 12:00 UTC
-    const end = parseDyeworksEndDate('09/22', now);
-    expect(end?.toISOString()).toBe('2026-09-22T18:00:00.000Z');
-  });
-
-  test('rolls to next year once today is at or after the 18:00 UTC end', () => {
-    const now = new Date(Date.UTC(2026, 8, 22, 18, 0, 0)); // Sep 22 18:00 UTC
-    const end = parseDyeworksEndDate('09/22', now);
-    expect(end?.toISOString()).toBe('2027-09-22T18:00:00.000Z');
-  });
-
-  test('returns null for missing end', () => {
-    expect(parseDyeworksEndDate(null)).toBeNull();
-    expect(parseDyeworksEndDate('nope')).toBeNull();
-  });
-});
-
-describe('parseCategoriesLiteral', () => {
-  test('evaluates unquoted JS object keys', () => {
-    const literal = extractCategoriesLiteral(fixtureHtml);
-    const categories = parseCategoriesLiteral(literal);
-    const flat = flattenDyeworksCategories(categories);
-    expect(flat.map((i) => i.item_id).sort()).toEqual([52790, 57627]);
-  });
-
-  test('rejects non-object results', () => {
-    expect(() => parseCategoriesLiteral('[1, 2]')).toThrow(/not an object/);
+  test('rejects configs without a categories array', () => {
+    expect(() => parseDyeworksConfig('{"categories":{}}')).toThrow(/not an array/);
+    expect(() => parseDyeworksConfig('[1, 2]')).toThrow(/not an object/);
   });
 });
 
