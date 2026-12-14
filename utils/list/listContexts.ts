@@ -21,11 +21,24 @@ export const LIST_CONTEXT_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9
 export const LIST_CONTEXT_MODES = ['both', 'grouping', 'badge'] as const;
 export type ListContextMode = (typeof LIST_CONTEXT_MODES)[number];
 
-/** Shown in item card corners (and their popover). */
+/** Shown in context filter chips (and their popover). */
 export const contextShowsBadge = (context: { mode: ListContextMode }) =>
   context.mode !== 'grouping';
 /** Gets its own group when the list is grouped by context. */
 export const contextGroupsItems = (context: { mode: ListContextMode }) => context.mode !== 'badge';
+
+/** Indexes contexts by `Items.internal_id`, keeping the list's context order. */
+export function groupContextsByItem(contexts: ListContext[]) {
+  const byIid = new Map<number, ListContext[]>();
+  for (const context of contexts) {
+    for (const iid of context.itemIids) {
+      const current = byIid.get(iid);
+      if (current) current.push(context);
+      else byIid.set(iid, [context]);
+    }
+  }
+  return byIid;
+}
 
 export type ListContextFields = {
   badgeText: string;
@@ -49,4 +62,8 @@ export type ListContextUpdateRequest = ListContextCreateRequest;
 export type ListContextItemDates = Pick<ListItemInfo, 'internal_id' | 'seriesStart' | 'seriesEnd'>;
 
 /** Create/update response. */
-export type ListContextSaveResponse = ListContext & { itemDates: ListContextItemDates[] };
+export type ListContextSaveResponse = ListContext & {
+  itemDates: ListContextItemDates[];
+  /** True when creating the list's first context enabled `groupByContext` by default. */
+  groupByContextEnabled?: boolean;
+};

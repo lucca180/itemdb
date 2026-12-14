@@ -198,6 +198,11 @@ describe('POST /api/v1/lists/[username]/[list_id]/contexts', () => {
       internal_id: 5,
       badgeText: 'Bonus 1',
       itemIids: [71440, 71441],
+      groupByContextEnabled: true,
+    });
+    expect(prismaMock.userList.update).toHaveBeenCalledWith({
+      where: { internal_id: 10 },
+      data: { groupByContext: true },
     });
     expect(logOfficialListActionMock).toHaveBeenCalledWith(
       expect.objectContaining({ internal_id: 10, official: true }),
@@ -209,6 +214,23 @@ describe('POST /api/v1/lists/[username]/[list_id]/contexts', () => {
     const tags = vi.mocked(triggerAppRevalidation).mock.calls.flatMap(([p]) => p.tags);
     expect(tags).toContain('item-71440-lists');
     expect(tags).toContain('item-71441-lists');
+  });
+
+  test('subsequent contexts do not overwrite groupByContext', async () => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findUnique.mockResolvedValue(officialList);
+    prismaMock.listContext.count.mockResolvedValue(1);
+    prismaMock.listContext.findUniqueOrThrow.mockResolvedValue(contextRow());
+    const res = mockRes();
+
+    await contextsHandle(
+      req('POST', { username: 'official', list_id: '10' }, { badgeText: 'Bonus 2', color: '#fff' }),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(prismaMock.userList.update).not.toHaveBeenCalled();
+    expect(res.body).not.toHaveProperty('groupByContextEnabled');
   });
 
   test('items outside the list are rejected', async () => {

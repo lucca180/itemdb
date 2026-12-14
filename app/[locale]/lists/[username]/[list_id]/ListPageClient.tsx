@@ -15,7 +15,7 @@ import {
   useDisclosure,
   Kbd,
 } from '@chakra-ui/react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { DynamicListSource, ListAvatar, ListContext, ListItemInfo, UserList } from '@types';
 import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import Color from 'color';
@@ -46,8 +46,8 @@ import A11yTooltip from '@components/Utils/Tooltip';
 import { useKeyboardShortcut } from '@utils/useKeyboardShortcut';
 import { useAuth } from '@utils/auth';
 import { canEditListInfo } from '@utils/list/listPermissions';
-import { contextGroupsItems } from '@utils/list/listContexts';
-import { ListContextsProvider } from '@components/UserLists/Contexts/ListContextsProvider';
+import { contextGroupsItems, contextShowsBadge } from '@utils/list/listContexts';
+import { ListContextFilterBar } from '@components/UserLists/Contexts/ListContextFilterBar';
 import { ListContextGroups } from '@components/UserLists/Contexts/ListContextGroups';
 import { useTrackListContext } from '@components/UserLists/Contexts/ListContextPopover';
 import type { ListContextsModalProps } from '@components/UserLists/Contexts/ListContextsModal';
@@ -170,6 +170,7 @@ export function ListPageClient({
   const [contexts, setContexts] = useState<ListContext[]>(initialContexts ?? []);
   // the list's saved default; visitors can still switch it on the page
   const [groupByContext, setGroupByContext] = useState(core.list.groupByContext);
+  const [selectedContextId, setSelectedContextId] = useState<number | null>(null);
   // undefined = closed, null = open without a focused context
   const [contextsModalFocus, setContextsModalFocus] = useState<number | null | undefined>();
   const [contextsEditorOpen, setContextsEditorOpen] = useState(false);
@@ -184,6 +185,67 @@ export function ListPageClient({
   // badge-only contexts don't group, so the switch needs at least one that does
   const hasGroupingContexts = contexts.some(contextGroupsItems);
   const showContextGroups = groupByContext && !state.isEdit && hasGroupingContexts;
+  const filterableContexts = useMemo(() => contexts.filter(contextShowsBadge), [contexts]);
+  const showContextFilterBar = !showContextGroups && !state.isEdit && filterableContexts.length > 0;
+  const activeFilterContext =
+    showContextFilterBar && selectedContextId !== null
+      ? (filterableContexts.find((ctx) => ctx.internal_id === selectedContextId) ?? null)
+      : null;
+  const activeFilterIids = useMemo(
+    () => (activeFilterContext ? new Set(activeFilterContext.itemIids) : null),
+    [activeFilterContext]
+  );
+
+  const visibleDisplayedIds = useMemo(
+    () =>
+      state.displayedItemInfoIds.filter((id) => {
+        const info = state.itemInfo[id];
+        return !!info && (!info.isHidden || state.onlyHidden);
+      }),
+    [state.displayedItemInfoIds, state.itemInfo, state.onlyHidden]
+  );
+
+  const filterTotalCount =
+    state.isLoading && !state.hasListViewFilter
+      ? state.qtyCount.visible
+      : visibleDisplayedIds.length;
+
+  const contextCountsById = useMemo(() => {
+    const counts = new Map<number, number>();
+    if (state.hasListViewFilter && !state.isLoading) {
+      const visibleIids = new Set(visibleDisplayedIds.map((id) => state.itemInfo[id].item_iid));
+      for (const ctx of filterableContexts) {
+        let count = 0;
+        for (const iid of ctx.itemIids) {
+          if (visibleIids.has(iid)) count++;
+        }
+        counts.set(ctx.internal_id, count);
+      }
+      return counts;
+    }
+
+    for (const ctx of filterableContexts) {
+      counts.set(ctx.internal_id, ctx.itemIids.length);
+    }
+    return counts;
+  }, [
+    filterableContexts,
+    state.hasListViewFilter,
+    state.isLoading,
+    state.itemInfo,
+    visibleDisplayedIds,
+  ]);
+
+  const handleSelectContextFilter = useCallback(
+    (nextId: number | null) => {
+      trackContext('list-context-filter', {
+        label: nextId === null ? 'all' : 'context',
+        list: state.list.internal_id,
+      });
+      setSelectedContextId(nextId);
+    },
+    [state.list.internal_id, trackContext]
+  );
 
   const color = Color(state.list?.colorHex || '#4A5568');
   const rgb = color.rgb().array();
@@ -213,8 +275,24 @@ export function ListPageClient({
     (id) =>
       !showContextGroups &&
       state.itemInfo[id].isHighlight &&
-      (!state.itemInfo[id].isHidden || state.isEdit || state.onlyHidden)
+      (!state.itemInfo[id].isHidden || state.isEdit || state.onlyHidden) &&
+      (!activeFilterIids || activeFilterIids.has(state.itemInfo[id].item_iid))
   );
+
+  const filteredMainItemIds = useMemo(
+    () =>
+      activeFilterIids
+        ? state.mainItemIds.filter((id) => activeFilterIids.has(state.itemInfo[id].item_iid))
+        : state.mainItemIds,
+    [activeFilterIids, state.itemInfo, state.mainItemIds]
+  );
+
+  const showContextFilterEmptyState =
+    !!activeFilterContext &&
+    !state.isLoading &&
+    !state.onlyHiddenEmptyState &&
+    highlightIds.length === 0 &&
+    filteredMainItemIds.length === 0;
 
   // "Suggest missing item" button: non-editors on official, non-dynamic lists
   // (logged-out users too)
@@ -267,105 +345,112 @@ export function ListPageClient({
 
   return (
     <ListFullItemsMergeProvider value={state.mergeContext}>
-      <ListContextsProvider contexts={contexts} onSeeAll={openContextsModal}>
-        {/* --- Modals (lazy, gated by open state) --- */}
-        {contextsModalFocus !== undefined && (
-          <ListContextsModal
-            open
-            focusId={contextsModalFocus}
-            onClose={() => setContextsModalFocus(undefined)}
-            contexts={contexts}
-            items={state.items}
-          />
-        )}
-        {contextsEditorOpen && (
-          <ListContextsEditorModal
-            list={state.list}
-            contexts={contexts}
-            onContextsChange={setContexts}
-            itemInfo={state.itemInfo}
-            items={state.items}
-            hasUnsavedChanges={state.hasChanges}
-            onItemDatesChange={state.applyItemDates}
-            onClose={() => setContextsEditorOpen(false)}
-          />
-        )}
-        {open && (
-          <SearchFilterModal
-            isLists
-            isOpen={open}
-            onClose={onClose}
-            filters={state.filters}
-            stats={state.listStats}
-            onChange={(nextFilters) => state.setFilters(nextFilters)}
-            resetFilters={() => state.applyFilters(defaultFilters)}
-            applyFilters={() => state.applyFilters()}
-          />
-        )}
-        {state.openCreateModal && (
-          <CreateListModal
-            refresh={() => state.refreshList()}
-            isOpen={state.openCreateModal}
-            list={state.list}
-            onClose={() => state.setOpenCreateModal(false)}
-            isListPage
-          />
-        )}
-        {!!state.selectionAction && (
-          <ItemActionModal
-            refresh={() => state.refreshList()}
-            isOpen={!!state.selectionAction}
-            onClose={() => state.setSelectionAction('')}
-            selectedItems={state.selectedItems}
-            action={state.selectionAction}
-            list={state.list}
-          />
-        )}
-        {isOpenInsert && (
-          <AddListItemsModal isOpen={isOpenInsert} onClose={onCloseInsert} list={state.list} />
-        )}
-        {isOpenGoal && goalCounter && !state.list.official && (
-          <GoalCounterModal
-            isOpen={isOpenGoal}
-            onClose={onCloseGoal}
-            listId={state.list.internal_id}
-            goalCounter={goalCounter}
-          />
-        )}
-        {isOpenGoal && goalCounter && state.list.official && (
-          <GoalCounterInfoModal
-            isOpen={isOpenGoal}
-            onClose={onCloseGoal}
-            list={state.list}
-            goalCounter={goalCounter}
-          />
-        )}
-        {isOpenSuggest && (
-          <SuggestListItemModal
-            isOpen={isOpenSuggest}
-            onClose={handleCloseSuggest}
-            list={state.list}
-          />
-        )}
-
-        <ListHeader
-          list={state.list}
-          canEdit={state.canEdit}
-          color={color}
+      {/* --- Modals (lazy, gated by open state) --- */}
+      {contextsModalFocus !== undefined && (
+        <ListContextsModal
+          open
+          focusId={contextsModalFocus}
+          onClose={() => setContextsModalFocus(undefined)}
+          contexts={contexts}
           items={state.items}
-          itemInfo={state.itemInfo}
-          isLoading={state.isLoading}
-          setOpenCreateModal={state.setOpenCreateModal}
-          dynamicSource={dynamicSource}
-          goalCounter={goalCounter}
-          onOpenGoalCounter={onOpenGoal}
-          tracksProgress={state.tracksProgress}
-          checklistProgress={state.checklistProgress}
-          isFiltered={state.isServerFiltered}
-          avatars={avatars}
+          activeFilterId={activeFilterContext?.internal_id ?? null}
+          onFilter={showContextFilterBar ? handleSelectContextFilter : undefined}
         />
+      )}
+      {contextsEditorOpen && (
+        <ListContextsEditorModal
+          list={state.list}
+          contexts={contexts}
+          onContextsChange={setContexts}
+          itemInfo={state.itemInfo}
+          items={state.items}
+          hasUnsavedChanges={state.hasChanges}
+          onItemDatesChange={state.applyItemDates}
+          onGroupByContextEnabled={() => {
+            setGroupByContext(true);
+            setSelectedContextId(null);
+            state.enableGroupByContextDefault();
+          }}
+          onClose={() => setContextsEditorOpen(false)}
+        />
+      )}
+      {open && (
+        <SearchFilterModal
+          isLists
+          isOpen={open}
+          onClose={onClose}
+          filters={state.filters}
+          stats={state.listStats}
+          onChange={(nextFilters) => state.setFilters(nextFilters)}
+          resetFilters={() => state.applyFilters(defaultFilters)}
+          applyFilters={() => state.applyFilters()}
+        />
+      )}
+      {state.openCreateModal && (
+        <CreateListModal
+          refresh={() => state.refreshList()}
+          isOpen={state.openCreateModal}
+          list={state.list}
+          onClose={() => state.setOpenCreateModal(false)}
+          isListPage
+        />
+      )}
+      {!!state.selectionAction && (
+        <ItemActionModal
+          refresh={() => state.refreshList()}
+          isOpen={!!state.selectionAction}
+          onClose={() => state.setSelectionAction('')}
+          selectedItems={state.selectedItems}
+          action={state.selectionAction}
+          list={state.list}
+        />
+      )}
+      {isOpenInsert && (
+        <AddListItemsModal isOpen={isOpenInsert} onClose={onCloseInsert} list={state.list} />
+      )}
+      {isOpenGoal && goalCounter && !state.list.official && (
+        <GoalCounterModal
+          isOpen={isOpenGoal}
+          onClose={onCloseGoal}
+          listId={state.list.internal_id}
+          goalCounter={goalCounter}
+        />
+      )}
+      {isOpenGoal && goalCounter && state.list.official && (
+        <GoalCounterInfoModal
+          isOpen={isOpenGoal}
+          onClose={onCloseGoal}
+          list={state.list}
+          goalCounter={goalCounter}
+        />
+      )}
+      {isOpenSuggest && (
+        <SuggestListItemModal
+          isOpen={isOpenSuggest}
+          onClose={handleCloseSuggest}
+          list={state.list}
+        />
+      )}
 
-        <Flex mt={5} gap={6} flexFlow="column">
+      <ListHeader
+        list={state.list}
+        canEdit={state.canEdit}
+        color={color}
+        items={state.items}
+        itemInfo={state.itemInfo}
+        isLoading={state.isLoading}
+        setOpenCreateModal={state.setOpenCreateModal}
+        dynamicSource={dynamicSource}
+        goalCounter={goalCounter}
+        onOpenGoalCounter={onOpenGoal}
+        tracksProgress={state.tracksProgress}
+        checklistProgress={state.checklistProgress}
+        isFiltered={state.isServerFiltered}
+        avatars={avatars}
+      />
+
+      <Flex mt={5} gap={6} flexFlow="column">
+        <Flex flexFlow="column" gap={3}>
           {/* --- Toolbar: add items, counts, filters, search, sort --- */}
           <Flex
             justifyContent="space-between"
@@ -500,303 +585,393 @@ export function ListPageClient({
             </HStack>
           </Flex>
 
-          {/* --- Contexts: modal, editor, group by --- */}
-          {(contexts.length > 0 || canManageContexts) && (
-            <Flex gap={3} flexWrap="wrap" justifyContent="center" alignItems="center">
-              {contexts.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="subtle"
-                  onClick={() => {
-                    trackContext('list-contexts-modal', {
-                      label: 'button',
-                      list: state.list.internal_id,
-                    });
-                    openContextsModal(null);
-                  }}
+          {/* --- Contexts: filter chips, modal, group by, manage --- */}
+          {(contexts.length > 0 || canManageContexts) &&
+            (contexts.length > 0 && !state.isEdit ? (
+              <Flex
+                gap={{ base: 2.5, md: 3 }}
+                flexFlow={{ base: 'column', md: 'row' }}
+                alignItems="center"
+                justifyContent="space-between"
+              >
+                <Flex
+                  gap={2}
+                  flexWrap="wrap"
+                  justifyContent={{ base: 'center', md: 'flex-start' }}
+                  alignItems="center"
+                  flex="1"
+                  minW={0}
                 >
-                  {t('Lists.contexts-button', { count: contexts.length })}
-                </Button>
-              )}
-              {canManageContexts && (
-                <Button
-                  size="sm"
-                  variant="subtle"
-                  loading={state.isLoading}
-                  onClick={() => setContextsEditorOpen(true)}
-                >
-                  <LuPencil /> {t('Lists.contexts-manage')}
-                </Button>
-              )}
-              {hasGroupingContexts && !state.isEdit && (
+                  {showContextFilterBar && (
+                    <ListContextFilterBar
+                      contexts={filterableContexts}
+                      countsById={contextCountsById}
+                      totalCount={filterTotalCount}
+                      selectedContextId={activeFilterContext?.internal_id ?? null}
+                      onSelect={handleSelectContextFilter}
+                      onSeeAll={openContextsModal}
+                      onOpenModal={() => {
+                        trackContext('list-contexts-modal', {
+                          label: 'more-chip',
+                          list: state.list.internal_id,
+                        });
+                        openContextsModal(null);
+                      }}
+                    />
+                  )}
+                  {(!showContextFilterBar || filterableContexts.length < contexts.length) && (
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      borderRadius="full"
+                      onClick={() => {
+                        trackContext('list-contexts-modal', {
+                          label: 'button',
+                          list: state.list.internal_id,
+                        });
+                        openContextsModal(null);
+                      }}
+                    >
+                      {t('Lists.contexts-button', { count: contexts.length })}
+                    </Button>
+                  )}
+                </Flex>
+
+                {(hasGroupingContexts || canManageContexts) && (
+                  <HStack
+                    gap={3}
+                    flex="0 0 auto"
+                    flexWrap="wrap"
+                    justifyContent="center"
+                    alignItems="center"
+                  >
+                    {hasGroupingContexts && (
+                      <Switch.Root
+                        size="sm"
+                        colorPalette="whiteAlpha"
+                        checked={groupByContext}
+                        onCheckedChange={(e) => {
+                          // A data attribute here counts twice: the label click also clicks its hidden input
+                          trackContext('list-context-group-by', {
+                            label: e.checked ? 'on' : 'off',
+                            default: core.list.groupByContext ? 'on' : 'off',
+                            list: state.list.internal_id,
+                          });
+                          setGroupByContext(e.checked);
+                          if (e.checked) setSelectedContextId(null);
+                        }}
+                        display="flex"
+                        alignItems="center"
+                      >
+                        <Switch.HiddenInput />
+                        <Switch.Label mb="0" color="gray.300" fontSize="xs">
+                          {t('Lists.contexts-group-by')}
+                        </Switch.Label>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch.Root>
+                    )}
+                    {canManageContexts && (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        color="gray.300"
+                        _hover={{ color: 'white', bg: 'whiteAlpha.100' }}
+                        loading={state.isLoading}
+                        onClick={() => setContextsEditorOpen(true)}
+                      >
+                        <LuPencil /> {t('Lists.contexts-manage')}
+                      </Button>
+                    )}
+                  </HStack>
+                )}
+              </Flex>
+            ) : (
+              <Flex gap={2} flexWrap="wrap" justifyContent="center" alignItems="center">
+                {contexts.length > 0 && (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    onClick={() => {
+                      trackContext('list-contexts-modal', {
+                        label: 'button',
+                        list: state.list.internal_id,
+                      });
+                      openContextsModal(null);
+                    }}
+                  >
+                    {t('Lists.contexts-button', { count: contexts.length })}
+                  </Button>
+                )}
+                {canManageContexts && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color="gray.300"
+                    _hover={{ color: 'white', bg: 'whiteAlpha.100' }}
+                    loading={state.isLoading}
+                    onClick={() => setContextsEditorOpen(true)}
+                  >
+                    <LuPencil /> {t('Lists.contexts-manage')}
+                  </Button>
+                )}
+              </Flex>
+            ))}
+        </Flex>
+
+        {!state.isEdit && state.canEdit && (
+          <Text
+            textAlign="center"
+            fontSize="xs"
+            color="gray.400"
+            display={{ base: 'none', md: 'inline' }}
+          >
+            {t('General.tip')}: {t('Lists.user-list-tip-1')}
+          </Text>
+        )}
+
+        {/* Drag-sort is only available in custom sort without active filters/search. */}
+        {state.isEdit && state.sortInfo.sortBy === 'custom' && (
+          <Flex flexFlow="column" gap={2}>
+            {state.hasListViewFilter && (
+              <Text textAlign="center" fontSize="xs" color="orange.300">
+                {t('Lists.drag-sort-disabled-filter')}
+              </Text>
+            )}
+            <Center>
+              <Field.Root display="flex" alignItems="center" justifyContent="center">
                 <Switch.Root
-                  size="sm"
                   colorPalette="whiteAlpha"
-                  checked={groupByContext}
-                  onCheckedChange={(e) => {
-                    // A data attribute here counts twice: the label click also clicks its hidden input
-                    trackContext('list-context-group-by', {
-                      label: e.checked ? 'on' : 'off',
-                      default: core.list.groupByContext ? 'on' : 'off',
-                      list: state.list.internal_id,
-                    });
-                    setGroupByContext(e.checked);
-                  }}
+                  checked={state.lockSort}
+                  disabled={state.hasListViewFilter}
+                  onCheckedChange={() => state.setLockSort(!state.lockSort)}
                   display="flex"
                   alignItems="center"
                 >
                   <Switch.HiddenInput />
-                  <Switch.Label mb="0" color="gray.300" fontSize="sm">
-                    {t('Lists.contexts-group-by')}
+                  <Switch.Label mb="0" color="gray.300">
+                    {t('Lists.lock-sort')}
                   </Switch.Label>
                   <Switch.Control>
                     <Switch.Thumb />
                   </Switch.Control>
                 </Switch.Root>
-              )}
-            </Flex>
-          )}
+              </Field.Root>
+            </Center>
+          </Flex>
+        )}
 
-          {!state.isEdit && state.canEdit && (
-            <Text
-              textAlign="center"
-              fontSize="xs"
-              color="gray.400"
-              display={{ base: 'none', md: 'inline' }}
-            >
-              {t('General.tip')}: {t('Lists.user-list-tip-1')}
-            </Text>
-          )}
-
-          {/* Drag-sort is only available in custom sort without active filters/search. */}
-          {state.isEdit && state.sortInfo.sortBy === 'custom' && (
-            <Flex flexFlow="column" gap={2}>
-              {state.hasListViewFilter && (
-                <Text textAlign="center" fontSize="xs" color="orange.300">
-                  {t('Lists.drag-sort-disabled-filter')}
-                </Text>
-              )}
-              <Center>
-                <Field.Root display="flex" alignItems="center" justifyContent="center">
-                  <Switch.Root
-                    colorPalette="whiteAlpha"
-                    checked={state.lockSort}
-                    disabled={state.hasListViewFilter}
-                    onCheckedChange={() => state.setLockSort(!state.lockSort)}
-                    display="flex"
-                    alignItems="center"
-                  >
-                    <Switch.HiddenInput />
-                    <Switch.Label mb="0" color="gray.300">
-                      {t('Lists.lock-sort')}
-                    </Switch.Label>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                  </Switch.Root>
-                </Field.Root>
-              </Center>
-            </Flex>
-          )}
-
-          {/* --- Trade matches (seek/have overlap with logged-in user) --- */}
-          {matches.length > 0 && (
-            <Flex flexFlow="column" gap={3} bg="blackAlpha.400" p={4} borderRadius="md">
-              <Box>
-                <Heading size="md">
-                  {t.rich('Lists.you-plus-list', {
-                    Badge: (chunk) => (
-                      <Badge fontSize={0} verticalAlign="middle">
-                        {chunk}
-                      </Badge>
-                    ),
-                    matches: matches.length,
-                    listName: state.list.name,
-                  })}
-                </Heading>
-                <Text color="gray.400" fontSize="sm">
-                  {!state.list.official && state.list.purpose === 'trading'
-                    ? t('Lists.aka-seek')
-                    : t('Lists.aka-have')}
-                </Text>
-              </Box>
-              <Flex gap={3} flexWrap="wrap" w="100%" justifyContent="center">
-                {[...matches]
-                  .sort((a, b) =>
-                    sortListItemsV2(
-                      a,
-                      b,
-                      state.sortInfo.sortBy,
-                      state.sortInfo.sortDir,
-                      state.items
-                    )
-                  )
-                  .map((itemMatch) => (
-                    <ItemCardV2
-                      small
-                      uniqueID="list-match"
-                      item={state.items[itemMatch.item_iid]}
-                      key={itemMatch.item_iid}
-                      capValue={itemMatch.capValue}
-                      quantity={itemMatch.amount}
-                    />
-                  ))}
-              </Flex>
-            </Flex>
-          )}
-
-          {/* --- Highlight section (pinned items) --- */}
-          {highlightIds.length > 0 && (
-            <Flex
-              gap={3}
-              flexFlow="column"
-              p={3}
-              bg="blackAlpha.500"
-              borderRadius="md"
-              boxShadow="sm"
-            >
-              <Center flexFlow="column">
-                <Flex
-                  mb={3}
-                  alignItems="center"
-                  gap={1}
-                  flexWrap="wrap"
-                  justifyContent="center"
-                  textAlign="center"
-                  flexFlow="column"
-                >
-                  <Heading size="lg">
-                    {state.list.highlight
-                      ? state.list.highlight
-                      : state.list.official
-                        ? t('Lists.exclusives')
-                        : t('Lists.highlights')}
-                  </Heading>
-                  {state.list.highlightText && (
-                    <Text as="div" fontSize="sm" color="whiteAlpha.800">
-                      <Markdown>{state.list.highlightText}</Markdown>
-                    </Text>
-                  )}
-                </Flex>
-                {state.isEdit && (
-                  <Text fontSize="xs" fontStyle="italic">
-                    {t('Lists.highlights-text')}
-                  </Text>
-                )}
-              </Center>
-              <Flex px={[1, 3]} flexFlow="column">
-                <ItemList
-                  onClick={state.selectItem}
-                  ids={highlightIds}
-                  showHidden={state.onlyHidden}
-                  list={state.list}
-                  itemInfo={state.itemInfo}
-                  items={state.items}
-                  itemSelect={state.itemSelect}
-                  editMode={state.isEdit}
-                  activateSort={false}
-                  onSort={state.handleSort}
-                  onChange={state.handleItemInfoChange}
-                  onListAction={state.canEdit ? state.cntxAction : undefined}
-                />
-              </Flex>
-            </Flex>
-          )}
-
-          {/* Full-grid skeleton when async load cleared rows (e.g. filter apply). */}
-          {state.isLoading && !state.itemInfoIds.length && (
-            <Flex gap={3} justifyContent="center" wrap="wrap">
-              {Array.from({ length: Math.min(8 * 5, state.list.itemCount ?? 40) }).map((_, i) => (
-                <ItemCardV2 uniqueID="loading" key={i} isLoading />
-              ))}
-            </Flex>
-          )}
-
-          {state.onlyHiddenEmptyState && (
-            <OnlyHiddenEmptyState
-              state={state.onlyHiddenEmptyState}
-              isChecklist={isChecklist(state.list)}
-              onToggle={state.toggleOnlyHidden}
-            />
-          )}
-
-          {/* Tier 2 Suspense slot ({children}) + main item grid. */}
-          {showMainItemGrid && (
-            <Flex flexFlow="column">
-              {children}
-              {showContextGroups ? (
-                <ListContextGroups
-                  contexts={contexts}
-                  list={state.list}
-                  sortType={state.sortInfo.sortBy}
-                  onClick={state.selectItem}
-                  ids={state.displayedItemInfoIds}
-                  showHidden={state.onlyHidden}
-                  itemInfo={state.itemInfo}
-                  items={state.items}
-                  itemSelect={state.itemSelect}
-                  onSort={state.handleSort}
-                  onChange={state.handleItemInfoChange}
-                  onListAction={state.canEdit ? state.cntxAction : undefined}
-                />
-              ) : (
-                <ItemList
-                  list={state.list}
-                  sortType={state.sortInfo.sortBy}
-                  onClick={state.selectItem}
-                  ids={state.mainItemIds}
-                  showHidden={state.onlyHidden}
-                  itemInfo={state.itemInfo}
-                  items={state.items}
-                  itemSelect={state.itemSelect}
-                  editMode={state.isEdit}
-                  activateSort={state.isEdit && !state.lockSort && !state.hasListViewFilter}
-                  onSort={state.handleSort}
-                  onChange={state.handleItemInfoChange}
-                  onListAction={state.canEdit ? state.cntxAction : undefined}
-                />
-              )}
-            </Flex>
-          )}
-        </Flex>
-
-        {similarLists.length > 0 && (
-          <Flex flexFlow="column" mt={10} gap={3} p={5} borderRadius="lg" bg="blackAlpha.500">
-            <Heading size="lg">{t('Lists.similar-lists')}</Heading>
-            <Flex gap={5} flexWrap="wrap" justifyContent="center">
-              {similarLists.map((similarList) => (
-                <UserListCard
-                  isSmall
-                  key={similarList.internal_id}
-                  list={similarList}
-                  utm_content="similar-lists"
-                />
-              ))}
+        {/* --- Trade matches (seek/have overlap with logged-in user) --- */}
+        {matches.length > 0 && (
+          <Flex flexFlow="column" gap={3} bg="blackAlpha.400" p={4} borderRadius="md">
+            <Box>
+              <Heading size="md">
+                {t.rich('Lists.you-plus-list', {
+                  Badge: (chunk) => (
+                    <Badge fontSize={0} verticalAlign="middle">
+                      {chunk}
+                    </Badge>
+                  ),
+                  matches: matches.length,
+                  listName: state.list.name,
+                })}
+              </Heading>
+              <Text color="gray.400" fontSize="sm">
+                {!state.list.official && state.list.purpose === 'trading'
+                  ? t('Lists.aka-seek')
+                  : t('Lists.aka-have')}
+              </Text>
+            </Box>
+            <Flex gap={3} flexWrap="wrap" w="100%" justifyContent="center">
+              {[...matches]
+                .sort((a, b) =>
+                  sortListItemsV2(a, b, state.sortInfo.sortBy, state.sortInfo.sortDir, state.items)
+                )
+                .map((itemMatch) => (
+                  <ItemCardV2
+                    small
+                    uniqueID="list-match"
+                    item={state.items[itemMatch.item_iid]}
+                    key={itemMatch.item_iid}
+                    capValue={itemMatch.capValue}
+                    quantity={itemMatch.amount}
+                  />
+                ))}
             </Flex>
           </Flex>
         )}
 
-        {state.isEdit && state.itemSelect.length > 0 && (
-          <SelectedItemsActionBar
-            selectedItems={state.selectedItems}
-            totalItems={state.displayedItemInfoIds.length}
-            canRemove={dynamicListCan(state.list, 'remove')}
+        {/* --- Highlight section (pinned items) --- */}
+        {highlightIds.length > 0 && (
+          <Flex
+            gap={3}
+            flexFlow="column"
+            p={3}
+            bg="blackAlpha.500"
+            borderRadius="md"
+            boxShadow="sm"
+          >
+            <Center flexFlow="column">
+              <Flex
+                mb={3}
+                alignItems="center"
+                gap={1}
+                flexWrap="wrap"
+                justifyContent="center"
+                textAlign="center"
+                flexFlow="column"
+              >
+                <Heading size="lg">
+                  {state.list.highlight
+                    ? state.list.highlight
+                    : state.list.official
+                      ? t('Lists.exclusives')
+                      : t('Lists.highlights')}
+                </Heading>
+                {state.list.highlightText && (
+                  <Text as="div" fontSize="sm" color="whiteAlpha.800">
+                    <Markdown>{state.list.highlightText}</Markdown>
+                  </Text>
+                )}
+              </Flex>
+              {state.isEdit && (
+                <Text fontSize="xs" fontStyle="italic">
+                  {t('Lists.highlights-text')}
+                </Text>
+              )}
+            </Center>
+            <Flex px={[1, 3]} flexFlow="column">
+              <ItemList
+                onClick={state.selectItem}
+                ids={highlightIds}
+                showHidden={state.onlyHidden}
+                list={state.list}
+                itemInfo={state.itemInfo}
+                items={state.items}
+                itemSelect={state.itemSelect}
+                editMode={state.isEdit}
+                activateSort={false}
+                onSort={state.handleSort}
+                onChange={state.handleItemInfoChange}
+                onListAction={state.canEdit ? state.cntxAction : undefined}
+              />
+            </Flex>
+          </Flex>
+        )}
+
+        {/* Full-grid skeleton when async load cleared rows (e.g. filter apply). */}
+        {state.isLoading && !state.itemInfoIds.length && (
+          <Flex gap={3} justifyContent="center" wrap="wrap">
+            {Array.from({ length: Math.min(8 * 5, state.list.itemCount ?? 40) }).map((_, i) => (
+              <ItemCardV2 uniqueID="loading" key={i} isLoading />
+            ))}
+          </Flex>
+        )}
+
+        {state.onlyHiddenEmptyState && (
+          <OnlyHiddenEmptyState
+            state={state.onlyHiddenEmptyState}
             isChecklist={isChecklist(state.list)}
-            onSelectItems={state.handleSelectCheckbox}
-            onClearSelection={() => state.setItemSelect([])}
-            onToggleField={state.handleSelectedItemsBulkChange}
-            onAction={state.setSelectionAction}
+            onToggle={state.toggleOnlyHidden}
           />
         )}
-        {state.hasChanges && (
-          <UnsavedChangesActionBar
-            open={state.hasChanges}
-            offsetBottom={state.isEdit && state.itemSelect.length > 0}
-            onCancel={() => state.refreshList()}
-            onSave={state.saveChanges}
-          />
+
+        {showContextFilterEmptyState && (
+          <Flex
+            flexFlow="column"
+            alignItems="center"
+            gap={3}
+            p={6}
+            bg="blackAlpha.400"
+            borderRadius="md"
+            textAlign="center"
+          >
+            <Text fontSize="sm" color="gray.300">
+              {t('Lists.contexts-filter-empty')}
+            </Text>
+            <Button size="sm" variant="subtle" onClick={() => setSelectedContextId(null)}>
+              {t('Lists.contexts-filter-clear')}
+            </Button>
+          </Flex>
         )}
-      </ListContextsProvider>
+
+        {/* Tier 2 Suspense slot ({children}) + main item grid. */}
+        {showMainItemGrid && (
+          <Flex flexFlow="column">
+            {children}
+            {showContextGroups ? (
+              <ListContextGroups
+                contexts={contexts}
+                list={state.list}
+                sortType={state.sortInfo.sortBy}
+                onClick={state.selectItem}
+                ids={state.displayedItemInfoIds}
+                showHidden={state.onlyHidden}
+                itemInfo={state.itemInfo}
+                items={state.items}
+                itemSelect={state.itemSelect}
+                onSort={state.handleSort}
+                onChange={state.handleItemInfoChange}
+                onListAction={state.canEdit ? state.cntxAction : undefined}
+              />
+            ) : (
+              <ItemList
+                list={state.list}
+                sortType={state.sortInfo.sortBy}
+                onClick={state.selectItem}
+                ids={filteredMainItemIds}
+                showHidden={state.onlyHidden}
+                itemInfo={state.itemInfo}
+                items={state.items}
+                itemSelect={state.itemSelect}
+                editMode={state.isEdit}
+                activateSort={state.isEdit && !state.lockSort && !state.hasListViewFilter}
+                onSort={state.handleSort}
+                onChange={state.handleItemInfoChange}
+                onListAction={state.canEdit ? state.cntxAction : undefined}
+              />
+            )}
+          </Flex>
+        )}
+      </Flex>
+
+      {similarLists.length > 0 && (
+        <Flex flexFlow="column" mt={10} gap={3} p={5} borderRadius="lg" bg="blackAlpha.500">
+          <Heading size="lg">{t('Lists.similar-lists')}</Heading>
+          <Flex gap={5} flexWrap="wrap" justifyContent="center">
+            {similarLists.map((similarList) => (
+              <UserListCard
+                isSmall
+                key={similarList.internal_id}
+                list={similarList}
+                utm_content="similar-lists"
+              />
+            ))}
+          </Flex>
+        </Flex>
+      )}
+
+      {state.isEdit && state.itemSelect.length > 0 && (
+        <SelectedItemsActionBar
+          selectedItems={state.selectedItems}
+          totalItems={state.displayedItemInfoIds.length}
+          canRemove={dynamicListCan(state.list, 'remove')}
+          isChecklist={isChecklist(state.list)}
+          onSelectItems={state.handleSelectCheckbox}
+          onClearSelection={() => state.setItemSelect([])}
+          onToggleField={state.handleSelectedItemsBulkChange}
+          onAction={state.setSelectionAction}
+        />
+      )}
+      {state.hasChanges && (
+        <UnsavedChangesActionBar
+          open={state.hasChanges}
+          offsetBottom={state.isEdit && state.itemSelect.length > 0}
+          onCancel={() => state.refreshList()}
+          onSave={state.saveChanges}
+        />
+      )}
     </ListFullItemsMergeProvider>
   );
 }

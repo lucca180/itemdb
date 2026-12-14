@@ -180,6 +180,7 @@ export async function afterContextMutation(
 export const toSaveResponse = (result: ListContextMutationResult): ListContextSaveResponse => ({
   ...result.context,
   itemDates: result.seriesDates?.itemDates ?? [],
+  ...(result.groupByContextEnabled ? { groupByContextEnabled: true } : {}),
 });
 
 /** Logs the change (official lists) and revalidates the list and the affected item pages. */

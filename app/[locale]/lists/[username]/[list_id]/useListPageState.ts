@@ -540,6 +540,10 @@ export function useListPageState({
     toast,
   ]);
 
+  const enableGroupByContextDefault = useCallback(() => {
+    setList((prev) => (prev.groupByContext ? prev : { ...prev, groupByContext: true }));
+  }, []);
+
   return {
     canEdit,
     isOwner: core.isOwner,
@@ -590,6 +594,7 @@ export function useListPageState({
     handleItemInfoChange,
     handleSelectedItemsBulkChange,
     applyItemDates,
+    enableGroupByContextDefault,
     cntxAction,
     saveChanges,
   };

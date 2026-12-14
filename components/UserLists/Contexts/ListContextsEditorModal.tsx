@@ -54,7 +54,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { ItemV2For, ListContext, ListItemInfo, UserList } from '@types';
-import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import { useToast } from '@utils/theme/toast';
 import {
   LIST_CONTEXT_COLOR_PATTERN,
@@ -63,6 +62,7 @@ import {
   MAX_LIST_CONTEXT_TITLE_LENGTH,
   LIST_CONTEXT_MODES,
   contextShowsBadge,
+  groupContextsByItem,
   type ListContextFields,
   type ListContextItemDates,
   type ListContextMode,
@@ -72,8 +72,7 @@ import {
   ListContextPanel,
   contextTextColor,
 } from '@components/UserLists/Contexts/ListContextPopover';
-import { ListContextCorner } from '@components/UserLists/Contexts/ListContextBadges';
-import { groupContextsByItem } from '@components/UserLists/Contexts/ListContextsProvider';
+import { ListContextFilterChip } from '@components/UserLists/Contexts/ListContextFilterBar';
 import {
   ListContextSeriesDatesFields,
   emptySeriesDatesForm,
@@ -117,6 +116,8 @@ export type ListContextsEditorModalProps = {
   hasUnsavedChanges: boolean;
   /** Series dates changed together with a context */
   onItemDatesChange: (itemDates: ListContextItemDates[]) => void;
+  /** Fired when creating the list's first context enabled `groupByContext` by default */
+  onGroupByContextEnabled?: () => void;
   onClose: () => void;
 };
 
@@ -129,6 +130,7 @@ export default function ListContextsEditorModal({
   items,
   hasUnsavedChanges,
   onItemDatesChange,
+  onGroupByContextEnabled,
   onClose,
 }: ListContextsEditorModalProps) {
   const t = useTranslations();
@@ -243,11 +245,12 @@ export default function ListContextsEditorModal({
     setSaving(false);
     if (!saved) return;
 
-    const { itemDates, ...context } = saved;
+    const { itemDates, groupByContextEnabled, ...context } = saved;
     onContextsChange(
       id ? contexts.map((ctx) => (ctx.internal_id === id ? context : ctx)) : [...contexts, context]
     );
     onItemDatesChange(itemDates);
+    if (groupByContextEnabled) onGroupByContextEnabled?.();
 
     toast({ id: 'list-contexts-saved', title: t('Lists.contexts-saved'), status: 'success' });
     openForm(emptyForm());
@@ -329,7 +332,6 @@ export default function ListContextsEditorModal({
     updatedAt: '',
     itemIids: form.itemIids,
   };
-  const previewItem = items[form.itemIids[0]];
 
   return (
     <Dialog.Root
@@ -544,23 +546,24 @@ export default function ListContextsEditorModal({
                     <Text fontSize="sm" fontWeight="bold" mb={2}>
                       {t('Lists.contexts-preview')}
                     </Text>
-                    <Flex gap={3} alignItems="flex-start" flexWrap="wrap">
-                      {previewItem && (
-                        <ItemCardV2
-                          small
-                          disableLink
-                          uniqueID="list-context-preview"
-                          item={previewItem}
-                          corner={
-                            contextShowsBadge(previewContext) ? (
-                              <ListContextCorner contexts={[previewContext]} />
-                            ) : undefined
-                          }
-                        />
+                    <Stack gap={3}>
+                      {contextShowsBadge(previewContext) && (
+                        <Flex gap={2} alignItems="center" flexWrap="wrap">
+                          <ListContextFilterChip
+                            context={previewContext}
+                            count={previewContext.itemIids.length}
+                            isActive={false}
+                            interactive={false}
+                          />
+                          <ListContextFilterChip
+                            context={previewContext}
+                            count={previewContext.itemIids.length}
+                            isActive
+                            interactive={false}
+                          />
+                        </Flex>
                       )}
                       <Box
-                        flex="1"
-                        minW="180px"
                         p={3}
                         borderRadius="md"
                         bg="gray.900"
@@ -568,7 +571,7 @@ export default function ListContextsEditorModal({
                       >
                         <ListContextPanel context={previewContext} />
                       </Box>
-                    </Flex>
+                    </Stack>
                   </Box>
                 </Stack>
 

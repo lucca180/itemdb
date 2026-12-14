@@ -137,6 +137,8 @@ export type ListContextMutationResult = {
   context: ListContext;
   /** Items whose contexts changed (before and after), for cache revalidation. */
   affectedItemIids: number[];
+  /** True when creating the list's first context enabled `groupByContext` by default. */
+  groupByContextEnabled?: boolean;
   /** Set when the mutation also changed the series dates of the context's items. */
   seriesDates?: {
     change: ListContextSeriesDates;
@@ -157,6 +159,8 @@ export async function createListContext(
   if (count >= MAX_LIST_CONTEXTS) {
     throw new ListContextError(`A list can have at most ${MAX_LIST_CONTEXTS} contexts`);
   }
+
+  const isFirstContext = count === 0;
 
   const { created, seriesDates } = await prisma.$transaction(async (tx) => {
     // new contexts go last
@@ -187,6 +191,13 @@ export async function createListContext(
       });
     }
 
+    if (isFirstContext) {
+      await tx.userList.update({
+        where: { internal_id: listId },
+        data: { groupByContext: true },
+      });
+    }
+
     return {
       seriesDates: await changeContextSeriesDates(listId, context.internal_id, datesChange, tx),
       created: await tx.listContext.findUniqueOrThrow({
@@ -199,6 +210,7 @@ export async function createListContext(
   return {
     context: serializeContext(created, true),
     affectedItemIids: links.map((link) => link.item_iid),
+    ...(isFirstContext ? { groupByContextEnabled: true } : {}),
     seriesDates,
   };
 }

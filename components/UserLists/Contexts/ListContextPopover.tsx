@@ -21,7 +21,7 @@ import { useAuth } from '@utils/auth';
 /** A hover only counts once the popover stayed open this long (skips cursors passing over cards). */
 const HOVER_TRACK_DELAY_MS = 600;
 
-export type ListContextTrackSurface = 'list-corner' | 'list-group' | 'item-footer';
+export type ListContextTrackSurface = 'list-chip' | 'list-group' | 'item-footer';
 
 /** Tracks list context usage in Umami. Admins curate contexts, so their events are left out. */
 export function useTrackListContext() {

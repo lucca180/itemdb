@@ -11,7 +11,6 @@ import {
   ListContextPopover,
   contextTextColor,
 } from '@components/UserLists/Contexts/ListContextPopover';
-import { ListContextGroupProvider } from '@components/UserLists/Contexts/ListContextsProvider';
 import { contextGroupsItems } from '@utils/list/listContexts';
 
 /** Groups up to this size render their cards directly and can sit side by side. */
@@ -122,9 +121,7 @@ export function ListContextGroups({ contexts, ...listProps }: ListContextGroupsP
               </Flex>
             </ListContextPopover>
           </Center>
-          <ListContextGroupProvider contextId={context.internal_id}>
-            {renderItems(groupIds)}
-          </ListContextGroupProvider>
+          {renderItems(groupIds)}
         </Flex>
       ))}
 

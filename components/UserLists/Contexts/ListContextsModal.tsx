@@ -1,10 +1,14 @@
 'use client';
 
-import { Box, CloseButton, Dialog, Flex, Image, Portal, Stack } from '@chakra-ui/react';
+import { Box, Button, CloseButton, Dialog, Flex, Image, Portal, Stack } from '@chakra-ui/react';
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ItemV2For, ListContext } from '@types';
-import { ListContextPanel } from '@components/UserLists/Contexts/ListContextPopover';
+import { contextShowsBadge } from '@utils/list/listContexts';
+import {
+  ListContextPanel,
+  contextTextColor,
+} from '@components/UserLists/Contexts/ListContextPopover';
 
 export type ListContextsModalProps = {
   open: boolean;
@@ -13,6 +17,9 @@ export type ListContextsModalProps = {
   onClose: () => void;
   contexts: ListContext[];
   items: Record<string, ItemV2For<'card'>>;
+  /** When set, each filterable context shows a button to filter the list grid by it. */
+  activeFilterId?: number | null;
+  onFilter?: (contextId: number | null) => void;
 };
 
 export function ListContextItemThumbs({
@@ -50,6 +57,8 @@ export default function ListContextsModal({
   onClose,
   contexts,
   items,
+  activeFilterId,
+  onFilter,
 }: ListContextsModalProps) {
   const t = useTranslations();
 
@@ -80,23 +89,56 @@ export default function ListContextsModal({
             </Dialog.Header>
             <Dialog.Body>
               <Stack gap={3}>
-                {contexts.map((context) => (
-                  <Box
-                    key={context.internal_id}
-                    id={`list-context-${context.internal_id}`}
-                    p={3}
-                    borderRadius="md"
-                    bg="blackAlpha.400"
-                    outline={context.internal_id === focusId ? '1px solid' : undefined}
-                    outlineColor="whiteAlpha.500"
-                    style={{ borderLeft: `4px solid ${context.color}` }}
-                  >
-                    <Stack gap={2}>
-                      <ListContextPanel context={context} />
-                      <ListContextItemThumbs iids={context.itemIids} items={items} />
-                    </Stack>
-                  </Box>
-                ))}
+                {contexts.map((context) => {
+                  const isFiltered = activeFilterId === context.internal_id;
+                  const canFilter = !!onFilter && contextShowsBadge(context);
+
+                  return (
+                    <Box
+                      key={context.internal_id}
+                      id={`list-context-${context.internal_id}`}
+                      p={3}
+                      borderRadius="md"
+                      bg="blackAlpha.400"
+                      outline={context.internal_id === focusId ? '1px solid' : undefined}
+                      outlineColor="whiteAlpha.500"
+                      style={{ borderLeft: `4px solid ${context.color}` }}
+                    >
+                      <Stack gap={2}>
+                        <Flex justifyContent="space-between" alignItems="flex-start" gap={3}>
+                          <Box flex="1" minW={0}>
+                            <ListContextPanel context={context} />
+                          </Box>
+                          {canFilter && (
+                            <Button
+                              size="xs"
+                              flex="0 0 auto"
+                              borderRadius="full"
+                              variant={isFiltered ? 'solid' : 'subtle'}
+                              style={
+                                isFiltered
+                                  ? {
+                                      background: context.color,
+                                      color: contextTextColor(context.color),
+                                    }
+                                  : undefined
+                              }
+                              onClick={() => {
+                                onFilter(isFiltered ? null : context.internal_id);
+                                onClose();
+                              }}
+                            >
+                              {isFiltered
+                                ? t('Lists.contexts-filter-active')
+                                : t('Lists.contexts-filter-action')}
+                            </Button>
+                          )}
+                        </Flex>
+                        <ListContextItemThumbs iids={context.itemIids} items={items} />
+                      </Stack>
+                    </Box>
+                  );
+                })}
               </Stack>
             </Dialog.Body>
             <Dialog.CloseTrigger asChild>
