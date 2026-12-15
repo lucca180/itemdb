@@ -2598,8 +2598,8 @@
     "auto-stamps": "Quando saem selos novos, o itemdb adiciona ao seu checklist sozinho. Sem refazer nada, sem copiar listas na mão."
   },
   "ReviewLanding": {
-    "seo-title": "itemdb Review {year}",
-    "seo-description": "Reviva o ano de Neopia em {year}: leilões, preços, quiz de personalidade e o seu resumo pessoal no Restock Dashboard.",
+    "seo-title": "O Ano de Neopia em Números - itemdb Review {year}",
+    "seo-description": "Relembre a economia de Neopia em {year}: maiores altas e quedas, leilões recordes, tendências de inflação, aberturas e seu resumo de Restock.",
     "brand": "ITEMDB REVIEW {year}",
     "period": "01 JAN — 06 DEZ · {year}",
     "hero-title": "REVIEW",
