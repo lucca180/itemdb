@@ -63,6 +63,12 @@ type ShouldUpdateProps = {
   forceMode?: boolean;
 };
 
+/** A 0 price means "unknown", not a value: it never takes part in any price math. */
+const isUnknownPrice = (entry: PriceHistory) => entry.price.toNumber() === 0;
+
+/** Price history without the unknown (0) prices, newest first. */
+const getKnownHistory = (history: PriceHistory[]) => history.filter((x) => !isUnknownPrice(x));
+
 export type ShouldUpdateResult = { update: true } | { update: false; reason: PriceSkipReason };
 
 const SKIP = (reason: PriceSkipReason): ShouldUpdateResult => ({ update: false, reason });
@@ -85,6 +91,11 @@ export const shouldUpdatePrice = (args: ShouldUpdateProps): ShouldUpdateResult =
 
   // hard stop: never two prices on the same day, not even in force mode or over a pending check
   if (daysSinceLastUpdate === 0) return SKIP('same_day_update');
+
+  // the current price is unknown (0): any real price replaces it
+  if (isUnknownPrice(oldPriceRaw)) {
+    return latestDate < oldPriceRaw.addedAt ? SKIP('stale_data') : UPDATE;
+  }
 
   // get all price history except the current price and convert to number
   const prices = getPrices(priceHistory);
@@ -193,15 +204,13 @@ export const canAutoApprove = (signals: PriceSignals | undefined, forceMode = fa
   );
 };
 
-/** Auto-approve when the previous price is unreliable (0 / unknown, or outdated). */
+/** Auto-approve when the previous real price is outdated (unknown 0 prices are never compared). */
 export const canAutoApproveFromOldPrice = (
   oldPriceRaw: PriceHistory,
   latestDate: Date,
   forceMode = false
-): 'zeroPrice' | 'outdatedPrice' | false => {
+): 'outdatedPrice' | false => {
   if (forceMode) return false;
-
-  if (oldPriceRaw.price.toNumber() === 0) return 'zeroPrice';
 
   if (differenceInMonths(latestDate, oldPriceRaw.addedAt) >= PRICING.OUTDATED_AFTER_MONTHS) {
     return 'outdatedPrice';
@@ -210,14 +219,15 @@ export const canAutoApproveFromOldPrice = (
   return false;
 };
 
-/** Pure check: would this priceValue be flagged as a *new* inflation vs priceHistory[0]? */
+/** Pure check: would this priceValue be flagged as a *new* inflation vs the last real price? */
 export const isNewInflation = (priceHistory: PriceHistory[], priceValue: number) => {
-  if (!priceHistory.length) return false;
+  const knownHistory = getKnownHistory(priceHistory);
+  if (!knownHistory.length) return false;
 
-  const oldPriceRaw = priceHistory[0];
+  const oldPriceRaw = knownHistory[0];
   if (oldPriceRaw.noInflation_id) return false;
 
-  const prices = getPrices(priceHistory.slice(1));
+  const prices = getPrices(knownHistory.slice(1));
   const oldPrice = oldPriceRaw.price.toNumber();
   const priceDiff = Math.abs(oldPrice - priceValue);
   const zNew = zScore(priceValue, prices);
@@ -245,9 +255,17 @@ export const handleInflation = async (
 ): Promise<handleInflationReturn> => {
   const { latestDate, priceHistory, priceValue, newPriceData, signals, forceMode } = args;
 
-  const prices = getPrices(priceHistory.slice(1));
+  // unknown (0) prices are skipped: compare with the last real price
+  const knownHistory = getKnownHistory(priceHistory);
+  const oldPriceRaw = knownHistory[0];
 
-  const oldPriceRaw = priceHistory[0];
+  // no real price to compare with: nothing to flag
+  if (!oldPriceRaw) {
+    await handleAutoApproval({ ...args, newPriceData });
+    return { newPriceData, isManualCheck: false, msg: null };
+  }
+
+  const prices = getPrices(knownHistory.slice(1));
   const oldPrice = oldPriceRaw.price.toNumber();
 
   const isInflation = !!oldPriceRaw.noInflation_id;
@@ -315,6 +333,9 @@ export const handleInflation = async (
     const inflationDiff = priceValue - lastNormalPrice;
 
     newPriceData.noInflation_id = oldPriceRaw.noInflation_id;
+
+    // flagged against an unknown (0) price: there is no normal price to compare with
+    if (lastNormalPrice === 0) newPriceData.noInflation_id = null;
 
     const pricesWithInflation = priceHistory.filter(
       (x) =>
@@ -397,7 +418,9 @@ export const handleAutoApproval = async (args: handleInflationArgs) => {
   }
 };
 
-const getPrices = (history: PriceHistory[]) => {
+const getPrices = (fullHistory: PriceHistory[]) => {
+  const history = getKnownHistory(fullHistory);
+
   let res = history.filter(
     (x) => x.addedAt >= new Date(Date.now() - PRICING.MAX_Z_DAYS * 24 * 60 * 60 * 1000)
   );

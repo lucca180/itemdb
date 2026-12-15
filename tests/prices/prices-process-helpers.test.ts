@@ -118,6 +118,20 @@ describe('process price z-score rules', () => {
     expect(shouldUpdatePrice({ latestDate, priceHistory, priceValue: 101_000 }).update).toBe(false);
   });
 
+  test('always replaces a 0 (unknown) current price', () => {
+    const priceHistory = [
+      historyEntry(0, 2, { internal_id: 1 }),
+      historyEntry(100_000, 20),
+      historyEntry(102_000, 30),
+      historyEntry(98_000, 40),
+      historyEntry(101_000, 50),
+    ] as any;
+
+    expect(shouldUpdatePrice({ latestDate, priceHistory, priceValue: 100_500 })).toEqual({
+      update: true,
+    });
+  });
+
   test('skips inflation if its too close from previous outlier', async () => {
     const priceHistory = [
       historyEntry(300_000, 12, { internal_id: 42 }),
@@ -428,11 +442,11 @@ describe('handleInflation auto-approve', () => {
     expect(LogService.createLog).not.toHaveBeenCalled();
   });
 
-  test('auto-approves inflation when previous price is 0', async () => {
+  test('skips a 0 (unknown) price and compares with the last real price', async () => {
     const priceValue = 351_000;
     const priceHistory = [
       historyEntry(0, 12, { internal_id: 42 }),
-      historyEntry(100_000, 20),
+      historyEntry(100_000, 20, { internal_id: 20 }),
       historyEntry(100_000, 30),
       historyEntry(200_000, 40),
       historyEntry(100_000, 50),
@@ -447,17 +461,51 @@ describe('handleInflation auto-approve', () => {
     });
 
     expect(result.msg).toBe('inflation');
+    expect(result.isManualCheck).toBe(true);
+    expect(result.newPriceData.noInflation_id).toBe(20);
+    expect(LogService.createLog).not.toHaveBeenCalled();
+  });
+
+  test('a 0 (unknown) price does not turn a drop into inflation', async () => {
+    // real case (The Bringer Plushie): 50B, 4B, then 0, then 20M
+    const priceHistory = [
+      historyEntry(0, 35, { internal_id: 3 }),
+      historyEntry(4_000_000_000, 480, { internal_id: 2 }),
+      historyEntry(50_000_000_000, 720, { internal_id: 1 }),
+    ] as any;
+    const newPriceData = { price: 20_000_000, item_iid: 13 } as any;
+
+    const result = await handleInflation({
+      latestDate,
+      priceHistory,
+      priceValue: 20_000_000,
+      newPriceData,
+    });
+
+    expect(result.msg).toBe(null);
     expect(result.isManualCheck).toBe(false);
-    expect(result.newPriceData.noInflation_id).toBe(42);
-    expect(LogService.createLog).toHaveBeenCalledWith(
-      'inflationAutoApprove',
-      expect.objectContaining({
-        newPrice: priceValue,
-        oldPrice: 0,
-        reason: 'zeroPrice',
-      }),
-      '11'
-    );
+    expect(result.newPriceData.noInflation_id).toBeUndefined();
+    expect(LogService.createLog).not.toHaveBeenCalled();
+  });
+
+  test('clears an inflation flag that points to a 0 (unknown) price', async () => {
+    const priceHistory = [
+      historyEntry(20_000_000, 5, { internal_id: 4, noInflation_id: 3 }),
+      historyEntry(0, 35, { internal_id: 3 }),
+      historyEntry(4_000_000_000, 480, { internal_id: 2 }),
+      historyEntry(50_000_000_000, 720, { internal_id: 1 }),
+    ] as any;
+    const newPriceData = { price: 21_000_000 } as any;
+
+    const result = await handleInflation({
+      latestDate,
+      priceHistory,
+      priceValue: 21_000_000,
+      newPriceData,
+    });
+
+    expect(result.isManualCheck).toBe(false);
+    expect(result.newPriceData.noInflation_id).toBe(null);
   });
 
   test('auto-approves inflation when previous price is outdated', async () => {
@@ -493,7 +541,7 @@ describe('handleInflation auto-approve', () => {
     );
   });
 
-  test('auto-approves legacy inflation when previous price is 0', async () => {
+  test('never flags inflation when every previous price is 0 (unknown)', async () => {
     const priceValue = 300_000;
     const priceHistory = [
       historyEntry(0, 12, { internal_id: 42 }),
@@ -509,13 +557,10 @@ describe('handleInflation auto-approve', () => {
       newPriceData,
     });
 
-    expect(result.msg).toBe('inflation');
+    expect(result.msg).toBe(null);
     expect(result.isManualCheck).toBe(false);
-    expect(LogService.createLog).toHaveBeenCalledWith(
-      'inflationAutoApprove',
-      expect.objectContaining({ reason: 'zeroPrice' }),
-      '13'
-    );
+    expect(result.newPriceData.noInflation_id).toBeUndefined();
+    expect(LogService.createLog).not.toHaveBeenCalled();
   });
 
   test('never auto-approves zero/outdated under forceMode', async () => {
