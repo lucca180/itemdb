@@ -125,7 +125,7 @@
     "@types/react-dom": "19.3.0",
     "axios": "1.22.0",
     "@babel/traverse": "^7.29.10",
-    "tar": "^7.5.22",
+    "css-what": "^8.1.0",
     "lodash": "^4.18.1",
     "mariadb": "3.4.7"
   }

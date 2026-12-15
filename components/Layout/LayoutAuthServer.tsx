@@ -4,6 +4,7 @@ import { isToday } from 'date-fns';
 import { getClientIp } from '@utils/api/clientIp';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { LayoutAuth } from '@components/Layout/AuthButton';
+import { getCachedSiteAlert } from '@components/Layout/siteAlert';
 import { getCachedNowUntil } from '@utils/getCachedNow';
 import { TEASER_LAUNCH_AT_MS, getTeaserHref, isHeaderTeaserActive } from '@utils/homeTeaser';
 import prisma from '@utils/prisma';
@@ -38,14 +39,19 @@ export async function LayoutAuthServer() {
     });
   }
 
-  const nowMs = await getCachedNowUntil([TEASER_LAUNCH_AT_MS]);
+  const [nowMs, siteAlert] = await Promise.all([
+    getCachedNowUntil([TEASER_LAUNCH_AT_MS]),
+    getCachedSiteAlert(),
+  ]);
+  // The Review site alert already links there, right above the header.
+  const showHeaderTeaser = isHeaderTeaserActive(nowMs) && siteAlert.message !== 'review2026';
 
   // Server Components can't set cookies, so the client re-issues it (see LayoutAuth).
   return (
     <LayoutAuth
       initialUser={user}
       needsSessionRefresh={!!refreshedSessionCookie}
-      headerTeaserHref={isHeaderTeaserActive(nowMs) ? getTeaserHref() : null}
+      headerTeaserHref={showHeaderTeaser ? getTeaserHref() : null}
     />
   );
 }
