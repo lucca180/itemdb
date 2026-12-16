@@ -75,7 +75,7 @@ async function RestockDashboardServerView() {
           tip={tip}
         />
       ) : (
-        <RestockDashboardEmpty isLoggedIn hasNoSessionsInPeriod />
+        <RestockDashboardEmpty isLoggedIn hasNoSessionsInPeriod filter={filter} />
       )}
     </>
   );

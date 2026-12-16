@@ -14,11 +14,15 @@ import {
   Tooltip,
 } from '@chakra-ui/react';
 import { useAtomValue } from 'jotai';
-import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { type ReactNode, useTransition } from 'react';
 import { FaEyeSlash } from 'react-icons/fa';
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6';
 import MainLink from '@components/Utils/MainLink';
 import { useAuth } from '@utils/auth';
+import type { PeriodFilter } from '@utils/restock';
+import { useToast } from '@utils/theme/toast';
+import { updateRestockDashboardFilter } from './actions';
 import { showRestockScriptCtaAtom } from './scriptState';
 
 export function RestockDashboardSignInButton({ children }: { children: ReactNode }) {
@@ -33,6 +37,44 @@ export function RestockDashboardSignInButton({ children }: { children: ReactNode
         {children}
       </button>
     </Link>
+  );
+}
+
+export function RestockShowAllShopsButton({ filter }: { filter: PeriodFilter }) {
+  const t = useTranslations();
+  const toast = useToast();
+  const [isPending, startTransition] = useTransition();
+
+  const showAllShops = () => {
+    startTransition(async () => {
+      try {
+        await updateRestockDashboardFilter({ ...filter, shops: 'all' });
+      } catch (err) {
+        console.error(err);
+        toast({
+          id: 'restock-show-all-shops-error',
+          title: t('General.error'),
+          description: t('General.something-went-wrong-please-try-again-later'),
+          status: 'error',
+          duration: 5000,
+          isClosable: true,
+        });
+      }
+    });
+  };
+
+  return (
+    <Button
+      size="xs"
+      mt={2}
+      alignSelf="flex-start"
+      variant="subtle"
+      colorPalette="yellow"
+      onClick={showAllShops}
+      loading={isPending}
+    >
+      {t('Restock.show-all-shops')}
+    </Button>
   );
 }
 

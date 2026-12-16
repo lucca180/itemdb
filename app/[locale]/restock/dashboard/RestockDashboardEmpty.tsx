@@ -1,18 +1,26 @@
 import { Alert, Center, Heading, Link, List, Separator, Text } from '@chakra-ui/react';
 import { getTranslations } from 'next-intl/server';
 import MainLink from '@components/Utils/MainLink';
-import { RestockDashboardSignInButton } from './RestockDashboardClientBits';
+import type { PeriodFilter } from '@utils/restock';
+import { restockShopInfo } from '@utils/utils';
+import {
+  RestockDashboardSignInButton,
+  RestockShowAllShopsButton,
+} from './RestockDashboardClientBits';
 
 export type RestockDashboardEmptyProps = {
   isLoggedIn: boolean;
   hasNoSessionsInPeriod?: boolean;
+  filter?: PeriodFilter;
 };
 
 export async function RestockDashboardEmpty({
   isLoggedIn,
   hasNoSessionsInPeriod = false,
+  filter,
 }: RestockDashboardEmptyProps) {
   const t = await getTranslations();
+  const hasShopFilter = !!filter && filter.shops !== 'all';
 
   return (
     <>
@@ -36,10 +44,20 @@ export async function RestockDashboardEmpty({
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Description fontSize="sm">
-                {t('Restock.you-have-no-restock-sessions-for-the-selected-period')}
-                <br />
-                {t('Restock.try-another-period-or-import-your-sessions')}
+                {hasShopFilter ? (
+                  t.rich('Restock.no-sessions-for-shop-in-this-period', {
+                    b: (chunk) => <b>{chunk}</b>,
+                    shop: restockShopInfo[filter.shops]?.name ?? t('Restock.unknown-shop'),
+                  })
+                ) : (
+                  <>
+                    {t('Restock.you-have-no-restock-sessions-for-the-selected-period')}
+                    <br />
+                    {t('Restock.try-another-period-or-import-your-sessions')}
+                  </>
+                )}
               </Alert.Description>
+              {hasShopFilter && <RestockShowAllShopsButton filter={filter} />}
             </Alert.Content>
           </Alert.Root>
         </Center>

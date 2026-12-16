@@ -1156,6 +1156,8 @@
     "profitable-items-from": "Encontre os melhores itens para comprar em <Link>{shopname}</Link>",
     "shop-desc": "Melhores itens de {category} para comprar na loja {0} do Neopets: preços atualizados e lucro de revenda em cada restock. Faça neopontos facilmente!",
     "all-shops": "Todas as lojas",
+    "show-all-shops": "Mostrar todas as lojas",
+    "no-sessions-for-shop-in-this-period": "Nenhuma sessão em <b>{shop}</b> neste período",
     "how-to-use": "Como Usar",
     "import-x-sessions": "Importar {x} sessões",
     "itemdbs-restock-dashboard": "itemdb Restock Dashboard",

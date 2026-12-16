@@ -1160,6 +1160,8 @@
     "neopets-restock-dashboard": "Neopets Restock Dashboard",
     "restock-dashboard-desc": "Keep track on your restock metrics, profit, response time, check out the items you missed haggling and more!",
     "all-shops": "All Shops",
+    "show-all-shops": "Show all shops",
+    "no-sessions-for-shop-in-this-period": "No sessions for <b>{shop}</b> in this period",
     "import-x-sessions": "Import {x} sessions",
     "outdated-script": "We detected that you don't have the most updated version of the <Link>Restock Tracker Script</Link>.",
     "itemdbs-restock-dashboard": "itemdb's Restock Dashboard",
