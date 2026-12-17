@@ -40,6 +40,8 @@ function computeNeedsReview(
  */
 export const PET_STYLE_COLOR_ALIASES: Record<string, string> = {
   anniversary: '25th Anniversary',
+  usukiboy: 'Usuki Boy',
+  usukigirl: 'Usuki Girl',
 };
 
 /**

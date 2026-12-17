@@ -233,6 +233,23 @@ describe('parsePetStyleFromName', () => {
     });
   });
 
+  test.each([
+    ['Charming Usukiboy Usul', 81, 'Usuki Boy'],
+    ['Charming Usukigirl Usul', 82, 'Usuki Girl'],
+  ])('maps %s to its spaced PetColor name', (name, color_id, colorRest) => {
+    const parsed = parsePetStyleFromName(name, {
+      speciesId: 50,
+      colors: { '81': 'Usuki Boy', '82': 'Usuki Girl' },
+    });
+
+    expect(parsed).toMatchObject({
+      series: 'Charming',
+      color_id,
+      colorRest,
+      needsReview: false,
+    });
+  });
+
   test('maps prismatic Celebratory Anniversary via alias', () => {
     const parsed = parsePetStyleFromName('Prismatic Light Blue: Celebratory Anniversary Acara', {
       speciesId: 1,
