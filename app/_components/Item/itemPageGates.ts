@@ -9,7 +9,8 @@ export async function needsTradeLists(item: ItemData) {
 }
 
 export function needsNPPrices(item: ItemData) {
-  return !item.isNC && item.status?.toLowerCase() !== 'no trade';
+  const status = item.status?.toLowerCase();
+  return !item.isNC && status !== 'no trade' && status !== 'unreleased';
 }
 
 export function needsNCTrade(item: ItemData) {

@@ -7,7 +7,7 @@
  */
 import { Suspense, type ReactNode } from 'react';
 import { io } from 'next/cache';
-import { Center, Flex, Text } from '@chakra-ui/react';
+import { Flex } from '@chakra-ui/react';
 import { MdMoneyOff } from 'react-icons/md';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import CardBase from '@components/Card/CardBase';
@@ -46,6 +46,8 @@ import {
   PriceEmptyPanel,
   PriceStatActions,
 } from '@app/_components/Item/Price/ItemPriceCard';
+import ItemStatusNotice from '@app/_components/Item/ItemStatusNotice';
+import UnreleasedNotice from '@app/_components/Item/Unreleased/UnreleasedNotice';
 import {
   ItemPriceListsPanel,
   PriceHistoryTable,
@@ -268,10 +270,21 @@ export async function ItemPriceSection({ item }: ItemPriceLoadedProps) {
     const t = await getTranslations();
     return (
       <CardBase color={item.color.rgb} title={t('ItemPage.price-overview')}>
-        <Center>
-          <MdMoneyOff size={100} opacity={0.4} />
-        </Center>
-        <Text textAlign="center">{t('ItemPage.not-tradeable')}</Text>
+        <ItemStatusNotice
+          item={item}
+          icon={<MdMoneyOff size={24} aria-hidden />}
+          title={t('ItemPage.not-tradeable')}
+          description={t('ItemPage.not-tradeable-np-text')}
+        />
+      </CardBase>
+    );
+  }
+
+  if (item.status?.toLowerCase() === 'unreleased') {
+    const t = await getTranslations();
+    return (
+      <CardBase color={item.color.rgb} title={t('ItemPage.price-overview')}>
+        <UnreleasedNotice item={item} />
       </CardBase>
     );
   }

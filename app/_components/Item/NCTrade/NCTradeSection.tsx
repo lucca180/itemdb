@@ -7,13 +7,15 @@
  */
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
-import { Badge, Center, Flex, Link, Stat, Text } from '@chakra-ui/react';
+import { Badge, Flex, Link, Stat, Text } from '@chakra-ui/react';
 import { TbGiftOff } from 'react-icons/tb';
 import { getTranslations } from 'next-intl/server';
 import MainLink from '@components/Utils/MainLink';
 import CardBase from '@components/Card/CardBase';
 import MatchTable from '@app/_components/Item/NCTrade/MatchTable';
 import TradeInsights from '@app/_components/Item/NCTrade/TradeInsights';
+import ItemStatusNotice from '@app/_components/Item/ItemStatusNotice';
+import UnreleasedNotice from '@app/_components/Item/Unreleased/UnreleasedNotice';
 import {
   filterSeekingLists,
   filterTradingLists,
@@ -171,6 +173,7 @@ async function NCTradeTradeableCard({
 
 export async function NCTradeSection({ item }: Props) {
   if (!item.isNC) return null;
+  if (item.status?.toLowerCase() === 'unreleased') return <NCTradeUnreleasedCard item={item} />;
 
   const [tradeLists, insights] = await Promise.all([
     loadTradeLists(item.internal_id),
@@ -214,10 +217,22 @@ async function NCTradeNoTradeCard({ item }: Pick<Props, 'item'>) {
 
   return (
     <CardBase color={item.color.rgb} title={t('ItemPage.nc-trade')}>
-      <Center>
-        <TbGiftOff size={100} opacity={0.4} />
-      </Center>
-      <Text textAlign="center">{t('ItemPage.not-tradeable')}</Text>
+      <ItemStatusNotice
+        item={item}
+        icon={<TbGiftOff size={24} aria-hidden />}
+        title={t('ItemPage.not-tradeable')}
+        description={t('ItemPage.not-tradeable-nc-text')}
+      />
+    </CardBase>
+  );
+}
+
+async function NCTradeUnreleasedCard({ item }: Pick<Props, 'item'>) {
+  const t = await getTranslations();
+
+  return (
+    <CardBase color={item.color.rgb} title={t('ItemPage.nc-trade')}>
+      <UnreleasedNotice item={item} />
     </CardBase>
   );
 }
