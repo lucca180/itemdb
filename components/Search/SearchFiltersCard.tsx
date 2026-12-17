@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BsCheck2 } from 'react-icons/bs';
 import { countActiveFilters, getChangedFilterKeys } from '@utils/parseFilters';
+import { trackFiltersApply } from '@utils/umami';
 
 type Props = {
   filters: SearchFiltersType;
@@ -38,6 +39,7 @@ const SearchFilterCard = (props: Props) => {
   };
 
   const applyFilters = () => {
+    trackFiltersApply('search-sidebar', props.filters, filters);
     props.applyFilters(filters);
   };
 

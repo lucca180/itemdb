@@ -266,6 +266,7 @@ export function ListPageClient({
   });
 
   const openFiltersModal = () => {
+    window.umami?.track('search-filters-open', { source: 'list' });
     onOpen();
     void state.handleOpenFilters();
   };
@@ -377,6 +378,7 @@ export function ListPageClient({
       {open && (
         <SearchFilterModal
           isLists
+          source="list"
           isOpen={open}
           onClose={onClose}
           filters={state.filters}

@@ -427,10 +427,16 @@ export function SearchPageClient(props: SearchPageClientProps) {
     selectItem(id);
   };
 
+  const openFiltersModal = () => {
+    window.umami?.track('search-filters-open', { source: 'search-modal' });
+    onOpen();
+  };
+
   return (
     <>
       {open && (
         <SearchFilterModal
+          source="search-modal"
           isOpen={open}
           onClose={onClose}
           filters={filters}
@@ -514,7 +520,7 @@ export function SearchPageClient(props: SearchPageClientProps) {
                   />
                 )}
                 <Box position="relative" display={{ base: 'inherit', lg: 'none' }}>
-                  <IconButton aria-label="search filters" onClick={onOpen}>
+                  <IconButton aria-label="search filters" onClick={openFiltersModal}>
                     <BsFilter />
                   </IconButton>
                   {activeFilterCount > 0 && (

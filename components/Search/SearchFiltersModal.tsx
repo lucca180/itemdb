@@ -5,6 +5,7 @@ import { SearchFilters as SearchFiltersType, SearchStats } from '../../types';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { countActiveFilters } from '@utils/parseFilters';
+import { trackFiltersApply, type FiltersSource } from '@utils/umami';
 
 export type SearchFilterModalProps = {
   filters: SearchFiltersType;
@@ -16,14 +17,27 @@ export type SearchFilterModalProps = {
   onClose: () => void;
   isOpen?: boolean;
   isLists?: boolean;
+  source: FiltersSource;
 };
 
 const SearchFilterModal = (props: SearchFilterModalProps) => {
   const t = useTranslations();
-  const { stats, isColorSearch, isOpen, onClose, onChange, resetFilters, applyFilters, isLists } =
-    props;
+  const {
+    stats,
+    isColorSearch,
+    isOpen,
+    onClose,
+    onChange,
+    resetFilters,
+    applyFilters,
+    isLists,
+    source,
+  } = props;
 
   const [filters, setFilters] = useState<SearchFiltersType>(props.filters);
+  // Some pages write the draft back to `props.filters` on every change, so the filters from when
+  // the modal opened are kept to know what changed.
+  const [initialFilters] = useState<SearchFiltersType>(props.filters);
 
   useEffect(() => {
     setFilters(props.filters);
@@ -35,6 +49,7 @@ const SearchFilterModal = (props: SearchFilterModalProps) => {
   };
 
   const applyFiltersAndClose = () => {
+    trackFiltersApply(source, initialFilters, filters);
     applyFilters(filters);
     onClose();
   };

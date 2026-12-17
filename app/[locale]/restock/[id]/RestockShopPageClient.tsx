@@ -163,6 +163,7 @@ export function RestockShopPageClient({
   };
 
   const handleOpenFilters = () => {
+    window.umami?.track('search-filters-open', { source: 'restock' });
     onOpen();
     if (stats) return;
 
@@ -217,6 +218,7 @@ export function RestockShopPageClient({
       {open && (
         <SearchFilterModal
           isLists
+          source="restock"
           isOpen={open}
           onClose={onClose}
           filters={filters}
