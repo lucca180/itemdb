@@ -8,6 +8,7 @@ import { CheckAuth } from '../../../../utils/googleCloud';
 import { Prisma } from '@prisma/generated/client';
 import { shouldSkipTrade } from '../../../../utils/utils';
 import hash from 'object-hash';
+import { chunk } from 'lodash';
 import { autoPriceTrades2 } from './autoPrice2';
 import { newCreatePriceProcessFlow } from '../prices';
 import { TradeItems, Trades } from '@prisma/generated/client';
@@ -85,6 +86,8 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   if (lang !== 'en') return res.status(400).json('Language must be english');
 
   const pendingCreates: Prisma.TradesCreateInput[] = [];
+  // every item of a recognized lot, repeated lots included: last seen = still listed on the TP
+  const seenItemIids = new Set<number>();
   let itemDataRaw: { [key: string]: ItemData } = {};
 
   for (const lot of tradeLots) {
@@ -157,6 +160,8 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
     // if we are missing item info, skip the trade
     if (isMissingInfo) continue;
+
+    itemList.forEach((item) => seenItemIids.add(item.item_iid!));
 
     const oldTradeHash = hash({
       wishlist: lot.wishList,
@@ -255,7 +260,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     items: TradeItems[];
   })[];
 
-  await updateLastSeenTrades(tradesFulfilled);
+  await updateLastSeenTrades([...seenItemIids]);
   await newCreatePriceProcessFlow(tradesFulfilled.flatMap(tradeItemToProcessItem), true);
   await autoPriceTrades2(tradesFulfilled.filter((x) => !x.processed));
 
@@ -519,38 +524,22 @@ export const getItemTrades = async (args: getItemTradesArgs) => {
   return trades;
 };
 
-const updateLastSeenTrades = async (
-  trades: (Trades & {
-    items: TradeItems[];
-  })[]
-) => {
-  const items_iid = trades
-    .map((x) => x.items.map((i) => i.item_iid))
-    .flat()
-    .filter((x) => x !== null) as number[];
+const LAST_SEEN_BATCH_SIZE = 500;
 
-  const createMany = items_iid.map((iid) => ({
-    item_iid: iid,
-    type: 'trade',
-    lastSeen: new Date(),
-  }));
+const updateLastSeenTrades = async (itemIids: number[]) => {
+  if (itemIids.length === 0) return;
 
-  await prisma.lastSeen.updateMany({
-    where: {
-      item_iid: {
-        in: items_iid,
-      },
-      type: 'trade',
-    },
-    data: {
-      lastSeen: new Date(),
-    },
-  });
+  const now = new Date();
+  // sorted so concurrent requests lock the (item_iid, type) rows in the same order
+  const sorted = [...new Set(itemIids)].sort((a, b) => a - b);
 
-  await prisma.lastSeen.createMany({
-    data: createMany,
-    skipDuplicates: true,
-  });
+  for (const batch of chunk(sorted, LAST_SEEN_BATCH_SIZE)) {
+    await prisma.$executeRaw`
+      INSERT INTO lastSeen (item_iid, type, lastSeen)
+      VALUES ${Prisma.join(batch.map((iid) => Prisma.sql`(${iid}, 'trade', ${now})`))}
+      ON DUPLICATE KEY UPDATE lastSeen = GREATEST(lastSeen, VALUES(lastSeen))
+    `;
+  }
 };
 
 const getTradeItems = async (trade_id: number, hash: string | null) => {
