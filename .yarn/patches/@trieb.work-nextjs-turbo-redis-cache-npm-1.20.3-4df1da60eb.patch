@@ -1,8 +1,8 @@
 diff --git a/dist/index.js b/dist/index.js
-index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c018666e3ba 100644
+index 16d46b661f6ae30c48c77c9672d9e28108e124d5..fb528a3f325dc1087abc0d29c10c919c11e86215 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -74,9 +74,13 @@ function shouldDeferRedisConnection() {
+@@ -80,9 +80,13 @@ function shouldDeferRedisConnection() {
  
  // src/SyncedMap.ts
  var SYNC_CHANNEL_SUFFIX = ":sync-channel:";
@@ -18,7 +18,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
      this.client = options.client;
      this.keyPrefix = options.keyPrefix;
      this.redisKey = options.redisKey;
-@@ -87,28 +91,75 @@ var SyncedMap = class {
+@@ -93,28 +97,75 @@ var SyncedMap = class {
      this.resyncIntervalMs = options.resyncIntervalMs;
      this.customizedSync = options.customizedSync;
      this.map = /* @__PURE__ */ new Map();
@@ -108,7 +108,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    }
    async initialSync() {
      let cursor = "0";
-@@ -186,7 +237,7 @@ var SyncedMap = class {
+@@ -192,7 +243,7 @@ var SyncedMap = class {
        }, this.resyncIntervalMs);
      }
    }
@@ -117,7 +117,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
      const syncHandler = async (message) => {
        const syncMessage = JSON.parse(message);
        if (syncMessage.type === "insert") {
-@@ -230,27 +281,10 @@ var SyncedMap = class {
+@@ -236,27 +287,10 @@ var SyncedMap = class {
        }
      };
      try {
@@ -148,7 +148,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
          if (!keyspaceEventConfig.includes("E")) {
            throw new Error(
              'Keyspace event configuration is set to "' + keyspaceEventConfig + " but has to include 'E' for Keyevent events, published with __keyevent@<db>__ prefix. We recommend to set it to 'Exe' like so `redis-cli -h localhost config set notify-keyspace-events Exe`"
-@@ -267,13 +301,13 @@ var SyncedMap = class {
+@@ -273,13 +307,13 @@ var SyncedMap = class {
          // With custom channel we can delete multiple entries in one message. If we would listen to unlink / del we
          // could get thousands of messages for one revalidateTag (For example revalidateTag("algolia") would send an enormous amount of network packages)
          // Also we can send the value in the message for insert
@@ -165,7 +165,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
            `__keyevent@${this.database}__:expired`,
            keyEventHandler
          )
-@@ -284,46 +318,78 @@ var SyncedMap = class {
+@@ -290,46 +324,78 @@ var SyncedMap = class {
      }
    }
    /**
@@ -277,7 +277,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    }
    get(key) {
      debugVerbose(
-@@ -593,7 +659,32 @@ var RedisTimeoutError = class extends Error {
+@@ -613,7 +679,32 @@ var RedisTimeoutError = class extends Error {
      this.name = "RedisTimeoutError";
    }
  };
@@ -311,7 +311,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    let onAbort;
    const aborted = new Promise((_, reject) => {
      onAbort = () => reject(new RedisTimeoutError());
-@@ -606,12 +697,13 @@ async function untilDeadline(operation, signal) {
+@@ -626,12 +717,13 @@ async function untilDeadline(operation, signal) {
    try {
      return await Promise.race([operation, aborted]);
    } catch (error) {
@@ -326,7 +326,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    }
  }
  
-@@ -638,7 +730,14 @@ function createAbortableGet(client) {
+@@ -658,7 +750,14 @@ function createAbortableGet(client) {
      if (signal.aborted) {
        throw new RedisTimeoutError();
      }
@@ -342,7 +342,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    };
  }
  
-@@ -938,26 +1037,10 @@ var RedisStringsHandler = class {
+@@ -962,26 +1061,10 @@ var RedisStringsHandler = class {
          "assertClientIsReady called more than 10 times without being ready."
        );
      }
@@ -373,7 +373,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
      this.clientReadyCalls = 0;
      if (!this.client.isReady) {
        if (this.redisConnectionDeferred) {
-@@ -1672,9 +1755,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1700,9 +1783,9 @@ var RedisCacheComponentsHandler = class {
    }
    async assertClientIsReady() {
      if (this.redisConnectionDeferred) {
@@ -386,7 +386,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
        ]);
        return;
      }
-@@ -1687,9 +1770,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1715,9 +1798,9 @@ var RedisCacheComponentsHandler = class {
          throw error;
        });
      }
@@ -399,17 +399,7 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
      ]);
    }
    isClientUnavailable() {
-@@ -1800,8 +1883,7 @@ var RedisCacheComponentsHandler = class {
-         return;
-       }
-       const entry = await pendingEntry;
--      const [storeStream] = entry.value.tee();
--      const buffer = await streamToBuffer(storeStream);
-+      const buffer = await streamToBuffer(entry.value);
-       const stored = {
-         value: Buffer.from(buffer).toString("base64"),
-         tags: entry.tags || [],
-@@ -1872,7 +1954,14 @@ var RedisCacheComponentsHandler = class {
+@@ -1902,7 +1985,14 @@ var RedisCacheComponentsHandler = class {
      }
    }
    async refreshTags() {
@@ -426,10 +416,10 @@ index 29637da0067d714a882eb302a1049f9ce04b6c63..867ed160b5bdd3607f58340a84528c01
    async getExpiration(tags) {
      try {
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b7b7b976f 100644
+index 066bedb07ee1529e2f2cf7543a49eacfddaa9f13..0ccfe7c0c2e1dba40faa291feffa55296166cef6 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -30,9 +30,13 @@ function shouldDeferRedisConnection() {
+@@ -36,9 +36,13 @@ function shouldDeferRedisConnection() {
  
  // src/SyncedMap.ts
  var SYNC_CHANNEL_SUFFIX = ":sync-channel:";
@@ -445,7 +435,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
      this.client = options.client;
      this.keyPrefix = options.keyPrefix;
      this.redisKey = options.redisKey;
-@@ -43,28 +47,75 @@ var SyncedMap = class {
+@@ -49,28 +53,75 @@ var SyncedMap = class {
      this.resyncIntervalMs = options.resyncIntervalMs;
      this.customizedSync = options.customizedSync;
      this.map = /* @__PURE__ */ new Map();
@@ -535,7 +525,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
    }
    async initialSync() {
      let cursor = "0";
-@@ -142,7 +193,7 @@ var SyncedMap = class {
+@@ -148,7 +199,7 @@ var SyncedMap = class {
        }, this.resyncIntervalMs);
      }
    }
@@ -544,7 +534,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
      const syncHandler = async (message) => {
        const syncMessage = JSON.parse(message);
        if (syncMessage.type === "insert") {
-@@ -186,27 +237,10 @@ var SyncedMap = class {
+@@ -192,27 +243,10 @@ var SyncedMap = class {
        }
      };
      try {
@@ -575,7 +565,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
          if (!keyspaceEventConfig.includes("E")) {
            throw new Error(
              'Keyspace event configuration is set to "' + keyspaceEventConfig + " but has to include 'E' for Keyevent events, published with __keyevent@<db>__ prefix. We recommend to set it to 'Exe' like so `redis-cli -h localhost config set notify-keyspace-events Exe`"
-@@ -223,13 +257,13 @@ var SyncedMap = class {
+@@ -229,13 +263,13 @@ var SyncedMap = class {
          // With custom channel we can delete multiple entries in one message. If we would listen to unlink / del we
          // could get thousands of messages for one revalidateTag (For example revalidateTag("algolia") would send an enormous amount of network packages)
          // Also we can send the value in the message for insert
@@ -592,7 +582,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
            `__keyevent@${this.database}__:expired`,
            keyEventHandler
          )
-@@ -240,46 +274,78 @@ var SyncedMap = class {
+@@ -246,46 +280,78 @@ var SyncedMap = class {
      }
    }
    /**
@@ -704,7 +694,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
    }
    get(key) {
      debugVerbose(
-@@ -549,7 +615,32 @@ var RedisTimeoutError = class extends Error {
+@@ -569,7 +635,32 @@ var RedisTimeoutError = class extends Error {
      this.name = "RedisTimeoutError";
    }
  };
@@ -738,7 +728,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
    let onAbort;
    const aborted = new Promise((_, reject) => {
      onAbort = () => reject(new RedisTimeoutError());
-@@ -562,12 +653,13 @@ async function untilDeadline(operation, signal) {
+@@ -582,12 +673,13 @@ async function untilDeadline(operation, signal) {
    try {
      return await Promise.race([operation, aborted]);
    } catch (error) {
@@ -753,7 +743,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
    }
  }
  
-@@ -594,7 +686,14 @@ function createAbortableGet(client) {
+@@ -614,7 +706,14 @@ function createAbortableGet(client) {
      if (signal.aborted) {
        throw new RedisTimeoutError();
      }
@@ -769,7 +759,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
    };
  }
  
-@@ -894,26 +993,10 @@ var RedisStringsHandler = class {
+@@ -918,26 +1017,10 @@ var RedisStringsHandler = class {
          "assertClientIsReady called more than 10 times without being ready."
        );
      }
@@ -800,7 +790,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
      this.clientReadyCalls = 0;
      if (!this.client.isReady) {
        if (this.redisConnectionDeferred) {
-@@ -1628,9 +1711,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1656,9 +1739,9 @@ var RedisCacheComponentsHandler = class {
    }
    async assertClientIsReady() {
      if (this.redisConnectionDeferred) {
@@ -813,7 +803,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
        ]);
        return;
      }
-@@ -1643,9 +1726,9 @@ var RedisCacheComponentsHandler = class {
+@@ -1671,9 +1754,9 @@ var RedisCacheComponentsHandler = class {
          throw error;
        });
      }
@@ -826,17 +816,7 @@ index 9c690662535b19a2847a1c392bc1093823c07bc2..fac7d4cab5f6ed82c08e679fde0ffb0b
      ]);
    }
    isClientUnavailable() {
-@@ -1756,8 +1839,7 @@ var RedisCacheComponentsHandler = class {
-         return;
-       }
-       const entry = await pendingEntry;
--      const [storeStream] = entry.value.tee();
--      const buffer = await streamToBuffer(storeStream);
-+      const buffer = await streamToBuffer(entry.value);
-       const stored = {
-         value: Buffer.from(buffer).toString("base64"),
-         tags: entry.tags || [],
-@@ -1828,7 +1910,14 @@ var RedisCacheComponentsHandler = class {
+@@ -1858,7 +1941,14 @@ var RedisCacheComponentsHandler = class {
      }
    }
    async refreshTags() {
