@@ -1,6 +1,7 @@
 import type { ItemV2For, ListItemInfo, SearchFilters } from '@types';
 import { getFiltersDiff } from '@utils/parseFilters';
 import { sortListItemsV2 } from '@utils/item/v2';
+import type { ListQuickFilterCounts, ListQuickFilterPreset } from '@utils/list/listQuickFilters';
 
 export type ExtendedListItemInfo = ListItemInfo & { hasChanged?: boolean };
 
@@ -42,17 +43,9 @@ export function filterItemInfoIdsBySearch(
   );
 }
 
-/** Client-side "only hidden" view, for owners and admins (the only ones who load hidden rows). */
-export function filterHiddenItemInfoIds(
-  itemInfoIds: number[],
-  itemInfo: Record<number, ListItemInfo>
-): number[] {
-  return itemInfoIds.filter((id) => itemInfo[id]?.isHidden);
-}
-
 /** Every row of the current view is selected, whatever else is selected outside of it. */
 export function isWholeViewSelected(selectedIds: number[], viewIds: number[]): boolean {
-  if (!viewIds.length) return false;
+  if (!viewIds.length || selectedIds.length < viewIds.length) return false;
 
   const selected = new Set(selectedIds);
   return viewIds.every((id) => selected.has(id));
@@ -77,21 +70,18 @@ export function setViewSelection(
 export type OnlyHiddenEmptyState = { showing: 'visible' | 'hidden'; otherCount: number };
 
 /**
- * `matchingIds` are the rows left after filters and search, before the switch applies.
+ * Counts are of the rows left after filters and search, before the switch applies.
  * Edit mode lists hidden rows too, so without the switch it never reads as empty.
  */
 export function getOnlyHiddenEmptyState(params: {
-  matchingIds: number[];
-  itemInfo: Record<number, ListItemInfo>;
+  hidden: number;
+  visible: number;
   onlyHidden: boolean;
   isEdit: boolean;
   isLoading: boolean;
 }): OnlyHiddenEmptyState | null {
-  const { matchingIds, itemInfo, onlyHidden, isEdit, isLoading } = params;
+  const { hidden, visible, onlyHidden, isEdit, isLoading } = params;
   if (isLoading) return null;
-
-  const hidden = filterHiddenItemInfoIds(matchingIds, itemInfo).length;
-  const visible = matchingIds.length - hidden;
 
   if (onlyHidden) return hidden === 0 ? { showing: 'hidden', otherCount: visible } : null;
   if (isEdit) return null;
@@ -114,52 +104,111 @@ export function buildListSortTypes(isStampList: boolean) {
   };
 }
 
-/**
- * Item counts for the header label and tooltip.
- * While a tiered full load is in progress, the tooltip unique count uses the DB value.
- */
-export function computeListQtyCount(params: {
-  displayedItemInfoIds: number[];
+export type ListViewParams = {
+  /** Rows left after the server filters and the name search */
+  matchingIds: number[];
   itemInfo: Record<number, ListItemInfo>;
-  isLoading: boolean;
-  needsFullLoad: boolean;
-  isServerFiltered: boolean;
-  cachedVisibleCount: number;
-}): ListQtyCount {
-  const {
-    displayedItemInfoIds,
-    itemInfo,
-    isLoading,
-    needsFullLoad,
-    isServerFiltered,
-    cachedVisibleCount,
-  } = params;
+  /** "Only hidden" view, for owners and admins (the only ones who load hidden rows) */
+  onlyHidden: boolean;
+  isEdit: boolean;
+  /** Presets the list offers: only these are counted */
+  quickPresets: readonly ListQuickFilterPreset[];
+  quickFilterSets: Record<ListQuickFilterPreset, ReadonlySet<number>>;
+  activeQuickPreset: ListQuickFilterPreset | null;
+  /** Items of the selected context */
+  activeContextIids: ReadonlySet<number> | null;
+  /** Context ids of each item, or null when their counts aren't needed */
+  contextIdsByIid: ReadonlyMap<number, number[]> | null;
+};
 
-  const useDbUniqueCount = isLoading && needsFullLoad && !isServerFiltered;
+export type ListView = {
+  /** Every row of the view; edit mode and bulk selection use hidden ones too */
+  ids: number[];
+  mainIds: number[];
+  highlightIds: number[];
+  qtyCount: ListQtyCount;
+  /** Rows matching every filter, before the "only hidden" switch applies */
+  matching: { hidden: number; visible: number };
+  /** On-screen rows per preset, before the quick and context filters */
+  quickCounts: ListQuickFilterCounts;
+  /** On-screen rows after the quick filter, before the context one */
+  visibleCount: number;
+  /** Same rows as `visibleCount`, per context */
+  contextCounts: Map<number, number>;
+};
 
-  const countObj: ListQtyCount = {
-    totalQty: 0,
-    hidden: 0,
-    visible: 0,
-    visibleQty: 0,
+/**
+ * Applies the page's client filters and counts everything the toolbar shows, in one pass: it runs
+ * on every search change, over lists with tens of thousands of rows.
+ */
+export function computeListView(params: ListViewParams): ListView {
+  const { matchingIds, itemInfo, onlyHidden, isEdit, quickPresets, quickFilterSets } = params;
+  const { activeQuickPreset, activeContextIids, contextIdsByIid } = params;
+  const activeQuickIids = activeQuickPreset ? quickFilterSets[activeQuickPreset] : null;
+
+  const view: ListView = {
+    ids: [],
+    mainIds: [],
+    highlightIds: [],
+    qtyCount: { totalQty: 0, hidden: 0, visible: 0, visibleQty: 0 },
+    matching: { hidden: 0, visible: 0 },
+    quickCounts: { total: 0, gourmet: 0, album: 0, book: 0, booktastic: 0 },
+    visibleCount: 0,
+    contextCounts: new Map(),
   };
+  const { qtyCount, matching, quickCounts, contextCounts } = view;
 
-  displayedItemInfoIds.forEach((id) => {
-    countObj.totalQty += itemInfo[id]?.amount ?? 1;
+  for (const id of matchingIds) {
+    const info = itemInfo[id];
+    if (!info) continue;
 
-    if (itemInfo[id]?.isHidden) {
-      countObj.hidden += 1;
-    } else {
-      countObj.visible += 1;
-      countObj.visibleQty += itemInfo[id]?.amount ?? 1;
+    const iid = info.item_iid;
+    const isHidden = !!info.isHidden;
+    // the switch shows only hidden rows; without it they stay off screen
+    const isOnScreen = isHidden === onlyHidden;
+
+    if (isOnScreen) {
+      quickCounts.total++;
+      for (const preset of quickPresets) {
+        if (quickFilterSets[preset].has(iid)) quickCounts[preset]++;
+      }
     }
-  });
 
-  if (useDbUniqueCount) {
-    countObj.visible = cachedVisibleCount;
+    if (activeQuickIids && !activeQuickIids.has(iid)) continue;
+
+    if (isOnScreen) {
+      view.visibleCount++;
+      const contextIds = contextIdsByIid?.get(iid);
+      if (contextIds) {
+        for (const contextId of contextIds) {
+          contextCounts.set(contextId, (contextCounts.get(contextId) ?? 0) + 1);
+        }
+      }
+    }
+
+    if (activeContextIids && !activeContextIids.has(iid)) continue;
+
+    if (isHidden) matching.hidden++;
+    else matching.visible++;
+
+    if (onlyHidden && !isHidden) continue;
+
+    view.ids.push(id);
+
+    const amount = info.amount ?? 1;
+    qtyCount.totalQty += amount;
+    if (isHidden) {
+      qtyCount.hidden++;
+    } else {
+      qtyCount.visible++;
+      qtyCount.visibleQty += amount;
+    }
+
+    if (!info.isHighlight) view.mainIds.push(id);
+    else if (isOnScreen || isEdit) view.highlightIds.push(id);
   }
 
-  return countObj;
+  return view;
 }
 
 /** Returns false when a merge should be dropped (stale generation or active server filters + Suspense). */

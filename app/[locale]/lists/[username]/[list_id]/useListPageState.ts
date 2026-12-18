@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemV2For, SearchFilters as SearchFiltersType, SearchStats } from '@types';
 import { useToast } from '@utils/theme/toast';
 import { defaultFilters } from '@utils/parseFilters';
@@ -21,10 +21,7 @@ import { isSeriesDateInputValid } from '@utils/list/seriesDates';
 import {
   applyDragSortOrder,
   buildListSortTypes,
-  computeListQtyCount,
-  filterHiddenItemInfoIds,
   filterItemInfoIdsBySearch,
-  getOnlyHiddenEmptyState,
   hasServerFilters,
   setViewSelection,
   shouldMergeListItems,
@@ -42,6 +39,8 @@ export type UseListPageStateParams = {
   core: ListPageClientCore;
   initialPreload: ListItemsData;
 };
+
+export type ListPageState = ReturnType<typeof useListPageState>;
 
 export function useListPageState({
   locale,
@@ -204,30 +203,17 @@ export function useListPageState({
   const isStampList = list.officialTag.some((tag) => tag.toLowerCase() === 'stamps');
   const sortTypes = useMemo(() => buildListSortTypes(isStampList), [isStampList]);
 
+  // The input shows `searchQuery` right away; the rows follow in an interruptible render
+  const rowsSearchQuery = useDeferredValue(searchQuery);
+
   const matchingItemInfoIds = useMemo(
-    () => filterItemInfoIdsBySearch(itemInfoIds, itemInfo, items, searchQuery),
-    [itemInfo, itemInfoIds, items, searchQuery]
+    () => filterItemInfoIdsBySearch(itemInfoIds, itemInfo, items, rowsSearchQuery),
+    [itemInfo, itemInfoIds, items, rowsSearchQuery]
   );
 
-  const displayedItemInfoIds = useMemo(
-    () =>
-      onlyHidden ? filterHiddenItemInfoIds(matchingItemInfoIds, itemInfo) : matchingItemInfoIds,
-    [itemInfo, matchingItemInfoIds, onlyHidden]
-  );
-
-  const onlyHiddenEmptyState = useMemo(
-    () =>
-      getOnlyHiddenEmptyState({
-        matchingIds: matchingItemInfoIds,
-        itemInfo,
-        onlyHidden,
-        isEdit,
-        isLoading,
-      }),
-    [isEdit, isLoading, itemInfo, matchingItemInfoIds, onlyHidden]
-  );
-
-  const hasListViewFilter = isServerFiltered || !!searchQuery.trim() || onlyHidden;
+  // Both queries: drag-sort must stay off until the rows catch up with a cleared search
+  const isSearching = !!searchQuery.trim() || !!rowsSearchQuery.trim();
+  const hasListViewFilter = isServerFiltered || isSearching || onlyHidden;
 
   const hiddenCount = useMemo(() => computeChecklistProgress(itemInfo).collected, [itemInfo]);
 
@@ -245,24 +231,6 @@ export function useListPageState({
   useEffect(() => {
     if (hasListViewFilter) setLockSort(true);
   }, [hasListViewFilter]);
-
-  const qtyCount = useMemo(
-    () =>
-      computeListQtyCount({
-        displayedItemInfoIds,
-        itemInfo,
-        isLoading,
-        needsFullLoad,
-        isServerFiltered,
-        cachedVisibleCount: list.itemCount ?? 0,
-      }),
-    [displayedItemInfoIds, isLoading, isServerFiltered, itemInfo, list.itemCount, needsFullLoad]
-  );
-
-  const mainItemIds = useMemo(
-    () => displayedItemInfoIds.filter((id) => !itemInfo[id].isHighlight),
-    [displayedItemInfoIds, itemInfo]
-  );
 
   const selectedItems = useMemo(
     () => itemSelect.map((id) => itemInfo[id]).filter(Boolean),
@@ -402,6 +370,7 @@ export function useListPageState({
     [itemInfo, itemInfoIds]
   );
 
+  // Stable: every card gets it, and a new function would re-render them all on each edit
   const handleItemInfoChange = useCallback(
     (
       id: number,
@@ -409,22 +378,24 @@ export function useListPageState({
       field:
         'amount' | 'capValue' | 'isHighlight' | 'isHidden' | 'order' | 'seriesStart' | 'seriesEnd'
     ) => {
-      const newInfo = { ...itemInfo } as Record<number, ExtendedListItemInfo>;
-      newInfo[id] = { ...newInfo[id] };
+      setItemInfo((prev) => {
+        // the fields are debounced, so the row may be gone by now (e.g. filters applied)
+        if (!prev[id]) return prev;
 
-      if (field === 'seriesStart' || field === 'seriesEnd') {
-        newInfo[id][field] = value as string | null;
-      } else if (field === 'isHidden' || field === 'isHighlight') {
-        newInfo[id][field] = !!value;
-      } else {
-        newInfo[id][field] = value as number;
-      }
+        const info: ExtendedListItemInfo = { ...prev[id], hasChanged: true };
+        if (field === 'seriesStart' || field === 'seriesEnd') {
+          info[field] = value as string | null;
+        } else if (field === 'isHidden' || field === 'isHighlight') {
+          info[field] = !!value;
+        } else {
+          info[field] = value as number;
+        }
 
-      newInfo[id].hasChanged = true;
-      setItemInfo(newInfo);
+        return { ...prev, [id]: info };
+      });
       setHasChangesState(true);
     },
-    [itemInfo]
+    []
   );
 
   const handleSelectedItemsBulkChange = useCallback(
@@ -458,15 +429,10 @@ export function useListPageState({
     });
   }, []);
 
-  const cntxAction = useCallback(
-    (item: ItemV2For<'card'>, action: 'move' | 'delete') => {
-      const infoId = itemInfoIds.find((id) => itemInfo[id].item_iid === item.internal_id);
-      if (!infoId) return;
-      setItemSelect([infoId]);
-      setSelectionAction(action);
-    },
-    [itemInfoIds, itemInfo]
-  );
+  const cntxAction = useCallback((infoId: number, action: 'move' | 'delete') => {
+    setItemSelect([infoId]);
+    setSelectionAction(action);
+  }, []);
 
   const saveChanges = useCallback(async () => {
     const changedItems = Object.values(itemInfo).filter((item) => item.hasChanged);
@@ -560,7 +526,6 @@ export function useListPageState({
     hiddenCount,
     onlyHidden,
     toggleOnlyHidden,
-    onlyHiddenEmptyState,
     tracksProgress,
     checklistProgress: fullProgress ?? lastProgress,
     itemSelect,
@@ -576,9 +541,7 @@ export function useListPageState({
     sortInfo,
     sortTypes,
     matchingItemInfoIds,
-    displayedItemInfoIds,
-    mainItemIds,
-    qtyCount,
+    needsFullLoad,
     selectedItems,
     mergeContext,
     refreshList,

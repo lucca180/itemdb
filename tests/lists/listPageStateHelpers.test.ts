@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyDragSortOrder,
-  computeListQtyCount,
-  filterHiddenItemInfoIds,
+  computeListView,
   filterItemInfoIdsBySearch,
   getOnlyHiddenEmptyState,
   hasServerFilters,
   isWholeViewSelected,
   setViewSelection,
   shouldMergeListItems,
+  type ListViewParams,
 } from '@app/[locale]/lists/[username]/[list_id]/listPageStateHelpers';
 import { defaultFilters } from '@utils/parseFilters';
 import type { ItemV2For, ListItemInfo } from '@types';
 
 const itemInfoRow = (
   id: number,
-  item_iid: string,
+  item_iid: number,
   overrides: Partial<ListItemInfo> = {}
 ): ListItemInfo =>
   ({
@@ -29,14 +29,82 @@ const itemInfoRow = (
   }) as ListItemInfo;
 
 describe('listPageStateHelpers', () => {
-  it('keeps only hidden rows, in the given order', () => {
+  describe('computeListView', () => {
     const itemInfo = {
-      1: itemInfoRow(1, '1', { isHidden: true }),
-      2: itemInfoRow(2, '2'),
-      3: itemInfoRow(3, '3', { isHidden: true }),
+      1: itemInfoRow(1, 10, { amount: 2 }),
+      2: itemInfoRow(2, 20, { isHidden: true }),
+      3: itemInfoRow(3, 30, { isHighlight: true }),
+      4: itemInfoRow(4, 40, { isHidden: true, isHighlight: true, amount: 3 }),
+    };
+    const base: ListViewParams = {
+      matchingIds: [4, 3, 2, 1],
+      itemInfo,
+      onlyHidden: false,
+      isEdit: false,
+      quickPresets: ['album', 'book'],
+      quickFilterSets: {
+        gourmet: new Set(),
+        album: new Set([10, 20]),
+        book: new Set([30]),
+        booktastic: new Set(),
+      },
+      activeQuickPreset: null,
+      activeContextIids: null,
+      contextIdsByIid: null,
     };
 
-    expect(filterHiddenItemInfoIds([3, 2, 1], itemInfo)).toEqual([3, 1]);
+    it('splits the rows and counts only the ones on screen', () => {
+      const view = computeListView(base);
+
+      expect(view.ids).toEqual([4, 3, 2, 1]);
+      expect(view.mainIds).toEqual([2, 1]);
+      expect(view.highlightIds).toEqual([3]);
+      expect(view.qtyCount).toEqual({ totalQty: 7, hidden: 2, visible: 2, visibleQty: 3 });
+      expect(view.matching).toEqual({ hidden: 2, visible: 2 });
+      expect(view.quickCounts).toMatchObject({ total: 2, album: 1, book: 1 });
+      expect(view.visibleCount).toBe(2);
+    });
+
+    it('lists hidden highlights in edit mode', () => {
+      expect(computeListView({ ...base, isEdit: true }).highlightIds).toEqual([4, 3]);
+    });
+
+    it('keeps only hidden rows, in the given order, when the switch is on', () => {
+      const view = computeListView({ ...base, onlyHidden: true });
+
+      expect(view.ids).toEqual([4, 2]);
+      expect(view.highlightIds).toEqual([4]);
+      expect(view.quickCounts).toMatchObject({ total: 2, album: 1, book: 0 });
+      // both sides still count, to tell what the switch hides
+      expect(view.matching).toEqual({ hidden: 2, visible: 2 });
+    });
+
+    it('applies the quick filter without changing the other presets counts', () => {
+      const view = computeListView({ ...base, activeQuickPreset: 'album' });
+
+      expect(view.ids).toEqual([2, 1]);
+      expect(view.visibleCount).toBe(1);
+      expect(view.quickCounts).toMatchObject({ total: 2, album: 1, book: 1 });
+    });
+
+    it('counts contexts after the quick filter and before the context one', () => {
+      const view = computeListView({
+        ...base,
+        activeContextIids: new Set([10]),
+        contextIdsByIid: new Map([
+          [10, [1, 2]],
+          [20, [1]],
+          [30, [2]],
+        ]),
+      });
+
+      expect(view.ids).toEqual([1]);
+      expect(view.visibleCount).toBe(2);
+      expect([...view.contextCounts].sort()).toEqual([
+        [1, 1],
+        [2, 2],
+      ]);
+    });
   });
 
   describe('view selection', () => {
@@ -53,43 +121,38 @@ describe('listPageStateHelpers', () => {
   });
 
   describe('getOnlyHiddenEmptyState', () => {
-    const itemInfo = {
-      1: itemInfoRow(1, '1', { isHidden: true }),
-      2: itemInfoRow(2, '2', { isHidden: true }),
-      3: itemInfoRow(3, '3'),
-    };
-    const base = { itemInfo, onlyHidden: false, isEdit: false, isLoading: false };
+    const base = { hidden: 0, visible: 0, onlyHidden: false, isEdit: false, isLoading: false };
 
     it('points to the hidden rows when none of the matches is visible', () => {
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [1, 2] })).toEqual({
+      expect(getOnlyHiddenEmptyState({ ...base, hidden: 2 })).toEqual({
         showing: 'visible',
         otherCount: 2,
       });
     });
 
     it('points to the visible rows when the switch finds nothing hidden', () => {
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [3], onlyHidden: true })).toEqual({
+      expect(getOnlyHiddenEmptyState({ ...base, visible: 1, onlyHidden: true })).toEqual({
         showing: 'hidden',
         otherCount: 1,
       });
     });
 
     it('still explains the empty switch view when nothing matches at all', () => {
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [], onlyHidden: true })).toEqual({
+      expect(getOnlyHiddenEmptyState({ ...base, onlyHidden: true })).toEqual({
         showing: 'hidden',
         otherCount: 0,
       });
     });
 
     it('stays out of the way when the view has rows or nothing matches', () => {
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [1, 3] })).toBeNull();
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [1], onlyHidden: true })).toBeNull();
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [] })).toBeNull();
+      expect(getOnlyHiddenEmptyState({ ...base, hidden: 1, visible: 1 })).toBeNull();
+      expect(getOnlyHiddenEmptyState({ ...base, hidden: 1, onlyHidden: true })).toBeNull();
+      expect(getOnlyHiddenEmptyState(base)).toBeNull();
     });
 
     it('ignores loads and edit mode, which lists hidden rows', () => {
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [1], isLoading: true })).toBeNull();
-      expect(getOnlyHiddenEmptyState({ ...base, matchingIds: [1], isEdit: true })).toBeNull();
+      expect(getOnlyHiddenEmptyState({ ...base, hidden: 1, isLoading: true })).toBeNull();
+      expect(getOnlyHiddenEmptyState({ ...base, hidden: 1, isEdit: true })).toBeNull();
     });
   });
 
@@ -100,8 +163,8 @@ describe('listPageStateHelpers', () => {
 
   it('filters item ids by client search query', () => {
     const itemInfo = {
-      1: itemInfoRow(1, '100', {}),
-      2: itemInfoRow(2, '200', {}),
+      1: itemInfoRow(1, 100, {}),
+      2: itemInfoRow(2, 200, {}),
     };
     const items = {
       '100': { internal_id: 100, name: 'Apple' },
@@ -109,21 +172,6 @@ describe('listPageStateHelpers', () => {
     } as unknown as Record<string, ItemV2For<'card'>>;
 
     expect(filterItemInfoIdsBySearch([1, 2], itemInfo, items, 'app')).toEqual([1]);
-  });
-
-  it('uses the db unique count in the tooltip while tiered load is in progress', () => {
-    const itemInfo = { 1: itemInfoRow(1, '100', { amount: 2 }) };
-    const count = computeListQtyCount({
-      displayedItemInfoIds: [1],
-      itemInfo,
-      isLoading: true,
-      needsFullLoad: true,
-      isServerFiltered: false,
-      cachedVisibleCount: 99,
-    });
-
-    expect(count.visibleQty).toBe(2);
-    expect(count.visible).toBe(99);
   });
 
   it('blocks stale suspense merges when server filters are active', () => {
@@ -134,8 +182,8 @@ describe('listPageStateHelpers', () => {
 
   it('returns null when drag sort order is unchanged', () => {
     const itemInfo = {
-      1: itemInfoRow(1, '100'),
-      2: itemInfoRow(2, '200'),
+      1: itemInfoRow(1, 100),
+      2: itemInfoRow(2, 200),
     };
 
     expect(applyDragSortOrder([1, 2], itemInfo, [1, 2])).toBeNull();

@@ -11,7 +11,8 @@ Documentation for loading behavior, client state, and edge cases on this App Rou
 | `listPage.ts` | Types, constants, `getListLoadingStrategy`, sort helper |
 | `actions.ts` | Server actions invoked from the client (filters, refresh, stats, full load) |
 | `useListPageState.ts` | Hook: client state, tiers, handlers |
-| `listPageStateHelpers.ts` | Pure functions (counts, merge guards, drag-sort) |
+| `useListViewFilters.ts` | Hook: quick filters and contexts over the loaded rows, and what is left on screen |
+| `listPageStateHelpers.ts` | Pure functions (`computeListView`, merge guards, drag-sort) |
 | `listPageSuspenseMerge.tsx` | Context + receiver that merges the Suspense payload |
 | `ListPageClient.tsx` | UI only |
 
@@ -185,7 +186,8 @@ Prevents unmounting the Suspense receiver when filters clear `itemInfoIds` durin
 | Type | Where | Behavior |
 |---|---|---|
 | **Server filters** | `SearchFilterModal` | `applyListFilters` → server action; clears rows and refetches; increments generation |
-| **Client search** | `SearchList` | Filters `itemInfoIds` by name on the client; no refetch |
+| **Client search** | `ListToolbar` | Filters `itemInfoIds` by name on the client; no refetch. Rows use a deferred query, so typing never waits for the grid |
+| **Quick / context filters** | `ListToolbar` | Applied with every count in one pass over the rows (`computeListView`) |
 
 `hasListViewFilter = isServerFiltered || searchQuery is non-empty`
 

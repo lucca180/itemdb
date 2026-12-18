@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ListItemInfo, ItemV2For, UserList } from '@types';
 import debounce from 'lodash/debounce';
 import { ViewportList } from 'react-viewport-list';
@@ -50,7 +50,7 @@ export type ListViewportProps = {
     field:
       'amount' | 'capValue' | 'isHighlight' | 'isHidden' | 'order' | 'seriesStart' | 'seriesEnd'
   ) => void;
-  onListAction?: (item: ItemV2For<'card'>, action: 'move' | 'delete') => void;
+  onListAction?: (id: number, action: 'move' | 'delete') => void;
 };
 
 export default function ListViewport(props: ListViewportProps) {
@@ -58,19 +58,16 @@ export default function ListViewport(props: ListViewportProps) {
   const dimensions = useElementSize(elementRef);
 
   const { itemInfo, items, editMode, activateSort, showHidden, list, ids } = props;
+  const { sortType, itemSelect, onClick, onChange, onListAction } = props;
+  const width = dimensions?.width;
 
-  const debouncedOnChange = useCallback(
-    // eslint-disable-next-line react-hooks/use-memo
-    debounce(
-      (
-        id: number,
-        value: number | string | null,
-        field:
-          'amount' | 'capValue' | 'isHighlight' | 'isHidden' | 'order' | 'seriesStart' | 'seriesEnd'
-      ) => props.onChange?.(id, value, field),
-      250
-    ),
-    [props.onChange]
+  const debouncedOnChange = useMemo(
+    () =>
+      debounce(
+        (...args: Parameters<NonNullable<ListViewportProps['onChange']>>) => onChange?.(...args),
+        250
+      ),
+    [onChange]
   );
 
   const groupedIds = useMemo(
@@ -89,15 +86,16 @@ export default function ListViewport(props: ListViewportProps) {
             md: editMode ? 162 : 162,
           };
 
-          const itemSize = dimensions && window.innerWidth >= 768 ? itemSizeMap.md : itemSizeMap.sm;
-          const groupSize = dimensions ? Math.floor(dimensions.width / itemSize) : 8;
+          const itemSize =
+            width !== undefined && window.innerWidth >= 768 ? itemSizeMap.md : itemSizeMap.sm;
+          const groupSize = width !== undefined ? Math.floor(width / itemSize) : 8;
 
           const groupIndex = Math.floor(i / groupSize);
           if (!acc[groupIndex]) acc[groupIndex] = [];
           acc[groupIndex].push(cur);
           return acc;
         }, [] as number[][]),
-    [ids, editMode, dimensions?.width, itemInfo, items, activateSort, showHidden]
+    [ids, editMode, width, itemInfo, items, activateSort, showHidden]
   );
 
   return (
@@ -110,15 +108,15 @@ export default function ListViewport(props: ListViewportProps) {
               const itemProps: EditableItemCardProps = {
                 id,
                 list,
-                sortType: props.sortType,
-                onClick: props.onClick,
+                sortType,
+                onClick,
                 itemInfo: itemInfo[id],
                 onChange: debouncedOnChange,
                 isTrading: list?.purpose === 'trading',
-                selected: props.itemSelect?.includes(id),
+                selected: itemSelect?.includes(id),
                 editMode: editMode && !activateSort,
                 showHidden,
-                onListAction: props.onListAction,
+                onListAction,
                 item: items[itemInfo[id]?.item_iid],
               };
 
