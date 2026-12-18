@@ -114,8 +114,8 @@ export const siteAlerts = {
 /** Alert for the NST day of `now`: it only changes at NST midnight. */
 export function getCurrentSiteAlert(now = Date.now()) {
   const todayNST = getDateNST(now);
-  // until the end of 2026-12-26 (NST), over the Hidden Tower day
-  if (todayNST.getFullYear() === 2026 && todayNST.getMonth() === 11 && todayNST.getDate() <= 26)
+  // until the end of 2026-12-18 (NST), over the Hidden Tower day
+  if (todayNST.getFullYear() === 2026 && todayNST.getMonth() === 11 && todayNST.getDate() <= 18)
     return siteAlerts.review2026;
   if (isThirdWednesday(todayNST)) return siteAlerts.hiddenTower;
   if (todayNST.getDate() === 3) return siteAlerts.hpd;

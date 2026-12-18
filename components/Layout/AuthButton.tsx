@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import MainLink from '@components/Utils/MainLink';
 import { UmamiSessionData } from '@components/Utils/UmamiSessionData';
 import { BsBoxArrowInRight, BsFillPersonFill } from 'react-icons/bs';
+import { FaBackward } from 'react-icons/fa';
 
 const headerDotPulse = keyframes`
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -44,48 +45,62 @@ export const AuthButton = (props: AuthButtonProps) => {
         minW="15%"
       >
         {headerTeaserHref && (
-          <MainLink
-            prefetch={false}
-            href={headerTeaserHref}
-            aria-label="2026"
-            data-umami-event="header-teaser-button"
-            style={{ textDecoration: 'none', flexShrink: 0 }}
+          // Below lg there is no room next to the search bar: it becomes an icon on the corner of
+          // the logo, positioned against the header and out of the flow so it never shrinks the
+          // search bar. `left` follows the logo width (LayoutLogoContent) and the header padding.
+          <Box
+            position={{ base: 'absolute', lg: 'static' }}
+            top={{ base: '12px', md: '4px' }}
+            left={{ base: '40px', md: '182px' }}
+            zIndex={1}
+            flexShrink={0}
           >
-            <Flex
-              w={{ base: '58px', md: '62px' }}
-              h="40px"
-              borderRadius="md"
-              align="center"
-              justify="center"
-              gap="6px"
-              bg="#D2FF72"
-              color="#0F1F18"
-              border="1px solid #D2FF72"
-              transition="background-color 0.15s ease, transform 0.1s ease"
-              _hover={{
-                bg: '#DCFF8E',
-              }}
-              _active={{ transform: 'scale(0.96)' }}
+            <MainLink
+              prefetch={false}
+              href={headerTeaserHref}
+              aria-label="2026"
+              trackEvent="header-teaser-button"
+              style={{ textDecoration: 'none' }}
             >
-              <Box
-                w="6px"
-                h="6px"
-                borderRadius="50%"
-                flexShrink={0}
-                bg="#0F1F18"
-                animation={`${headerDotPulse} 2s ease-in-out infinite`}
-                _motionReduce={{ animation: 'none' }}
-              />
-              <Text
-                fontSize="12px"
-                fontWeight={800}
-                fontVariantNumeric="tabular-nums"
-                lineHeight={1}
+              <Flex
+                w={{ base: '24px', lg: '62px' }}
+                h={{ base: '24px', lg: '40px' }}
+                borderRadius={{ base: 'full', lg: 'md' }}
+                align="center"
+                justify="center"
+                gap="6px"
+                bg="#D2FF72"
+                color="#0F1F18"
+                border="1px solid #D2FF72"
+                transition="background-color 0.15s ease, transform 0.1s ease"
+                _hover={{
+                  bg: '#DCFF8E',
+                }}
+                _active={{ transform: 'scale(0.96)' }}
               >
-                2026
-              </Text>
-            </Flex>
-          </MainLink>
+                <Icon as={FaBackward} boxSize="11px" display={{ base: 'block', lg: 'none' }} />
+                <Box
+                  display={{ base: 'none', lg: 'block' }}
+                  w="6px"
+                  h="6px"
+                  borderRadius="50%"
+                  flexShrink={0}
+                  bg="#0F1F18"
+                  animation={`${headerDotPulse} 2s ease-in-out infinite`}
+                  _motionReduce={{ animation: 'none' }}
+                />
+                <Text
+                  display={{ base: 'none', lg: 'block' }}
+                  fontSize="12px"
+                  fontWeight={800}
+                  fontVariantNumeric="tabular-nums"
+                  lineHeight={1}
+                >
+                  2026
+                </Text>
+              </Flex>
+            </MainLink>
+          </Box>
         )}
         {!user && (
           <Button

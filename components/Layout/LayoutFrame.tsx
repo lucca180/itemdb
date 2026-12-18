@@ -35,6 +35,7 @@ export function LayoutFrame({
       {siteAlert}
       <Flex
         as="header"
+        position="relative"
         w="full"
         maxW="8xl"
         marginX="auto"
