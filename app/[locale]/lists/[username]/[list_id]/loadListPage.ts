@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cacheLife, cacheTag, io } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { Prisma } from '@prisma/generated/client';
 import { getSimilarLists } from '@pages/api/v1/lists/[username]/[list_id]/similar';
 import { getListMatchWithViewer } from '@pages/api/v1/lists/match/[...usernames]';
 import { getSearchStats } from '@pages/api/v1/search/stats';
@@ -18,6 +19,11 @@ import type {
   UserList,
 } from '@types';
 import { goalCounterAlbumTag, listItemsTag } from '@utils/appCacheTags';
+import {
+  EMPTY_LIST_QUICK_FILTER_DATA,
+  pruneListQuickFilterData,
+  type ListQuickFilterData,
+} from '@utils/list/listQuickFilters';
 import prisma from '@utils/prisma';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
@@ -256,6 +262,81 @@ async function fetchListContexts(list: UserList, includeHidden: boolean): Promis
  */
 export const getListContexts = cache(async (core: ListCore): Promise<ListContext[]> =>
   core.list.official ? fetchListContexts(core.list, canViewHiddenItems(core)) : []
+);
+
+/**
+ * Per-collection `item_iid` lists for client-side toolbar quick filters (`gourmet`, `album`,
+ * `book`, `booktastic`). Single query cached under the list's `full` / `full-owner` tag so any
+ * list mutation revalidates it automatically. Redundant buckets (0 matches, 100% of the list,
+ * or `book === booktastic`) are pruned before caching/serializing.
+ * Predicates mirror `utils/search/queryBuilder.ts`; album items are joined once instead of using its
+ * per-item `EXISTS`, which took seconds on lists with tens of thousands of items.
+ */
+async function fetchListQuickFilterData(
+  username: string,
+  listId: number,
+  includeHidden: boolean
+): Promise<ListQuickFilterData> {
+  'use cache';
+  cacheTag(listItemsTag(username, listId, includeHidden ? 'full-owner' : 'full'));
+  cacheLife('homeSection');
+
+  const rows = await prisma.$queryRaw<
+    {
+      item_iid: number;
+      isGourmet: bigint | number;
+      isAlbum: bigint | number;
+      isBook: bigint | number;
+      isBooktastic: bigint | number;
+    }[]
+  >(Prisma.sql`
+    SELECT
+      i.internal_id AS item_iid,
+      CASE WHEN i.canEat = 'true' AND i.rarity >= 90 AND i.rarity <= 100 THEN 1 ELSE 0 END AS isGourmet,
+      CASE WHEN albumItems.item_iid IS NULL THEN 0 ELSE 1 END AS isAlbum,
+      CASE WHEN i.canRead = 'true' THEN 1 ELSE 0 END AS isBook,
+      CASE WHEN i.canRead = 'true' AND LOWER(i.category) = 'booktastic book' THEN 1 ELSE 0 END AS isBooktastic
+    FROM ListItems li
+    INNER JOIN Items i ON i.internal_id = li.item_iid
+    LEFT JOIN (
+      SELECT DISTINCT li2.item_iid
+      FROM UserList l2
+      INNER JOIN ListItems li2 ON li2.list_id = l2.internal_id
+      WHERE l2.official = 1 AND l2.official_tag = 'stamps'
+    ) albumItems ON albumItems.item_iid = i.internal_id
+    WHERE li.list_id = ${listId}
+      ${includeHidden ? Prisma.empty : Prisma.sql`AND li.isHidden = 0`}
+      AND i.canonical_id IS NULL
+  `);
+
+  const gourmet: number[] = [];
+  const album: number[] = [];
+  const book: number[] = [];
+  const booktastic: number[] = [];
+
+  for (const row of rows) {
+    const iid = Number(row.item_iid);
+    if (Number(row.isGourmet) === 1) gourmet.push(iid);
+    if (Number(row.isAlbum) === 1) album.push(iid);
+    if (Number(row.isBook) === 1) book.push(iid);
+    if (Number(row.isBooktastic) === 1) booktastic.push(iid);
+  }
+
+  return pruneListQuickFilterData({
+    total: rows.length,
+    items: { gourmet, album, book, booktastic },
+  });
+}
+
+export const getListQuickFilterData = cache(
+  async (core: ListCore): Promise<ListQuickFilterData> => {
+    const includeHidden = canViewHiddenItems(core);
+    if (core.list.dynamicType === 'search' || (!includeHidden && (core.list.itemCount ?? 0) <= 1)) {
+      return EMPTY_LIST_QUICK_FILTER_DATA;
+    }
+    const username = core.list.official ? 'official' : (core.list.owner.username ?? '');
+    return fetchListQuickFilterData(username, core.list.internal_id, includeHidden);
+  }
 );
 
 /**

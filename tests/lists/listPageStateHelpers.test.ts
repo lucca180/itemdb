@@ -6,6 +6,8 @@ import {
   filterItemInfoIdsBySearch,
   getOnlyHiddenEmptyState,
   hasServerFilters,
+  isWholeViewSelected,
+  setViewSelection,
   shouldMergeListItems,
 } from '@app/[locale]/lists/[username]/[list_id]/listPageStateHelpers';
 import { defaultFilters } from '@utils/parseFilters';
@@ -35,6 +37,19 @@ describe('listPageStateHelpers', () => {
     };
 
     expect(filterHiddenItemInfoIds([3, 2, 1], itemInfo)).toEqual([3, 1]);
+  });
+
+  describe('view selection', () => {
+    it('is whole only when every row of the view is selected, not when the counts match', () => {
+      expect(isWholeViewSelected([1, 2], [3, 4])).toBe(false);
+      expect(isWholeViewSelected([1, 2, 3], [2, 3])).toBe(true);
+      expect(isWholeViewSelected([1], [])).toBe(false);
+    });
+
+    it('adds and removes the view without touching the rest of the selection', () => {
+      expect(setViewSelection([1, 2], [2, 3], true)).toEqual([1, 2, 3]);
+      expect(setViewSelection([1, 2, 3], [2, 3], false)).toEqual([1]);
+    });
   });
 
   describe('getOnlyHiddenEmptyState', () => {

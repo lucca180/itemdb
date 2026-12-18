@@ -26,6 +26,7 @@ import {
   filterItemInfoIdsBySearch,
   getOnlyHiddenEmptyState,
   hasServerFilters,
+  setViewSelection,
   shouldMergeListItems,
   sortItemInfoIds,
   type ExtendedListItemInfo,
@@ -379,13 +380,10 @@ export function useListPageState({
     [canEdit, isEdit]
   );
 
-  const handleSelectCheckbox = useCallback(
-    (checkAll: boolean) => {
-      // Bulk actions can't reach rows this view is not showing
-      setItemSelect(checkAll ? displayedItemInfoIds : []);
-    },
-    [displayedItemInfoIds]
-  );
+  /** `viewIds`: the rows on screen, after the page's own client filters. */
+  const handleSelectCheckbox = useCallback((checkAll: boolean, viewIds: number[]) => {
+    setItemSelect((selected) => setViewSelection(selected, viewIds, checkAll));
+  }, []);
 
   const toggleOnlyHidden = useCallback(() => {
     setOnlyHidden((current) => !current);
@@ -577,6 +575,7 @@ export function useListPageState({
     listStats,
     sortInfo,
     sortTypes,
+    matchingItemInfoIds,
     displayedItemInfoIds,
     mainItemIds,
     qtyCount,

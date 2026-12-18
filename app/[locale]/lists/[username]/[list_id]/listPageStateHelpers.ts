@@ -50,6 +50,29 @@ export function filterHiddenItemInfoIds(
   return itemInfoIds.filter((id) => itemInfo[id]?.isHidden);
 }
 
+/** Every row of the current view is selected, whatever else is selected outside of it. */
+export function isWholeViewSelected(selectedIds: number[], viewIds: number[]): boolean {
+  if (!viewIds.length) return false;
+
+  const selected = new Set(selectedIds);
+  return viewIds.every((id) => selected.has(id));
+}
+
+/**
+ * "Select all" over the current view. Rows selected under another search or filter stay selected:
+ * people filter and select as they go, then act on everything at once.
+ */
+export function setViewSelection(
+  selectedIds: number[],
+  viewIds: number[],
+  checkAll: boolean
+): number[] {
+  if (checkAll) return [...new Set([...selectedIds, ...viewIds])];
+
+  const view = new Set(viewIds);
+  return selectedIds.filter((id) => !view.has(id));
+}
+
 /** The current view shows nothing, but the opposite side of the "only hidden" switch might. */
 export type OnlyHiddenEmptyState = { showing: 'visible' | 'hidden'; otherCount: number };
 

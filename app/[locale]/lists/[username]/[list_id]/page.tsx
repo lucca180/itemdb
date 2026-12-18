@@ -20,6 +20,7 @@ import {
   getListFullItems,
   getListMatches,
   getListPreload,
+  getListQuickFilterData,
   getSimilarListsForList,
 } from './loadListPage';
 import { getListLoadingStrategy, type ListCore, type ListPageClientCore } from './listPage';
@@ -88,22 +89,31 @@ async function ListPageBody({
   list_id: string;
   core: ListCore;
 }) {
-  const [initialPreload, matches, similarLists, dynamicSource, goalCounter, contexts, avatars] =
-    await Promise.all([
-      getListPreload(core),
-      getListMatches(core),
-      getSimilarListsForList(core.list),
-      getListDynamicSource(core),
-      // official album/collection lists show an informational goal counter modal to everyone;
-      // on checklists only the owner gets the goal counter button
-      core.list.official
-        ? getGoalCounterAlbum(core.list.internal_id)
-        : core.isOwner
-          ? getListGoalCounter(core.list)
-          : null,
-      getListContexts(core),
-      getListAvatars(core.list),
-    ]);
+  const [
+    initialPreload,
+    matches,
+    similarLists,
+    dynamicSource,
+    goalCounter,
+    contexts,
+    avatars,
+    quickFilterData,
+  ] = await Promise.all([
+    getListPreload(core),
+    getListMatches(core),
+    getSimilarListsForList(core.list),
+    getListDynamicSource(core),
+    // official album/collection lists show an informational goal counter modal to everyone;
+    // on checklists only the owner gets the goal counter button
+    core.list.official
+      ? getGoalCounterAlbum(core.list.internal_id)
+      : core.isOwner
+        ? getListGoalCounter(core.list)
+        : null,
+    getListContexts(core),
+    getListAvatars(core.list),
+    getListQuickFilterData(core),
+  ]);
   const itemCount = core.list.itemCount ?? 0;
   const { useSuspenseFullLoad } = getListLoadingStrategy(itemCount);
   const clientCore: ListPageClientCore = {
@@ -127,6 +137,7 @@ async function ListPageBody({
       goalCounter={goalCounter}
       contexts={contexts}
       avatars={avatars}
+      quickFilterData={quickFilterData}
     >
       {useSuspenseFullLoad ? (
         <Suspense

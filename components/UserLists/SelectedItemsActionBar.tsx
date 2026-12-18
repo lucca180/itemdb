@@ -9,7 +9,8 @@ type ToggleField = 'isHidden' | 'isHighlight';
 
 type SelectedItemsActionBarProps = {
   selectedItems: ListItemInfo[];
-  totalItems: number;
+  /** Every item of the current view is selected */
+  allChecked: boolean;
   canRemove: boolean;
   /** Checklists call hidden items "collected" */
   isChecklist?: boolean;
@@ -21,7 +22,7 @@ type SelectedItemsActionBarProps = {
 
 export function SelectedItemsActionBar({
   selectedItems,
-  totalItems,
+  allChecked,
   canRemove,
   isChecklist = false,
   onSelectItems,
@@ -30,7 +31,6 @@ export function SelectedItemsActionBar({
   onAction,
 }: SelectedItemsActionBarProps) {
   const t = useTranslations();
-  const allChecked = selectedItems.length === totalItems;
   const allHidden = selectedItems.every((item) => item.isHidden);
   const allHighlighted = selectedItems.every((item) => item.isHighlight);
 

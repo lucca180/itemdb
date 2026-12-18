@@ -8,15 +8,19 @@ import {
   Text,
   Button,
   Center,
-  HStack,
   Field,
   Switch,
-  IconButton,
   useDisclosure,
-  Kbd,
 } from '@chakra-ui/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { DynamicListSource, ListAvatar, ListContext, ListItemInfo, UserList } from '@types';
+import type {
+  DynamicListSource,
+  ListAvatar,
+  ListContext,
+  ListItemInfo,
+  SearchFilters,
+  UserList,
+} from '@types';
 import ItemCardV2 from '@components/Items/v2/ItemCardV2';
 import Color from 'color';
 import { ItemActionModalProps } from '@components/Modal/ItemActionModal';
@@ -24,36 +28,43 @@ import { CreateListModalProps } from '@components/Modal/CreateListModal';
 import dynamic from 'next/dynamic';
 import ListHeader from '@components/UserLists/ListHeader';
 import { OnlyHiddenEmptyState } from '@components/UserLists/OnlyHiddenEmptyState';
-import { CreateLinkedListButton } from '@components/DynamicLists/CreateLinkedList';
+import { ListActionBar } from '@components/UserLists/ListActionBar';
 import { dynamicListCan } from '@utils/utils';
 import { isChecklist } from '@utils/list/dynamicListLabels';
 import { sortListItemsV2 } from '@utils/item/v2';
-import { SearchList } from '@components/Search/SearchLists';
-import { SortSelect } from '@components/Input/SortSelect';
-import { SelectItemsCheckbox } from '@components/Input/SelectItemsCheckbox';
 import { useTranslations } from 'next-intl';
-import { BsFilter } from 'react-icons/bs';
 import { SearchFilterModalProps } from '@components/Search/SearchFiltersModal';
-import { defaultFilters } from '@utils/parseFilters';
+import { countActiveFilters, defaultFilters, getChangedFilterKeys } from '@utils/parseFilters';
+import {
+  applyQuickFilterPreset,
+  detectActiveQuickFilterPreset,
+  getQuickFilterCountsFromData,
+  getVisibleQuickFilterPresets,
+  removeQuickFilterPreset,
+  type ListQuickFilterCounts,
+  type ListQuickFilterData,
+  type ListQuickFilterPreset,
+} from '@utils/list/listQuickFilters';
 import { AddListItemsModalProps } from '@components/Modal/AddListItemsModal';
 import { SuggestListItemModalProps } from '@components/Modal/SuggestListItemModal';
 import type { GoalCounterModalProps } from '@components/Modal/GoalCounterModal';
 import type { GoalCounterInfoModalProps } from '@components/Modal/GoalCounterInfoModal';
 import type { GoalCounterInfo } from '@utils/goalCounter/eligibility';
 import { ItemList } from '@components/UserLists/ItemList';
-import { BiHelpCircle } from 'react-icons/bi';
-import A11yTooltip from '@components/Utils/Tooltip';
 import { useKeyboardShortcut } from '@utils/useKeyboardShortcut';
 import { useAuth } from '@utils/auth';
 import { canEditListInfo } from '@utils/list/listPermissions';
 import { contextGroupsItems, contextShowsBadge } from '@utils/list/listContexts';
-import { ListContextFilterBar } from '@components/UserLists/Contexts/ListContextFilterBar';
 import { ListContextGroups } from '@components/UserLists/Contexts/ListContextGroups';
 import { useTrackListContext } from '@components/UserLists/Contexts/ListContextPopover';
 import type { ListContextsModalProps } from '@components/UserLists/Contexts/ListContextsModal';
 import type { ListContextsEditorModalProps } from '@components/UserLists/Contexts/ListContextsEditorModal';
-import { LuPencil } from 'react-icons/lu';
 import type { ListItemsData, ListPageClientCore } from './listPage';
+import {
+  computeListQtyCount,
+  getOnlyHiddenEmptyState,
+  isWholeViewSelected,
+} from './listPageStateHelpers';
 import { useListPageState } from './useListPageState';
 import { ListFullItemsMergeProvider } from './listPageSuspenseMerge';
 
@@ -140,6 +151,8 @@ export type ListPageClientProps = {
   contexts?: ListContext[];
   /** Avatars linked to an official list */
   avatars?: ListAvatar[];
+  /** Per-collection item_iid lists for client-side quick filter chips */
+  quickFilterData?: ListQuickFilterData | null;
   children?: ReactNode;
 };
 
@@ -156,6 +169,7 @@ export function ListPageClient({
   goalCounter,
   contexts: initialContexts,
   avatars,
+  quickFilterData = null,
   children,
 }: ListPageClientProps) {
   const t = useTranslations();
@@ -171,6 +185,9 @@ export function ListPageClient({
   // the list's saved default; visitors can still switch it on the page
   const [groupByContext, setGroupByContext] = useState(core.list.groupByContext);
   const [selectedContextId, setSelectedContextId] = useState<number | null>(null);
+  const [selectedQuickPreset, setSelectedQuickPreset] = useState<ListQuickFilterPreset | null>(
+    null
+  );
   // undefined = closed, null = open without a focused context
   const [contextsModalFocus, setContextsModalFocus] = useState<number | null | undefined>();
   const [contextsEditorOpen, setContextsEditorOpen] = useState(false);
@@ -196,6 +213,28 @@ export function ListPageClient({
     [activeFilterContext]
   );
 
+  const baseQuickFilterCounts = useMemo(
+    () => getQuickFilterCountsFromData(quickFilterData),
+    [quickFilterData]
+  );
+
+  const visibleQuickPresets = useMemo(
+    () => getVisibleQuickFilterPresets(baseQuickFilterCounts),
+    [baseQuickFilterCounts]
+  );
+
+  const quickFilterSets = useMemo(
+    () => ({
+      gourmet: new Set(quickFilterData?.items.gourmet ?? []),
+      album: new Set(quickFilterData?.items.album ?? []),
+      book: new Set(quickFilterData?.items.book ?? []),
+      booktastic: new Set(quickFilterData?.items.booktastic ?? []),
+    }),
+    [quickFilterData]
+  );
+
+  const activeQuickIids = selectedQuickPreset ? quickFilterSets[selectedQuickPreset] : null;
+
   const visibleDisplayedIds = useMemo(
     () =>
       state.displayedItemInfoIds.filter((id) => {
@@ -205,15 +244,68 @@ export function ListPageClient({
     [state.displayedItemInfoIds, state.itemInfo, state.onlyHidden]
   );
 
+  const displayedIdsAfterQuick = useMemo(
+    () =>
+      activeQuickIids
+        ? state.displayedItemInfoIds.filter((id) =>
+            activeQuickIids.has(state.itemInfo[id].item_iid)
+          )
+        : state.displayedItemInfoIds,
+    [activeQuickIids, state.displayedItemInfoIds, state.itemInfo]
+  );
+
+  const visibleIdsAfterQuick = useMemo(
+    () =>
+      activeQuickIids
+        ? visibleDisplayedIds.filter((id) => activeQuickIids.has(state.itemInfo[id].item_iid))
+        : visibleDisplayedIds,
+    [activeQuickIids, state.itemInfo, visibleDisplayedIds]
+  );
+
+  // Reactive counts for the toolbar quick-filter chips (updates with search, modal filters, onlyHidden)
+  const liveQuickFilterCounts: ListQuickFilterCounts = useMemo(() => {
+    if (state.isLoading && !state.hasListViewFilter) {
+      return baseQuickFilterCounts;
+    }
+
+    let gourmet = 0;
+    let album = 0;
+    let book = 0;
+    let booktastic = 0;
+
+    for (const id of visibleDisplayedIds) {
+      const iid = state.itemInfo[id].item_iid;
+      if (quickFilterSets.gourmet.has(iid)) gourmet++;
+      if (quickFilterSets.album.has(iid)) album++;
+      if (quickFilterSets.book.has(iid)) book++;
+      if (quickFilterSets.booktastic.has(iid)) booktastic++;
+    }
+
+    return {
+      total: visibleDisplayedIds.length,
+      gourmet,
+      album,
+      book,
+      booktastic,
+    };
+  }, [
+    baseQuickFilterCounts,
+    quickFilterSets,
+    state.hasListViewFilter,
+    state.isLoading,
+    state.itemInfo,
+    visibleDisplayedIds,
+  ]);
+
   const filterTotalCount =
-    state.isLoading && !state.hasListViewFilter
+    state.isLoading && !state.hasListViewFilter && !activeQuickIids
       ? state.qtyCount.visible
-      : visibleDisplayedIds.length;
+      : visibleIdsAfterQuick.length;
 
   const contextCountsById = useMemo(() => {
     const counts = new Map<number, number>();
-    if (state.hasListViewFilter && !state.isLoading) {
-      const visibleIids = new Set(visibleDisplayedIds.map((id) => state.itemInfo[id].item_iid));
+    if ((state.hasListViewFilter || !!activeQuickIids) && !state.isLoading) {
+      const visibleIids = new Set(visibleIdsAfterQuick.map((id) => state.itemInfo[id].item_iid));
       for (const ctx of filterableContexts) {
         let count = 0;
         for (const iid of ctx.itemIids) {
@@ -229,11 +321,12 @@ export function ListPageClient({
     }
     return counts;
   }, [
+    activeQuickIids,
     filterableContexts,
     state.hasListViewFilter,
     state.isLoading,
     state.itemInfo,
-    visibleDisplayedIds,
+    visibleIdsAfterQuick,
   ]);
 
   const handleSelectContextFilter = useCallback(
@@ -272,7 +365,7 @@ export function ListPageClient({
   };
 
   // grouping by context replaces the highlight section: highlighted items go to their groups
-  const highlightIds = state.displayedItemInfoIds.filter(
+  const highlightIds = displayedIdsAfterQuick.filter(
     (id) =>
       !showContextGroups &&
       state.itemInfo[id].isHighlight &&
@@ -282,18 +375,86 @@ export function ListPageClient({
 
   const filteredMainItemIds = useMemo(
     () =>
-      activeFilterIids
-        ? state.mainItemIds.filter((id) => activeFilterIids.has(state.itemInfo[id].item_iid))
-        : state.mainItemIds,
-    [activeFilterIids, state.itemInfo, state.mainItemIds]
+      state.mainItemIds.filter((id) => {
+        const iid = state.itemInfo[id].item_iid;
+        if (activeQuickIids && !activeQuickIids.has(iid)) return false;
+        if (activeFilterIids && !activeFilterIids.has(iid)) return false;
+        return true;
+      }),
+    [activeFilterIids, activeQuickIids, state.itemInfo, state.mainItemIds]
   );
 
-  const showContextFilterEmptyState =
-    !!activeFilterContext &&
+  const hasClientFilter = !!activeFilterContext || selectedQuickPreset !== null;
+  const hasAnyViewFilter = state.hasListViewFilter || hasClientFilter;
+
+  const effectiveDisplayedIds = useMemo(
+    () =>
+      activeFilterIids
+        ? displayedIdsAfterQuick.filter((id) => activeFilterIids.has(state.itemInfo[id].item_iid))
+        : displayedIdsAfterQuick,
+    [activeFilterIids, displayedIdsAfterQuick, state.itemInfo]
+  );
+
+  const effectiveQtyCount = useMemo(() => {
+    if (!hasClientFilter || state.isLoading) return state.qtyCount;
+    return computeListQtyCount({
+      displayedItemInfoIds: effectiveDisplayedIds,
+      itemInfo: state.itemInfo,
+      isLoading: false,
+      needsFullLoad: false,
+      isServerFiltered: true,
+      cachedVisibleCount: state.list.itemCount ?? 0,
+    });
+  }, [
+    effectiveDisplayedIds,
+    hasClientFilter,
+    state.isLoading,
+    state.itemInfo,
+    state.list.itemCount,
+    state.qtyCount,
+  ]);
+
+  const allDisplayedSelected = useMemo(
+    () => isWholeViewSelected(state.itemSelect, effectiveDisplayedIds),
+    [effectiveDisplayedIds, state.itemSelect]
+  );
+
+  // The hook doesn't know the quick/context filters: look again at the rows they leave
+  const clientFilterOnlyHiddenState = useMemo(() => {
+    if (!hasClientFilter) return null;
+    const matchingIds = state.matchingItemInfoIds.filter((id) => {
+      const iid = state.itemInfo[id].item_iid;
+      if (activeQuickIids && !activeQuickIids.has(iid)) return false;
+      return !activeFilterIids || activeFilterIids.has(iid);
+    });
+    if (!matchingIds.length) return null;
+
+    return getOnlyHiddenEmptyState({
+      matchingIds,
+      itemInfo: state.itemInfo,
+      onlyHidden: state.onlyHidden,
+      isEdit: state.isEdit,
+      isLoading: state.isLoading,
+    });
+  }, [
+    activeFilterIids,
+    activeQuickIids,
+    hasClientFilter,
+    state.isEdit,
+    state.isLoading,
+    state.itemInfo,
+    state.matchingItemInfoIds,
+    state.onlyHidden,
+  ]);
+  const onlyHiddenEmptyState = hasClientFilter
+    ? clientFilterOnlyHiddenState
+    : state.onlyHiddenEmptyState;
+
+  const showClientFilterEmptyState =
+    hasClientFilter &&
     !state.isLoading &&
-    !state.onlyHiddenEmptyState &&
-    highlightIds.length === 0 &&
-    filteredMainItemIds.length === 0;
+    !onlyHiddenEmptyState &&
+    effectiveDisplayedIds.length === 0;
 
   // "Suggest missing item" button: non-editors on official, non-dynamic lists
   // (logged-out users too)
@@ -318,31 +479,68 @@ export function ListPageClient({
   // Keep Suspense children mounted during filter loads so the full-load receiver is not remounted.
   const showMainItemGrid = !state.isLoading || !!state.itemInfoIds.length || useSuspenseFullLoad;
 
-  // In edit mode the item count is gone, but the view must still be switchable
-  const onlyHiddenSwitch = state.canEdit && (state.hiddenCount > 0 || state.onlyHidden) && (
-    <Field.Root display="flex" alignItems="center" justifyContent="center" w="auto">
-      <Switch.Root
-        colorPalette="whiteAlpha"
-        checked={state.onlyHidden}
-        onCheckedChange={({ checked }) => {
-          // A data attribute here counts twice: the label click also clicks its hidden input
-          window.umami?.track('list-only-hidden', { label: checked ? 'on' : 'off' });
-          state.toggleOnlyHidden();
-        }}
-        display="flex"
-        alignItems="center"
-        disabled={state.isLoading}
-      >
-        <Switch.HiddenInput />
-        <Switch.Label mb="0" color="gray.300" fontSize="sm">
-          {t(isChecklist(state.list) ? 'Lists.only-collected' : 'Lists.only-hidden')}
-        </Switch.Label>
-        <Switch.Control>
-          <Switch.Thumb />
-        </Switch.Control>
-      </Switch.Root>
-    </Field.Root>
+  const activeFilterCount = useMemo(() => countActiveFilters(state.filters), [state.filters]);
+
+  const handleSelectQuickPreset = (preset: ListQuickFilterPreset | null) => {
+    setSelectedQuickPreset(preset);
+    if (preset !== null) state.setLockSort(true);
+  };
+
+  // The modal edits quick and server filters together, so it opens with the active preset merged in
+  const modalFilters = useMemo(
+    () =>
+      selectedQuickPreset
+        ? applyQuickFilterPreset(state.filters, selectedQuickPreset)
+        : state.filters,
+    [selectedQuickPreset, state.filters]
   );
+
+  const handleApplyModalFilters = (nextFilters: SearchFilters) => {
+    // A preset this list has goes back to the toolbar; anything else stays a server filter
+    const detected = detectActiveQuickFilterPreset(nextFilters);
+    const preset = detected && visibleQuickPresets.includes(detected) ? detected : null;
+    const serverFilters = preset ? removeQuickFilterPreset(nextFilters, preset) : nextFilters;
+
+    handleSelectQuickPreset(preset);
+    if (getChangedFilterKeys(serverFilters, state.filters).length > 0) {
+      void state.applyFilters(serverFilters);
+    }
+  };
+
+  const handleResetModalFilters = () => {
+    setSelectedQuickPreset(null);
+    if (state.isServerFiltered) void state.applyFilters(defaultFilters);
+  };
+
+  const handleResetAllFilters = () => {
+    setSelectedQuickPreset(null);
+    setSelectedContextId(null);
+    state.handleSearch('');
+    if (state.isServerFiltered) {
+      void state.applyFilters(defaultFilters);
+    }
+  };
+
+  const handleToggleGroupByContext = (checked: boolean) => {
+    trackContext('list-context-group-by', {
+      label: checked ? 'on' : 'off',
+      default: core.list.groupByContext ? 'on' : 'off',
+      list: state.list.internal_id,
+    });
+    setGroupByContext(checked);
+    if (checked) setSelectedContextId(null);
+  };
+
+  // No `trackLabel` when the caller already tracked the click (the chip popover's "see all")
+  const handleOpenContextsModal = (focusId: number | null, trackLabel?: 'button' | 'more-chip') => {
+    if (trackLabel) {
+      trackContext('list-contexts-modal', {
+        label: trackLabel,
+        list: state.list.internal_id,
+      });
+    }
+    openContextsModal(focusId);
+  };
 
   return (
     <ListFullItemsMergeProvider value={state.mergeContext}>
@@ -381,11 +579,12 @@ export function ListPageClient({
           source="list"
           isOpen={open}
           onClose={onClose}
-          filters={state.filters}
+          filters={modalFilters}
           stats={state.listStats}
-          onChange={(nextFilters) => state.setFilters(nextFilters)}
-          resetFilters={() => state.applyFilters(defaultFilters)}
-          applyFilters={() => state.applyFilters()}
+          resetFilters={handleResetModalFilters}
+          applyFilters={handleApplyModalFilters}
+          quickFilterPresets={visibleQuickPresets}
+          quickFilterCounts={baseQuickFilterCounts}
         />
       )}
       {state.openCreateModal && (
@@ -452,291 +651,61 @@ export function ListPageClient({
       />
 
       <Flex mt={5} gap={6} flexFlow="column">
-        <Flex flexFlow="column" gap={3}>
-          {/* --- Toolbar: add items, counts, filters, search, sort --- */}
-          <Flex
-            justifyContent="space-between"
-            alignItems="center"
-            gap={3}
-            flexFlow={{ base: 'column-reverse', lg: 'row' }}
-          >
-            {!state.isEdit && (
-              <HStack flexWrap="wrap" justifyContent={{ base: 'center', lg: 'flex-start' }}>
-                {state.canEdit && dynamicListCan(state.list, 'add') && (
-                  <Button onClick={onOpenInsert} loading={state.isLoading}>
-                    {t('Lists.add-items')}{' '}
-                    <Kbd ml={2} fontSize="xs">
-                      A
-                    </Kbd>
-                  </Button>
-                )}
-                {canSuggestItems && (
-                  <Button
-                    onClick={onOpenSuggest}
-                    loading={state.isLoading}
-                    variant="ghost"
-                    colorPalette="red"
-                    data-umami-event="suggest-missing-item"
-                    data-umami-event-auth={user ? 'logged-in' : 'logged-out'}
-                  >
-                    {t('Lists.suggest-missing-item')}
-                  </Button>
-                )}
-                {(state.isOwner || state.list.official || state.list.canBeLinked) && (
-                  <CreateLinkedListButton
-                    list={state.list}
-                    isLoading={state.isLoading}
-                    showGoalStep={!!goalCounter && state.list.official}
-                  />
-                )}
-                <HStack gap={1}>
-                  <Text as="div" color="gray.300" fontSize="sm">
-                    {t('Lists.itemcount-items', {
-                      itemCount: state.onlyHidden
-                        ? state.qtyCount.totalQty
-                        : state.qtyCount.visibleQty,
-                    })}
-                  </Text>
-                  <A11yTooltip
-                    position="right"
-                    label={t.rich('Lists.itemcount-info-tooltip', {
-                      br: () => <br />,
-                      unique: state.qtyCount.visible,
-                      hidden: state.qtyCount.hidden,
-                      total: state.qtyCount.totalQty,
-                    })}
-                  >
-                    <IconButton aria-label="Item Count Info" size="xs" variant="ghost">
-                      <BiHelpCircle />
-                    </IconButton>
-                  </A11yTooltip>
-                </HStack>
-                {onlyHiddenSwitch}
-              </HStack>
-            )}
-
-            {state.isEdit && (
-              <Flex gap={3} flexWrap="wrap" justifyContent="center" alignItems="center">
-                <Box bg={`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]},.35)`} p={2} borderRadius="md">
-                  <SelectItemsCheckbox
-                    checked={state.itemSelect}
-                    allChecked={state.itemSelect.length === state.displayedItemInfoIds.length}
-                    onClick={state.handleSelectCheckbox}
-                  />
-                </Box>
-                {onlyHiddenSwitch}
-              </Flex>
-            )}
-
-            <HStack
-              flex="0 0 auto"
-              minW={{ base: 'none', md: 400 }}
-              justifyContent={['center', 'flex-end']}
-              flexWrap="wrap"
-            >
-              <IconButton
-                loading={state.isLoading}
-                aria-label="search filters"
-                onClick={openFiltersModal}
-                colorPalette={state.isServerFiltered ? 'blue' : undefined}
-              >
-                <BsFilter />
-              </IconButton>
-              <SearchList
-                disabled={state.isLoading}
-                onChange={state.handleSearch}
-                value={state.searchQuery}
-              />
-              {state.canEdit && (
-                <Field.Root display="flex" alignItems="center" justifyContent="center" w="auto">
-                  <Switch.Root
-                    colorPalette="whiteAlpha"
-                    checked={state.isEdit}
-                    onCheckedChange={state.toggleEdit}
-                    display="flex"
-                    alignItems="center"
-                    disabled={state.isLoading}
-                  >
-                    <Switch.HiddenInput />
-                    <Switch.Label mb="0" color="gray.300" fontSize="sm">
-                      {t('General.edit-mode')}
-                    </Switch.Label>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                  </Switch.Root>
-                </Field.Root>
-              )}
-              <HStack>
-                <Text
-                  flex="0 0 auto"
-                  color="gray.300"
-                  fontSize="sm"
-                  display={{ base: 'none', md: 'inherit' }}
-                >
-                  {t('General.sort-by')}
-                </Text>
-                <SortSelect
-                  sortTypes={state.sortTypes}
-                  sortBy={state.sortInfo.sortBy}
-                  onClick={state.handleSortChange}
-                  sortDir={state.sortInfo.sortDir as 'asc' | 'desc'}
-                  disabled={state.isLoading}
-                />
-              </HStack>
-            </HStack>
-          </Flex>
-
-          {/* --- Contexts: filter chips, modal, group by, manage --- */}
-          {(contexts.length > 0 || canManageContexts) &&
-            (contexts.length > 0 && !state.isEdit ? (
-              <Flex
-                gap={{ base: 2.5, md: 3 }}
-                flexFlow={{ base: 'column', md: 'row' }}
-                alignItems="center"
-                justifyContent="space-between"
-              >
-                <Flex
-                  gap={2}
-                  flexWrap="wrap"
-                  justifyContent={{ base: 'center', md: 'flex-start' }}
-                  alignItems="center"
-                  flex="1"
-                  minW={0}
-                >
-                  {showContextFilterBar && (
-                    <ListContextFilterBar
-                      contexts={filterableContexts}
-                      countsById={contextCountsById}
-                      totalCount={filterTotalCount}
-                      selectedContextId={activeFilterContext?.internal_id ?? null}
-                      onSelect={handleSelectContextFilter}
-                      onSeeAll={openContextsModal}
-                      onOpenModal={() => {
-                        trackContext('list-contexts-modal', {
-                          label: 'more-chip',
-                          list: state.list.internal_id,
-                        });
-                        openContextsModal(null);
-                      }}
-                    />
-                  )}
-                  {(!showContextFilterBar || filterableContexts.length < contexts.length) && (
-                    <Button
-                      size="xs"
-                      variant="subtle"
-                      borderRadius="full"
-                      onClick={() => {
-                        trackContext('list-contexts-modal', {
-                          label: 'button',
-                          list: state.list.internal_id,
-                        });
-                        openContextsModal(null);
-                      }}
-                    >
-                      {t('Lists.contexts-button', { count: contexts.length })}
-                    </Button>
-                  )}
-                </Flex>
-
-                {(hasGroupingContexts || canManageContexts) && (
-                  <HStack
-                    gap={3}
-                    flex="0 0 auto"
-                    flexWrap="wrap"
-                    justifyContent="center"
-                    alignItems="center"
-                  >
-                    {hasGroupingContexts && (
-                      <Switch.Root
-                        size="sm"
-                        colorPalette="whiteAlpha"
-                        checked={groupByContext}
-                        onCheckedChange={(e) => {
-                          // A data attribute here counts twice: the label click also clicks its hidden input
-                          trackContext('list-context-group-by', {
-                            label: e.checked ? 'on' : 'off',
-                            default: core.list.groupByContext ? 'on' : 'off',
-                            list: state.list.internal_id,
-                          });
-                          setGroupByContext(e.checked);
-                          if (e.checked) setSelectedContextId(null);
-                        }}
-                        display="flex"
-                        alignItems="center"
-                      >
-                        <Switch.HiddenInput />
-                        <Switch.Label mb="0" color="gray.300" fontSize="xs">
-                          {t('Lists.contexts-group-by')}
-                        </Switch.Label>
-                        <Switch.Control>
-                          <Switch.Thumb />
-                        </Switch.Control>
-                      </Switch.Root>
-                    )}
-                    {canManageContexts && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        color="gray.300"
-                        _hover={{ color: 'white', bg: 'whiteAlpha.100' }}
-                        loading={state.isLoading}
-                        onClick={() => setContextsEditorOpen(true)}
-                      >
-                        <LuPencil /> {t('Lists.contexts-manage')}
-                      </Button>
-                    )}
-                  </HStack>
-                )}
-              </Flex>
-            ) : (
-              <Flex gap={2} flexWrap="wrap" justifyContent="center" alignItems="center">
-                {contexts.length > 0 && (
-                  <Button
-                    size="xs"
-                    variant="subtle"
-                    onClick={() => {
-                      trackContext('list-contexts-modal', {
-                        label: 'button',
-                        list: state.list.internal_id,
-                      });
-                      openContextsModal(null);
-                    }}
-                  >
-                    {t('Lists.contexts-button', { count: contexts.length })}
-                  </Button>
-                )}
-                {canManageContexts && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    color="gray.300"
-                    _hover={{ color: 'white', bg: 'whiteAlpha.100' }}
-                    loading={state.isLoading}
-                    onClick={() => setContextsEditorOpen(true)}
-                  >
-                    <LuPencil /> {t('Lists.contexts-manage')}
-                  </Button>
-                )}
-              </Flex>
-            ))}
-        </Flex>
-
-        {!state.isEdit && state.canEdit && (
-          <Text
-            textAlign="center"
-            fontSize="xs"
-            color="gray.400"
-            display={{ base: 'none', md: 'inline' }}
-          >
-            {t('General.tip')}: {t('Lists.user-list-tip-1')}
-          </Text>
-        )}
+        <ListActionBar
+          list={state.list}
+          rgb={rgb}
+          isLoading={state.isLoading}
+          canEdit={state.canEdit}
+          isOwner={state.isOwner}
+          isLoggedIn={!!user}
+          canSuggestItems={canSuggestItems}
+          showGoalStep={!!goalCounter && state.list.official}
+          isEdit={state.isEdit}
+          onToggleEdit={state.toggleEdit}
+          onOpenInsert={onOpenInsert}
+          onOpenSuggest={onOpenSuggest}
+          qtyCount={effectiveQtyCount}
+          itemSelect={state.itemSelect}
+          allDisplayedSelected={allDisplayedSelected}
+          onSelectCheckbox={(checkAll) =>
+            state.handleSelectCheckbox(checkAll, effectiveDisplayedIds)
+          }
+          hiddenCount={state.hiddenCount}
+          onlyHidden={state.onlyHidden}
+          onToggleOnlyHidden={state.toggleOnlyHidden}
+          searchQuery={state.searchQuery}
+          onSearchChange={state.handleSearch}
+          isServerFiltered={state.isServerFiltered}
+          activeFilterCount={activeFilterCount}
+          onOpenFilters={openFiltersModal}
+          visibleQuickPresets={visibleQuickPresets}
+          quickFilterCounts={liveQuickFilterCounts}
+          activeQuickPreset={selectedQuickPreset}
+          onSelectQuickPreset={handleSelectQuickPreset}
+          onResetAllFilters={handleResetAllFilters}
+          sortTypes={state.sortTypes}
+          sortBy={state.sortInfo.sortBy}
+          sortDir={state.sortInfo.sortDir as 'asc' | 'desc'}
+          onSortChange={state.handleSortChange}
+          contexts={contexts}
+          filterableContexts={filterableContexts}
+          contextCountsById={contextCountsById}
+          filterTotalCount={filterTotalCount}
+          showContextFilterBar={showContextFilterBar}
+          selectedContextId={activeFilterContext?.internal_id ?? null}
+          onSelectContextFilter={handleSelectContextFilter}
+          onOpenContextsModal={handleOpenContextsModal}
+          hasGroupingContexts={hasGroupingContexts}
+          groupByContext={groupByContext}
+          onToggleGroupByContext={handleToggleGroupByContext}
+          canManageContexts={canManageContexts}
+          onOpenContextsEditor={() => setContextsEditorOpen(true)}
+        />
 
         {/* Drag-sort is only available in custom sort without active filters/search. */}
         {state.isEdit && state.sortInfo.sortBy === 'custom' && (
           <Flex flexFlow="column" gap={2}>
-            {state.hasListViewFilter && (
+            {hasAnyViewFilter && (
               <Text textAlign="center" fontSize="xs" color="orange.300">
                 {t('Lists.drag-sort-disabled-filter')}
               </Text>
@@ -746,7 +715,7 @@ export function ListPageClient({
                 <Switch.Root
                   colorPalette="whiteAlpha"
                   checked={state.lockSort}
-                  disabled={state.hasListViewFilter}
+                  disabled={hasAnyViewFilter}
                   onCheckedChange={() => state.setLockSort(!state.lockSort)}
                   display="flex"
                   alignItems="center"
@@ -871,15 +840,15 @@ export function ListPageClient({
           </Flex>
         )}
 
-        {state.onlyHiddenEmptyState && (
+        {onlyHiddenEmptyState && (
           <OnlyHiddenEmptyState
-            state={state.onlyHiddenEmptyState}
+            state={onlyHiddenEmptyState}
             isChecklist={isChecklist(state.list)}
             onToggle={state.toggleOnlyHidden}
           />
         )}
 
-        {showContextFilterEmptyState && (
+        {showClientFilterEmptyState && (
           <Flex
             flexFlow="column"
             alignItems="center"
@@ -890,9 +859,16 @@ export function ListPageClient({
             textAlign="center"
           >
             <Text fontSize="sm" color="gray.300">
-              {t('Lists.contexts-filter-empty')}
+              {t(activeFilterContext ? 'Lists.contexts-filter-empty' : 'Lists.quick-filter-empty')}
             </Text>
-            <Button size="sm" variant="subtle" onClick={() => setSelectedContextId(null)}>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => {
+                setSelectedContextId(null);
+                setSelectedQuickPreset(null);
+              }}
+            >
               {t('Lists.contexts-filter-clear')}
             </Button>
           </Flex>
@@ -908,7 +884,7 @@ export function ListPageClient({
                 list={state.list}
                 sortType={state.sortInfo.sortBy}
                 onClick={state.selectItem}
-                ids={state.displayedItemInfoIds}
+                ids={displayedIdsAfterQuick}
                 showHidden={state.onlyHidden}
                 itemInfo={state.itemInfo}
                 items={state.items}
@@ -928,7 +904,7 @@ export function ListPageClient({
                 items={state.items}
                 itemSelect={state.itemSelect}
                 editMode={state.isEdit}
-                activateSort={state.isEdit && !state.lockSort && !state.hasListViewFilter}
+                activateSort={state.isEdit && !state.lockSort && !hasAnyViewFilter}
                 onSort={state.handleSort}
                 onChange={state.handleItemInfoChange}
                 onListAction={state.canEdit ? state.cntxAction : undefined}
@@ -957,10 +933,10 @@ export function ListPageClient({
       {state.isEdit && state.itemSelect.length > 0 && (
         <SelectedItemsActionBar
           selectedItems={state.selectedItems}
-          totalItems={state.displayedItemInfoIds.length}
+          allChecked={allDisplayedSelected}
           canRemove={dynamicListCan(state.list, 'remove')}
           isChecklist={isChecklist(state.list)}
-          onSelectItems={state.handleSelectCheckbox}
+          onSelectItems={(checkAll) => state.handleSelectCheckbox(checkAll, effectiveDisplayedIds)}
           onClearSelection={() => state.setItemSelect([])}
           onToggleField={state.handleSelectedItemsBulkChange}
           onAction={state.setSelectionAction}

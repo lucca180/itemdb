@@ -56,6 +56,7 @@ export function ListContextFilterChip({
   return (
     <Flex
       alignItems="center"
+      flexShrink={0}
       borderRadius="full"
       overflow="hidden"
       fontSize="xs"
@@ -122,6 +123,15 @@ type ListContextFilterBarProps = {
   onSeeAll?: (contextId: number) => void;
   /** Opens the full contexts modal from the overflow "+N more" chip. */
   onOpenModal?: () => void;
+  /** Keep chips on a single non-wrapping line (for horizontal-scroll toolbar rails). */
+  nowrap?: boolean;
+  /** Optional custom active styling for the "All" chip (e.g. normalized list theme color). */
+  allActiveStyle?: {
+    bg: string;
+    hoverBg: string;
+    color: string;
+    borderColor: string;
+  };
 };
 
 /**
@@ -137,6 +147,8 @@ export function ListContextFilterBar({
   onSelect,
   onSeeAll,
   onOpenModal,
+  nowrap = false,
+  allActiveStyle,
 }: ListContextFilterBarProps) {
   const t = useTranslations();
 
@@ -168,15 +180,26 @@ export function ListContextFilterBar({
   return (
     <Flex
       gap={2}
-      flexWrap="wrap"
-      justifyContent={{ base: 'center', md: 'flex-start' }}
+      flexWrap={nowrap ? 'nowrap' : 'wrap'}
+      justifyContent={nowrap ? 'flex-start' : { base: 'center', md: 'flex-start' }}
       alignItems="center"
     >
       <Button
         size="xs"
+        h={nowrap ? '28px' : undefined}
+        flexShrink={0}
         borderRadius="full"
         variant={selectedContextId === null ? 'solid' : 'subtle'}
         aria-pressed={selectedContextId === null}
+        bg={selectedContextId === null && allActiveStyle ? allActiveStyle.bg : undefined}
+        color={selectedContextId === null && allActiveStyle ? allActiveStyle.color : undefined}
+        borderWidth={selectedContextId === null && allActiveStyle ? '1px' : undefined}
+        borderColor={
+          selectedContextId === null && allActiveStyle ? allActiveStyle.borderColor : undefined
+        }
+        _hover={
+          selectedContextId === null && allActiveStyle ? { bg: allActiveStyle.hoverBg } : undefined
+        }
         onClick={() => onSelect(null)}
       >
         {t('Lists.contexts-filter-all')}
@@ -202,7 +225,7 @@ export function ListContextFilterBar({
       })}
 
       {hasOverflow && onOpenModal && (
-        <Button size="xs" borderRadius="full" variant="subtle" onClick={onOpenModal}>
+        <Button size="xs" flexShrink={0} borderRadius="full" variant="subtle" onClick={onOpenModal}>
           {t('Lists.contexts-filter-more', { count: hiddenCount })}
         </Button>
       )}
