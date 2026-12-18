@@ -20,6 +20,7 @@ import { IoClose } from 'react-icons/io5';
 import CustomNumberInput from '@components/Input/CustomNumber';
 import NegCheckbox from '@components/Input/NegCheckbox';
 import { SearchStats, SearchFilters as SearchFiltersType } from '../../types';
+import type { FiltersSource } from '@utils/umami';
 
 type Props = {
   stats?: SearchStats | null;
@@ -27,6 +28,8 @@ type Props = {
   isColorSearch?: boolean;
   onChange?: (newFilters: SearchFiltersType) => void;
   isLists?: boolean;
+  /** where the filters are shown, sent with the section-open event */
+  source: FiltersSource;
 };
 
 const ALL_COLORS = [
@@ -45,6 +48,7 @@ const ALL_COLORS_CODE = ALL_COLORS.map(([hex]) => hex);
 const CUSTOM_COLOR_FALLBACK = '#c4bce4';
 const RANGE_LIMIT = 5;
 const SEARCHABLE_FACET_LIMIT = 15;
+const TYPING_TRACK_DELAY = 1500;
 
 type ChecklistFilter = 'category' | 'type' | 'zone' | 'status';
 type RangeFilter = 'price' | 'rarity' | 'weight' | 'estVal' | 'ncValue';
@@ -53,13 +57,17 @@ type NumberFilter = RangeFilter | ScalarNumberFilter;
 type SelectFilter = 'colorType' | 'mode';
 type FacetEntry = [string, number];
 
+// NegCheckbox cycles include → exclude ('!value') → clear ('')
+const getCheckAction = (newFilter: string) =>
+  !newFilter ? 'clear' : newFilter.startsWith('!') ? 'exclude' : 'include';
+
 const getCustomColorValue = (color: string) =>
   color && !ALL_COLORS_CODE.includes(color.toLowerCase()) ? color : CUSTOM_COLOR_FALLBACK;
 
 const SearchFilters = (props: Props) => {
   const t = useTranslations();
   // onChange destructured so the compiler memoizes the handlers by it, not by the whole props object
-  const { filters, stats, isColorSearch, onChange } = props;
+  const { filters, stats, isColorSearch, onChange, source } = props;
   const [showMoreCat, setShowMoreCat] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState('');
   const categoryInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +97,18 @@ const SearchFilters = (props: Props) => {
     filtersRef.current = filters;
   }, [filters]);
 
+  const trackInput = (data: Record<string, string>) => {
+    window.umami?.track('search-filters-input', { ...data, source });
+  };
+
+  // Number inputs and the category search change on every keystroke: one event per field once
+  // the user stops typing.
+  const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const trackTyping = (key: string, data: Record<string, string>) => {
+    clearTimeout(typingTimers.current[key]);
+    typingTimers.current[key] = setTimeout(() => trackInput(data), TYPING_TRACK_DELAY);
+  };
+
   const updateFilters = (newFilters: SearchFiltersType) => {
     // set right away so two changes before the next render don't overwrite each other
     filtersRef.current = newFilters;
@@ -101,6 +121,8 @@ const SearchFilters = (props: Props) => {
     defaultValue: string
   ) => {
     const current = filtersRef.current;
+    trackInput({ filter: filterType, action: getCheckAction(newFilter), value: defaultValue });
+
     const newFilters = current[filterType].filter(
       (f) => f !== defaultValue && f !== `!${defaultValue}`
     );
@@ -111,11 +133,22 @@ const SearchFilters = (props: Props) => {
   };
 
   const handleColorChange = (newFilter: string) => {
+    // clearing sends '', so the color being cleared is the current one
+    const hex = (newFilter || filtersRef.current.color).replace('!', '').toLowerCase();
+    const name = ALL_COLORS.find(([code]) => code === hex)?.[1] ?? 'custom';
+    trackInput({ filter: 'color', action: getCheckAction(newFilter), value: name });
+
     updateFilters({ ...filtersRef.current, color: newFilter });
   };
 
   const handleNumberChange = (newVal: string, index: number, filterType: NumberFilter) => {
     const current = filtersRef.current;
+    const field = isRangeFilter(filterType) ? (index === 0 ? 'min' : 'max') : 'value';
+    trackTyping(`${filterType}-${field}`, {
+      filter: filterType,
+      field,
+      action: newVal ? 'set' : 'clear',
+    });
 
     if (isRangeFilter(filterType)) {
       const tuple = [...current[filterType]];
@@ -128,6 +161,7 @@ const SearchFilters = (props: Props) => {
   };
 
   const handleSelectChange = (newVal: string, filterType: SelectFilter) => {
+    trackInput({ filter: filterType, action: 'set', value: newVal });
     updateFilters({ ...filtersRef.current, [filterType]: newVal });
   };
 
@@ -228,7 +262,14 @@ const SearchFilters = (props: Props) => {
   ];
 
   return (
-    <Accordion.Root collapsible defaultValue={['category']}>
+    <Accordion.Root
+      collapsible
+      defaultValue={['category']}
+      onValueChange={({ value }) => {
+        // only one section is open at a time; an empty value means it was closed
+        if (value[0]) window.umami?.track('search-filters-section', { section: value[0], source });
+      }}
+    >
       <FilterSection value="category" title={t('General.category')} count={filters.category.length}>
         {isCategorySearchable && (
           <InputGroup
@@ -256,7 +297,10 @@ const SearchFilters = (props: Props) => {
               ref={categoryInputRef}
               placeholder={t('Search.search-categories')}
               value={categoryQuery}
-              onChange={(e) => setCategoryQuery(e.target.value)}
+              onChange={(e) => {
+                setCategoryQuery(e.target.value);
+                trackTyping('category-search', { filter: 'category', action: 'search' });
+              }}
               size="xs"
               variant="subtle"
               bg="blackAlpha.400"
@@ -297,6 +341,7 @@ const SearchFilters = (props: Props) => {
           isVisible={!!stats && Object.keys(stats.category).length > RANGE_LIMIT}
           isExpanded={showMoreCat}
           onToggle={() => {
+            trackInput({ filter: 'category', action: showMoreCat ? 'show-less' : 'show-more' });
             setShowMoreCat((current) => !current);
             setCategoryQuery('');
           }}
@@ -390,7 +435,10 @@ const SearchFilters = (props: Props) => {
         <ShowMoreButton
           isVisible={!!stats && Object.keys(stats.zone_label).length > RANGE_LIMIT}
           isExpanded={showMoreZone}
-          onToggle={() => setShowMoreZone((current) => !current)}
+          onToggle={() => {
+            trackInput({ filter: 'zone', action: showMoreZone ? 'show-less' : 'show-more' });
+            setShowMoreZone((current) => !current);
+          }}
           showLessText={t('Search.show-less')}
           showMoreText={t('Search.show-more')}
         />

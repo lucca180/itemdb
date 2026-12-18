@@ -82,6 +82,7 @@ const SearchFilterModal = (props: SearchFilterModalProps) => {
             </Dialog.CloseTrigger>
             <Dialog.Body>
               <SearchFilters
+                source={source}
                 onChange={handleChange}
                 isLists={isLists}
                 filters={filters}

@@ -62,6 +62,7 @@ const SearchFilterCard = (props: Props) => {
         chakraTitle={{ borderTopRadius: 'md' }}
       >
         <SearchFilters
+          source="search-sidebar"
           onChange={handleChange}
           filters={filters}
           stats={stats}
