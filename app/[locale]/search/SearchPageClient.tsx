@@ -261,10 +261,11 @@ export function SearchPageClient(props: SearchPageClientProps) {
       return;
     }
 
-    const paramsString = queryString.stringify(newParams, {
-      arrayFormat: 'bracket',
-      encode: false,
-    });
+    // Values must be encoded: a raw `#` (color filter `#ff0000`) would start the URL fragment and
+    // drop every filter after it. The `[]` of the keys stay readable.
+    const paramsString = queryString
+      .stringify(newParams, { arrayFormat: 'bracket', strict: false })
+      .replaceAll('%5B%5D=', '[]=');
 
     // Query-only History API: App Router equivalent of Pages `shallow: true`.
     // `router.push` is a real navigation (RSC + action queue). `pathname + query`
