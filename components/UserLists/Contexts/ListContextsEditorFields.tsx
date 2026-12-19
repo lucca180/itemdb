@@ -10,8 +10,6 @@ import {
   IconButton,
   Image,
   Input,
-  Popover,
-  Portal,
   SimpleGrid,
   Stack,
   Switch,
@@ -20,7 +18,7 @@ import {
 } from '@chakra-ui/react';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { LuCheck, LuClipboardPaste, LuPalette, LuSearch, LuX } from 'react-icons/lu';
+import { LuCheck, LuClipboardPaste, LuSearch, LuX } from 'react-icons/lu';
 import type { ItemV2For, ListContext } from '@types';
 import {
   LIST_CONTEXT_COLOR_PATTERN,
@@ -30,6 +28,7 @@ import {
   type ListContextMode,
 } from '@utils/list/listContexts';
 import { contextTextColor } from '@components/UserLists/Contexts/ListContextPopover';
+import { CustomColorPopover } from '@components/Input/CustomColorPopover';
 
 export const LABEL_SWATCHES = [
   '#2f855a',
@@ -81,10 +80,8 @@ export function LabelColorPicker({
   value: string;
   onChange: (hex: string) => void;
 }) {
-  const t = useTranslations();
   const normalized = value.trim().toLowerCase();
   const isPreset = LABEL_SWATCHES.some((hex) => hex === normalized);
-  const validHex = LIST_CONTEXT_COLOR_PATTERN.test(value.trim());
 
   return (
     <HStack gap={2} flexWrap="wrap">
@@ -113,73 +110,12 @@ export function LabelColorPicker({
         );
       })}
 
-      <Popover.Root positioning={{ placement: 'bottom-start' }}>
-        <Popover.Trigger asChild>
-          <Button
-            size="xs"
-            variant="subtle"
-            borderRadius="full"
-            px={2.5}
-            h="28px"
-            borderWidth={!isPreset ? '1px' : undefined}
-            borderColor={!isPreset ? 'whiteAlpha.600' : undefined}
-          >
-            {!isPreset && validHex ? (
-              <Box w="10px" h="10px" borderRadius="full" style={{ background: value }} />
-            ) : (
-              <LuPalette size={13} />
-            )}
-            {t('Lists.contexts-color-custom')}
-          </Button>
-        </Popover.Trigger>
-        <Portal>
-          <Popover.Positioner>
-            <Popover.Content w="230px" bg="gray.800" borderColor="whiteAlpha.200">
-              <Popover.Body p={3}>
-                <Stack gap={2.5}>
-                  <Text fontSize="xs" fontWeight="semibold" color="gray.300">
-                    {t('Lists.contexts-color-custom')}
-                  </Text>
-                  <HStack gap={2}>
-                    <Box
-                      as="label"
-                      w="34px"
-                      h="32px"
-                      borderRadius="md"
-                      overflow="hidden"
-                      borderWidth="1px"
-                      borderColor="whiteAlpha.300"
-                      flexShrink={0}
-                      cursor="pointer"
-                      style={{ background: validHex ? value : '#4a5568' }}
-                    >
-                      <input
-                        type="color"
-                        value={validHex && value.trim().length === 7 ? value.trim() : '#4a5568'}
-                        onChange={(e) => onChange(e.target.value)}
-                        style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-                      />
-                    </Box>
-                    <Input
-                      size="sm"
-                      variant="subtle"
-                      value={value}
-                      maxLength={9}
-                      placeholder="#805ad5"
-                      onChange={(e) => onChange(e.target.value)}
-                    />
-                  </HStack>
-                  {!validHex && (
-                    <Text fontSize="xs" color="red.300">
-                      {t('Lists.contexts-color-invalid')}
-                    </Text>
-                  )}
-                </Stack>
-              </Popover.Body>
-            </Popover.Content>
-          </Popover.Positioner>
-        </Portal>
-      </Popover.Root>
+      <CustomColorPopover
+        value={value}
+        isPreset={isPreset}
+        placeholder="#805ad5"
+        onCommit={onChange}
+      />
     </HStack>
   );
 }
@@ -216,7 +152,6 @@ export function LabelDisplayToggles({
         </Box>
         <Switch.Root
           size="sm"
-          colorPalette="pink"
           checked={showFilter}
           onCheckedChange={({ checked }) => onChange(nextListContextMode(mode, 'filter', checked))}
         >
@@ -245,7 +180,6 @@ export function LabelDisplayToggles({
         </Box>
         <Switch.Root
           size="sm"
-          colorPalette="pink"
           checked={showGroup}
           onCheckedChange={({ checked }) => onChange(nextListContextMode(mode, 'group', checked))}
         >
@@ -388,7 +322,6 @@ export function LabelVisualItemPicker({
             size="xs"
             borderRadius="full"
             variant={filterTab === 'all' ? 'solid' : 'subtle'}
-            colorPalette={filterTab === 'all' ? 'pink' : 'gray'}
             onClick={() => setFilterTab('all')}
           >
             {t('Lists.contexts-items-all', { count: listItems.length })}
@@ -397,7 +330,6 @@ export function LabelVisualItemPicker({
             size="xs"
             borderRadius="full"
             variant={filterTab === 'selected' ? 'solid' : 'subtle'}
-            colorPalette={filterTab === 'selected' ? 'pink' : 'gray'}
             onClick={() => setFilterTab('selected')}
           >
             {t('Lists.contexts-items-selected-tab', { count: selectedIds.length })}
@@ -406,7 +338,6 @@ export function LabelVisualItemPicker({
             size="xs"
             borderRadius="full"
             variant={filterTab === 'unlabeled' ? 'solid' : 'subtle'}
-            colorPalette={filterTab === 'unlabeled' ? 'pink' : 'gray'}
             onClick={() => setFilterTab('unlabeled')}
           >
             {t('Lists.contexts-items-unlabeled', { count: unlabeledCount })}
@@ -590,12 +521,7 @@ export function LabelVisualItemPicker({
               }}
             />
             <HStack justifyContent="space-between" flexWrap="wrap">
-              <Button
-                size="xs"
-                colorPalette="pink"
-                disabled={!pasteText.trim()}
-                onClick={applyPaste}
-              >
+              <Button size="xs" disabled={!pasteText.trim()} onClick={applyPaste}>
                 {t('Lists.contexts-add-items')}
               </Button>
               {pasteFeedback && (

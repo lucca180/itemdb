@@ -395,7 +395,6 @@ export default function ListContextsEditorModal({
               >
                 <Button
                   size="sm"
-                  colorPalette="pink"
                   variant={form.id === null ? 'solid' : 'subtle'}
                   disabled={saving}
                   onClick={() => openForm(emptyForm(), 'details')}
@@ -535,7 +534,7 @@ export default function ListContextsEditorModal({
                   value={activeTab}
                   onValueChange={(e) => setActiveTab(e.value as 'details' | 'items')}
                   variant="line"
-                  colorPalette="pink"
+                  colorPalette="gray"
                   size="sm"
                   display="flex"
                   flexDirection="column"
@@ -752,7 +751,7 @@ export default function ListContextsEditorModal({
                               {t('Lists.contexts-advanced')}
                             </Text>
                             {activeAdvancedCount > 0 && (
-                              <Badge size="xs" colorPalette="pink" variant="subtle">
+                              <Badge size="xs" colorPalette="gray" variant="subtle">
                                 {t('Lists.contexts-advanced-active', {
                                   count: activeAdvancedCount,
                                 })}
@@ -845,13 +844,7 @@ export default function ListContextsEditorModal({
                       {t('Lists.contexts-items-choose', { count: form.itemIids.length })}
                     </Button>
                   )}
-                  <Button
-                    colorPalette="pink"
-                    size="sm"
-                    disabled={!canSave}
-                    loading={saving}
-                    onClick={save}
-                  >
+                  <Button size="sm" disabled={!canSave} loading={saving} onClick={save}>
                     {form.id ? <LuSave /> : <LuPlus />}{' '}
                     {form.id ? t('Lists.contexts-save') : t('Lists.contexts-create')}
                   </Button>

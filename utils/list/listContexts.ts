@@ -14,6 +14,13 @@ export const MAX_LIST_CONTEXTS = 100;
 /** hex (#rgb / #rrggbb / #rrggbbaa), within the `@db.VarChar(9)` column. */
 export const LIST_CONTEXT_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
+/** `UserList.colorHex`: empty is fine (cover or default color), anything else must be a hex color. */
+export const isListColorValid = (value: unknown): boolean => {
+  if (value === null || value === undefined) return true;
+  if (typeof value !== 'string') return false;
+  return !value.trim() || LIST_CONTEXT_COLOR_PATTERN.test(value.trim());
+};
+
 /**
  * Where a context shows. `grouping`: only groups items (no item card corner). `badge`: only the
  * item card corner (no group). The contexts modal and the item page footer show every mode.

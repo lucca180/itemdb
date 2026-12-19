@@ -7,6 +7,7 @@ import prisma from '../../../../../utils/prisma';
 import { slugify } from '../../../../../utils/utils';
 import { ListService } from '@services/ListService';
 import { userListsTag } from '@utils/appCacheTags';
+import { isListColorValid } from '@utils/list/listContexts';
 import { getRandomName } from '@utils/randomName';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { logOfficialListAction } from '@services/OfficialListLogService';
@@ -69,6 +70,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     colorHex,
     official,
     officialTag,
+    sortInfo,
     canBeLinked,
     listUserTag,
     highlight,
@@ -90,9 +92,11 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     if (!['none', 'trading', 'seeking'].includes(purpose))
       return res.status(400).json({ error: 'Bad Request' });
 
+    if (!isListColorValid(colorHex)) return res.status(400).json({ error: 'Invalid colorHex' });
+
     const listName = typeof name === 'string' && name.trim() ? name.trim() : getRandomName();
 
-    let colorHexVar = colorHex;
+    let colorHexVar = colorHex?.trim();
 
     if ((!colorHexVar || colorHexVar === '#000000') && coverURL) {
       const colors = await getImagePalette(coverURL).catch(() => {
@@ -118,6 +122,8 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
         colorHex: colorHexVar,
         official: user.isAdmin ? official : undefined,
         official_tag: user.isAdmin ? officialTag : undefined,
+        sortBy: sortInfo?.sortBy || undefined,
+        sortDir: sortInfo?.sortDir || undefined,
         canBeLinked: canBeLinked ?? true, // create as true by default
         listUserTag: listUserTag ?? null,
         purpose: purpose as 'none' | 'trading' | 'seeking',

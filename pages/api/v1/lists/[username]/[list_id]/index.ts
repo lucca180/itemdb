@@ -4,14 +4,38 @@ import { ListItemInfo } from '../../../../../../types';
 import { CheckAuth } from '../../../../../../utils/googleCloud';
 import prisma from '../../../../../../utils/prisma';
 import { SeriesType } from '@prisma/generated/client';
-import { UTCDate } from '@date-fns/utc';
 import { isFullSyncList, slugify } from '@utils/utils';
 import { ListService, type PutListItemInput } from '@services/ListService';
 import { listMutationCacheTags, userListsTag } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
+import { isListColorValid } from '@utils/list/listContexts';
 import { canEditListInfo } from '@utils/list/listPermissions';
+import { isSeriesDateInputValid, seriesDay, seriesDayToDate } from '@utils/list/seriesDates';
 import { logOfficialListAction } from '@services/OfficialListLogService';
 import { recordSlugChange } from '@utils/slugRedirect';
+
+const INFO_UPDATE_KEYS = [
+  'name',
+  'description',
+  'coverURL',
+  'purpose',
+  'visibility',
+  'colorHex',
+  'official',
+  'sortInfo',
+  'order',
+  'officialTag',
+  'seriesType',
+  'seriesStart',
+  'seriesEnd',
+  'listUserTag',
+  'canBeLinked',
+  'highlight',
+  'highlightText',
+  'groupByContext',
+  'seoTitle',
+  'seoDescription',
+] as const;
 
 export const config = {
   api: {
@@ -226,56 +250,73 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       groupByContext?: boolean;
     };
 
-    const hasInfoUpdate =
-      name ||
-      description ||
-      coverURL ||
-      purpose ||
-      visibility ||
-      colorHex ||
-      official ||
-      sortInfo ||
-      order ||
-      officialTag ||
-      seriesType ||
-      seriesStart ||
-      seriesEnd ||
-      listUserTag ||
-      canBeLinked ||
-      highlight ||
-      highlightText ||
-      typeof groupByContext === 'boolean';
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const hasInfoUpdate = INFO_UPDATE_KEYS.some((key) => key in body && body[key] !== undefined);
 
     if (hasInfoUpdate) {
       // official lists: curators can manage items (handled above), but not the list itself
       if (!canEditListInfo({ official: list.official, ownerId: list.user_id }, user))
         return res.status(403).json({ error: 'Official lists can only be edited by admins' });
 
+      if (visibility !== undefined && !['public', 'private', 'unlisted'].includes(visibility)) {
+        return res.status(400).json({ error: 'Invalid visibility' });
+      }
+
+      if (purpose !== undefined && !['none', 'trading', 'seeking'].includes(purpose)) {
+        return res.status(400).json({ error: 'Invalid purpose' });
+      }
+
+      if (!isListColorValid(colorHex)) {
+        return res.status(400).json({ error: 'Invalid colorHex' });
+      }
+
+      const trimmedName = typeof name === 'string' ? name.trim() : undefined;
+      if (name !== undefined && !trimmedName) {
+        return res.status(400).json({ error: 'List name cannot be empty' });
+      }
+
       // official-only fields are admin-only on any list
       const isAdmin = !!user.isAdmin;
       const nextOfficial = isAdmin && typeof official !== 'undefined' ? official : list.official;
 
-      let colorHexVar = colorHex;
+      const hasListUserTag = 'listUserTag' in body && body.listUserTag !== undefined;
+      const hasSeriesType = 'seriesType' in body && body.seriesType !== undefined;
+      const hasSeriesStart = 'seriesStart' in body && body.seriesStart !== undefined;
+      const hasSeriesEnd = 'seriesEnd' in body && body.seriesEnd !== undefined;
+
+      if (isAdmin) {
+        if (hasSeriesStart && !isSeriesDateInputValid(seriesStart)) {
+          return res.status(400).json({ error: 'Invalid seriesStart date' });
+        }
+        if (hasSeriesEnd && !isSeriesDateInputValid(seriesEnd)) {
+          return res.status(400).json({ error: 'Invalid seriesEnd date' });
+        }
+      }
+
+      let colorHexVar = colorHex?.trim();
 
       if ((!colorHexVar || colorHexVar === '#000000') && coverURL) {
-        const colors = await getImagePalette(coverURL);
-        colorHexVar = colors.vibrant.hex;
+        const colors = await getImagePalette(coverURL).catch(() => null);
+        colorHexVar = colors?.vibrant.hex ?? colorHexVar;
       }
 
       let slug = list.slug;
       // update slug
-      if ((name && slugify(name) !== list.slug) || list.official !== nextOfficial) {
-        if (/^\d+$/.test(name ?? list.name)) {
+      if ((trimmedName && slugify(trimmedName) !== list.slug) || list.official !== nextOfficial) {
+        if (/^\d+$/.test(trimmedName ?? list.name)) {
           return res.status(400).json({ error: 'List name cannot be a number' });
         }
 
         slug = await createListSlug(
-          name ?? list.name,
+          trimmedName ?? list.name,
           list.user_id,
           nextOfficial,
           list.internal_id
         );
       }
+
+      const startDay = hasSeriesStart ? seriesDay(seriesStart) : null;
+      const endDay = hasSeriesEnd ? seriesDay(seriesEnd) : null;
 
       await prisma.$transaction(async (tx) => {
         await tx.userList.update({
@@ -283,7 +324,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
             internal_id: Number(list_id),
           },
           data: {
-            name,
+            name: trimmedName,
             description,
             updatedAt: new Date(),
             cover_url: coverURL,
@@ -295,15 +336,20 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
             official_tag: isAdmin ? officialTag : undefined,
             sortBy: sortInfo?.sortBy,
             sortDir: sortInfo?.sortDir,
-            listUserTag: listUserTag ?? null,
+            listUserTag: hasListUserTag ? listUserTag?.trim() || null : undefined,
             canBeLinked: canBeLinked ?? undefined,
             ...(isAdmin
               ? {
-                  seriesType: seriesType === 'none' ? null : (seriesType as SeriesType),
-                  seriesStart: seriesStart
-                    ? new UTCDate(new UTCDate(seriesStart).setHours(18))
-                    : null,
-                  seriesEnd: seriesEnd ? new UTCDate(new UTCDate(seriesEnd).setHours(18)) : null,
+                  ...(hasSeriesType
+                    ? {
+                        seriesType:
+                          seriesType === 'none' || !seriesType ? null : (seriesType as SeriesType),
+                      }
+                    : {}),
+                  ...(hasSeriesStart
+                    ? { seriesStart: startDay ? seriesDayToDate(startDay) : null }
+                    : {}),
+                  ...(hasSeriesEnd ? { seriesEnd: endDay ? seriesDayToDate(endDay) : null } : {}),
                 }
               : {}),
             slug: slug,

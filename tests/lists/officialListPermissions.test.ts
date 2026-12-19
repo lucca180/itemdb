@@ -6,6 +6,7 @@ const prismaMock = vi.hoisted(() => ({
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
+    create: vi.fn(),
     update: vi.fn(),
     deleteMany: vi.fn(),
     count: vi.fn(),
@@ -315,5 +316,186 @@ describe('POST /api/v1/lists/[username]/[list_id]/dynamic', () => {
 
     expect(res.statusCode).toBe(403);
     expect(prismaMock.userList.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/lists/[username]', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  test('saves sortBy and sortDir from sortInfo when creating a list', async () => {
+    checkAuthMock.mockResolvedValue({ user: CURATOR });
+    prismaMock.userList.findFirst.mockResolvedValue(null);
+    prismaMock.userList.create.mockResolvedValue({
+      ...personalList,
+      sortBy: 'price',
+      sortDir: 'desc',
+    });
+    const res = mockRes();
+
+    await listsHandle(
+      req(
+        'POST',
+        { username: 'curator' },
+        {
+          name: 'My Priced List',
+          purpose: 'none',
+          visibility: 'public',
+          sortInfo: { sortBy: 'price', sortDir: 'desc' },
+        }
+      ),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(prismaMock.userList.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          sortBy: 'price',
+          sortDir: 'desc',
+        }),
+      })
+    );
+  });
+});
+
+describe('list color validation', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const createBody = { name: 'My List', purpose: 'none', visibility: 'public' };
+
+  test.each(['#12', 'FF6900', 'red', 123])(
+    'rejects %j when creating and updating',
+    async (colorHex) => {
+      checkAuthMock.mockResolvedValue({ user: CURATOR });
+      prismaMock.userList.findUnique.mockResolvedValue(personalList);
+
+      const createRes = mockRes();
+      await listsHandle(
+        req('POST', { username: 'curator' }, { ...createBody, colorHex }),
+        createRes
+      );
+      expect(createRes.statusCode).toBe(400);
+      expect(prismaMock.userList.create).not.toHaveBeenCalled();
+
+      const updateRes = mockRes();
+      await listHandle(
+        req('POST', { username: 'curator', list_id: '20' }, { colorHex }),
+        updateRes
+      );
+      expect(updateRes.statusCode).toBe(400);
+      expect(prismaMock.userList.update).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each([
+    [' #FF6900 ', '#FF6900'],
+    ['#fff', '#fff'],
+    ['', ''],
+  ])('saves %j as %j when creating and updating', async (colorHex, saved) => {
+    checkAuthMock.mockResolvedValue({ user: CURATOR });
+    prismaMock.userList.findUnique.mockResolvedValue(personalList);
+    prismaMock.userList.findMany.mockResolvedValue([]);
+    prismaMock.userList.create.mockResolvedValue(personalList);
+
+    const createRes = mockRes();
+    await listsHandle(req('POST', { username: 'curator' }, { ...createBody, colorHex }), createRes);
+    expect(createRes.statusCode).toBe(200);
+    expect(prismaMock.userList.create.mock.calls[0][0].data.colorHex).toBe(saved);
+
+    const updateRes = mockRes();
+    await listHandle(req('POST', { username: 'curator', list_id: '20' }, { colorHex }), updateRes);
+    expect(updateRes.statusCode).toBe(200);
+    expect(prismaMock.userList.update.mock.calls[0][0].data.colorHex).toBe(saved);
+  });
+});
+
+describe('POST /api/v1/lists/[username]/[list_id] info validation & partial updates', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  test('runs update for falsy values (canBeLinked: false) without wiping omitted fields', async () => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findUnique.mockResolvedValue(officialList);
+    const res = mockRes();
+
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '10' }, { canBeLinked: false }),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(prismaMock.userList.update).toHaveBeenCalledOnce();
+    const updateData = prismaMock.userList.update.mock.calls[0][0].data;
+    expect(updateData.canBeLinked).toBe(false);
+    expect(updateData.listUserTag).toBeUndefined();
+    expect('seriesStart' in updateData).toBe(false);
+    expect('seriesEnd' in updateData).toBe(false);
+  });
+
+  test('clears listUserTag to null when sent as empty string', async () => {
+    checkAuthMock.mockResolvedValue({ user: CURATOR });
+    prismaMock.userList.findUnique.mockResolvedValue(personalList);
+    const res = mockRes();
+
+    await listHandle(req('POST', { username: 'curator', list_id: '20' }, { listUserTag: '' }), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(prismaMock.userList.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ listUserTag: null }),
+      })
+    );
+  });
+
+  test('rejects invalid visibility, purpose, or malformed series dates', async () => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findUnique.mockResolvedValue(officialList);
+
+    const badVis = mockRes();
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '10' }, { visibility: 'secret' }),
+      badVis
+    );
+    expect(badVis.statusCode).toBe(400);
+
+    const badPurpose = mockRes();
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '10' }, { purpose: 'buying' }),
+      badPurpose
+    );
+    expect(badPurpose.statusCode).toBe(400);
+
+    const badDate = mockRes();
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '10' }, { seriesStart: '2026-99-99' }),
+      badDate
+    );
+    expect(badDate.statusCode).toBe(400);
+    expect(prismaMock.userList.update).not.toHaveBeenCalled();
+  });
+
+  test('trims list name and rejects numeric-only names with surrounding spaces', async () => {
+    checkAuthMock.mockResolvedValue({ user: CURATOR });
+    prismaMock.userList.findUnique.mockResolvedValue(personalList);
+
+    const numericRes = mockRes();
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '20' }, { name: '  12345  ' }),
+      numericRes
+    );
+    expect(numericRes.statusCode).toBe(400);
+    expect(prismaMock.userList.update).not.toHaveBeenCalled();
+
+    prismaMock.userList.findFirst.mockResolvedValue(null);
+    const trimmedRes = mockRes();
+    await listHandle(
+      req('POST', { username: 'curator', list_id: '20' }, { name: '  Clean Name  ' }),
+      trimmedRes
+    );
+    expect(trimmedRes.statusCode).toBe(200);
+    expect(prismaMock.userList.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ name: 'Clean Name' }),
+      })
+    );
   });
 });
