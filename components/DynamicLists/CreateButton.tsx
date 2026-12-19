@@ -55,7 +55,7 @@ export const CreateDynamicListButton = (props: CreateDynamicListButtonProps) => 
       )}
       {isMobile && (
         <Button
-          variant="solid"
+          variant="subtle"
           // textAlign={'center'}
           colorPalette="orange"
           size="sm"

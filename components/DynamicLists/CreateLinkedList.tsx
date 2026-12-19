@@ -54,7 +54,7 @@ export const CreateLinkedListButton = (props: CreateLinkedListButtonProps) => {
         </Button>
       ) : (
         <Button
-          variant={!isImport ? ['solid', 'ghost'] : 'solid'}
+          variant={!isImport ? ['subtle', 'ghost'] : 'subtle'}
           loading={isLoading}
           textAlign={'center'}
           colorPalette="orange"
