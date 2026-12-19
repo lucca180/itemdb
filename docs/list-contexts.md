@@ -8,8 +8,9 @@ special inside that list (e.g. "Bonus 3" or "Completion prize") when the single
 - A context belongs to **one list** and can include **many of its items**.
 - An item can be in **many contexts** of the same list.
 - Contexts are independent of `highlight`, which is unchanged.
-- **For now, only official lists show contexts.** The API still accepts contexts on
-  other lists (owners can write them), but their pages neither load nor show them.
+- **All non-search lists load and show contexts (presented as "Labels" / "Etiquetas" in the UI).**
+  Search-backed dynamic lists (`dynamicType === 'search'`) have no `ListItems` rows, so they skip
+  labels. On the item page, only official list cards render label footers.
 
 ---
 
@@ -159,9 +160,9 @@ Write routes need the numeric `list_id`. The `username` segment is not checked.
 | Item page | `loadItemListContexts(iid, listIds)` in `app/_components/Item/loadUtils.ts` | `'use cache'`, the item's `lists` section tag, `cacheLife('itemSection')` |
 
 The list page uses the `full-owner` tag when the viewer can see hidden items, so
-an owner's entry is never served to other viewers. It skips the query for lists
-that are not official. The item page only loads contexts when the item has
-official lists.
+an owner's entry is never served to other viewers. It skips the query for
+search-backed dynamic lists (`dynamicType === 'search'`). The item page only loads
+contexts when the item has official lists.
 
 ---
 
@@ -173,13 +174,14 @@ official lists.
   `useItemListContexts(iid)`, and `EditableItemCard` passes them to the
   `ItemCardV2` `corner` slot.
 - A row above the items holds:
-  - **"Contexts (N)"**, which opens `ListContextsModal` with every context and
-    its items. This button appears when the list has contexts.
-  - **"Manage contexts"**, which opens `ListContextsEditorModal`. This button
-    appears on official lists for viewers who pass `canEditListInfo` (admins).
-  - **"Group by context"**, a switch hidden in edit mode. It starts from the list's
-    `UserList.groupByContext` (default `false`), which is set by "Group by context
-    by default?" in the edit list modal (official lists only). A visitor's switch
+  - **"Labels (N)"**, which opens `ListContextsModal` with every label and
+    its items. This button appears when the list has labels.
+  - **"Manage labels"**, which opens `ListContextsEditorModal`. This button
+    appears on any non-search list for viewers who pass `canEditListInfo`
+    (admins on official lists, owners on their own lists).
+  - **"Group by label"**, a switch hidden in edit mode. It starts from the list's
+    `UserList.groupByContext` (default `false`), which is set by "Group by label
+    by default?" in the edit list modal (any non-search list). A visitor's switch
     is not saved.
 - After a save, the editor updates the page state directly, without a reload.
 
@@ -216,23 +218,22 @@ The popover lists every context of the item: badge, title, markdown details
 
 ### Editor (`ListContextsEditorModal`)
 
-The editor is full-screen and styled like `/admin/price-markers`. It has three columns: the
-context list, the form (with a live card preview), and the item picker.
+In the UI, contexts are presented as **Labels** (*Etiquetas* in PT). The editor is a two-pane
+master-detail modal (`ListContextsEditorModal` + `ListContextsEditorFields`): a draggable sidebar
+of existing labels on the left, and a canvas with **Details** and **Items** tabs on the right.
 
-- **Pick tab:** search by name and toggle items. Each item shows the other
-  contexts it already has.
-- **Paste tab:** one entry per line or comma-separated, matched against list items
-  by `Items.internal_id` or by exact name (case-insensitive). Entries that don't
-  match are listed back.
-- **Order:** drag a context by its handle (`@dnd-kit`, mouse, touch or keyboard).
-  The new order is saved right away with the `PATCH` route, and the change is
-  undone if the request fails.
-- **Series dates** (`ListContextSeriesDatesFields`, only when the list has a
-  `seriesType`): don't change (default), fill empty, overwrite or clear. It shows the
-  dates the items have now and how many will change. "Fill empty" starts from the date
-  most of the dated items have. It goes back to "don't change" after each save, and is
-  disabled while the page has unsaved item edits. The response's `itemDates` update the
-  page state.
+- **Details tab:** label name (with purpose-aware placeholders, quick ideas, and a non-blocking
+  warning when a label name looks like the opposite of a `trading`/`seeking` list), swatch + custom
+  color picker, optional description/note (with a live detail preview), and two switches (filter
+  chip / group section) mapped to `mode` via `nextListContextMode`.
+- **Advanced options** (collapsed by default): optional full detail `title` and **Series dates**
+  (`ListContextSeriesDatesFields`, only when the list has a `seriesType` — don't change, fill empty,
+  overwrite or clear; resets after each save and is disabled while the page has unsaved item edits).
+- **Items tab:** visual item grid with search, `All` / `Selected` / `Unlabeled` filters, badges for
+  other labels already on each item, and a collapsible **Paste multiple names** box (one entry per
+  line or comma-separated, matched by `Items.internal_id` or exact name, case-insensitive).
+- **Order:** drag a label by its handle (`@dnd-kit`, mouse, touch or keyboard). The new order is
+  saved right away with the `PATCH` route, and the change is undone if the request fails.
 - Delete asks for a second click to confirm.
 
 ### Item page (`ItemOfficialList.tsx`)

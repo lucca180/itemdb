@@ -4,36 +4,34 @@ import {
   Badge,
   Box,
   Button,
-  Center,
-  Checkbox,
   CloseButton,
+  Collapsible,
   Dialog,
   Field,
   Flex,
-  Heading,
   HStack,
   IconButton,
-  Image,
   Input,
-  NativeSelect,
   Portal,
-  SimpleGrid,
   Stack,
   Tabs,
   Text,
   Textarea,
 } from '@chakra-ui/react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import axios from 'axios';
 import { useTranslations } from 'next-intl';
 import {
+  LuChevronDown,
   LuGripVertical,
-  LuListPlus,
-  LuPencil,
+  LuInfo,
+  LuLayoutGrid,
   LuPlus,
   LuSave,
+  LuSlidersHorizontal,
+  LuSparkles,
   LuTrash2,
-  LuX,
+  LuTriangleAlert,
 } from 'react-icons/lu';
 import {
   DndContext,
@@ -60,26 +58,27 @@ import {
   MAX_LIST_CONTEXT_BADGE_LENGTH,
   MAX_LIST_CONTEXT_DESCRIPTION_LENGTH,
   MAX_LIST_CONTEXT_TITLE_LENGTH,
-  LIST_CONTEXT_MODES,
-  contextShowsBadge,
+  detectLabelPurposeMismatch,
   groupContextsByItem,
   type ListContextFields,
   type ListContextItemDates,
-  type ListContextMode,
   type ListContextSaveResponse,
 } from '@utils/list/listContexts';
-import {
-  ListContextPanel,
-  contextTextColor,
-} from '@components/UserLists/Contexts/ListContextPopover';
+import { ListContextPanel } from '@components/UserLists/Contexts/ListContextPopover';
 import { ListContextFilterChip } from '@components/UserLists/Contexts/ListContextFilterBar';
 import {
   ListContextSeriesDatesFields,
   emptySeriesDatesForm,
   resolveSeriesDatesForm,
 } from '@components/UserLists/Contexts/ListContextSeriesDatesFields';
-
-const SWATCHES = ['#2f855a', '#b7791f', '#805ad5', '#2b6cb0', '#c53030', '#c05621', '#4a5568'];
+import {
+  LABEL_SWATCHES,
+  LabelColorPicker,
+  LabelDisplayToggles,
+  LabelVisualItemPicker,
+  QUICK_IDEAS_BY_KIND,
+  type LabelSuggestionKind,
+} from '@components/UserLists/Contexts/ListContextsEditorFields';
 
 type Form = { id: number | null; badgeText: string; title: string; description: string } & Pick<
   ListContextFields,
@@ -91,7 +90,7 @@ const emptyForm = (): Form => ({
   badgeText: '',
   title: '',
   description: '',
-  color: SWATCHES[0],
+  color: LABEL_SWATCHES[0],
   mode: 'both',
   itemIids: [],
 });
@@ -121,7 +120,7 @@ export type ListContextsEditorModalProps = {
   onClose: () => void;
 };
 
-/** Create, edit and delete the contexts of a list (modelled on /admin/price-markers). */
+/** Create, edit, reorder and delete the labels (contexts) of a list. */
 export default function ListContextsEditorModal({
   list,
   contexts,
@@ -135,11 +134,10 @@ export default function ListContextsEditorModal({
 }: ListContextsEditorModalProps) {
   const t = useTranslations();
   const toast = useToast();
-  const [form, setForm] = useState<Form>(emptyForm);
+  const [form, setForm] = useState<Form>(() => (contexts[0] ? toForm(contexts[0]) : emptyForm()));
+  const [activeTab, setActiveTab] = useState<'details' | 'items'>('details');
   const [datesForm, setDatesForm] = useState(emptySeriesDatesForm);
-  const [search, setSearch] = useState('');
-  const [pasteText, setPasteText] = useState('');
-  const [notFound, setNotFound] = useState<string[]>([]);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
 
@@ -149,7 +147,10 @@ export default function ListContextsEditorModal({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const apiBase = `/api/v1/lists/${list.official ? 'official' : list.owner.username}/${list.internal_id}/contexts`;
+  const apiBase = `/api/v1/lists/${list.official ? 'official' : list.owner.username || 'user'}/${list.internal_id}/contexts`;
+  const listPurpose = list.official ? 'none' : list.purpose;
+  const suggestionKind: LabelSuggestionKind = list.official ? 'official' : list.purpose;
+  const quickIdeas = QUICK_IDEAS_BY_KIND[suggestionKind];
 
   const listItems = useMemo(
     () =>
@@ -167,47 +168,24 @@ export default function ListContextsEditorModal({
 
   const datesState = resolveSeriesDatesForm(datesForm, formRows);
 
-  /** Opens a context (or a new one); the dates form never carries over. */
-  const openForm = (next: Form) => {
+  const otherLabelsByItem = useMemo(() => {
+    const grouped = groupContextsByItem(contexts);
+    const filtered = new Map<number, ListContext[]>();
+    for (const [iid, listContexts] of grouped.entries()) {
+      filtered.set(
+        iid,
+        listContexts.filter((ctx) => ctx.internal_id !== form.id)
+      );
+    }
+    return filtered;
+  }, [contexts, form.id]);
+
+  /** Opens an existing label or a fresh form; series dates never carry over. */
+  const openForm = (next: Form, tab?: 'details' | 'items') => {
     setForm(next);
     setDatesForm(emptySeriesDatesForm());
-  };
-
-  const contextsByItem = useMemo(() => groupContextsByItem(contexts), [contexts]);
-
-  const query = search.trim().toLowerCase();
-  const filtered = query
-    ? listItems.filter((item) => item.name.toLowerCase().includes(query))
-    : listItems;
-
-  const toggleItem = (iid: number) =>
-    setForm((prev) => ({
-      ...prev,
-      itemIids: prev.itemIids.includes(iid)
-        ? prev.itemIids.filter((x) => x !== iid)
-        : [...prev.itemIids, iid],
-    }));
-
-  const addPasted = () => {
-    const tokens = pasteText
-      .split(/[\n,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const missing: string[] = [];
-    const found: number[] = [];
-
-    tokens.forEach((token) => {
-      const match = listItems.find(
-        (item) =>
-          String(item.internal_id) === token || item.name.toLowerCase() === token.toLowerCase()
-      );
-      if (match) found.push(match.internal_id);
-      else missing.push(token);
-    });
-
-    setForm((prev) => ({ ...prev, itemIids: [...new Set([...prev.itemIids, ...found])] }));
-    setNotFound(missing);
-    if (!missing.length) setPasteText('');
+    setConfirmDelete(null);
+    if (tab) setActiveTab(tab);
   };
 
   const showError = (err: unknown) => {
@@ -253,19 +231,19 @@ export default function ListContextsEditorModal({
     if (groupByContextEnabled) onGroupByContextEnabled?.();
 
     toast({ id: 'list-contexts-saved', title: t('Lists.contexts-saved'), status: 'success' });
-    openForm(emptyForm());
+    openForm(toForm(context));
   };
 
-  const remove = async (context: ListContext) => {
-    if (confirmDelete !== context.internal_id) {
-      setConfirmDelete(context.internal_id);
+  const remove = async (id: number) => {
+    if (confirmDelete !== id) {
+      setConfirmDelete(id);
       return;
     }
 
     setSaving(true);
     let deleted = false;
     try {
-      await axios.delete(`${apiBase}/${context.internal_id}`);
+      await axios.delete(`${apiBase}/${id}`);
       deleted = true;
     } catch (err) {
       showError(err);
@@ -274,12 +252,15 @@ export default function ListContextsEditorModal({
     setSaving(false);
     if (!deleted) return;
 
-    onContextsChange(contexts.filter((ctx) => ctx.internal_id !== context.internal_id));
-    if (form.id === context.internal_id) openForm(emptyForm());
+    const remaining = contexts.filter((ctx) => ctx.internal_id !== id);
+    onContextsChange(remaining);
+    if (form.id === id) {
+      openForm(remaining[0] ? toForm(remaining[0]) : emptyForm(), 'details');
+    }
     toast({ id: 'list-contexts-deleted', title: t('Lists.contexts-deleted'), status: 'success' });
   };
 
-  // saved right away; the order also decides which context leads an item's corner
+  // saved right away; the order also decides which label leads filter chips and groups
   const reorder = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
 
@@ -318,14 +299,36 @@ export default function ListContextsEditorModal({
 
   const validColor = LIST_CONTEXT_COLOR_PATTERN.test(form.color.trim());
   const canSave = !!form.badgeText.trim() && validColor && datesState.isValid && !saving;
+  const purposeMismatch = detectLabelPurposeMismatch(listPurpose, form.badgeText);
+
+  const isDirty = useMemo(() => {
+    if (!form.id) return !!form.badgeText.trim() || form.itemIids.length > 0;
+    const original = contexts.find((ctx) => ctx.internal_id === form.id);
+    if (!original) return true;
+    const sameItems =
+      original.itemIids.length === form.itemIids.length &&
+      original.itemIids.every((iid) => form.itemIids.includes(iid));
+    return (
+      original.badgeText !== form.badgeText ||
+      (original.title ?? '') !== form.title ||
+      (original.description ?? '') !== form.description ||
+      original.color !== form.color ||
+      original.mode !== form.mode ||
+      !sameItems ||
+      (!!list.seriesType && datesForm.mode !== 'keep')
+    );
+  }, [form, contexts, list.seriesType, datesForm.mode]);
+
+  const activeAdvancedCount =
+    (form.title.trim() ? 1 : 0) + (list.seriesType && datesForm.mode !== 'keep' ? 1 : 0);
 
   const previewContext: ListContext = {
     internal_id: form.id ?? -1,
     list_id: list.internal_id,
-    badgeText: form.badgeText || '…',
-    title: form.title || null,
-    description: form.description || null,
-    color: validColor ? form.color : SWATCHES[0],
+    badgeText: form.badgeText.trim() || t('Lists.contexts-badge'),
+    title: form.title.trim() || null,
+    description: form.description.trim() || null,
+    color: validColor ? form.color.trim() : LABEL_SWATCHES[0],
     order: 0,
     mode: form.mode,
     createdAt: '',
@@ -333,45 +336,122 @@ export default function ListContextsEditorModal({
     itemIids: form.itemIids,
   };
 
+  const purposeLabel =
+    listPurpose === 'trading'
+      ? t('Lists.contexts-purpose-trading')
+      : t('Lists.contexts-purpose-seeking');
+
   return (
     <Dialog.Root
       open
       onOpenChange={(e) => !e.open && onClose()}
-      size="full"
+      size={{ base: 'full', md: 'xl' }}
       scrollBehavior="inside"
     >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content bg="gray.800">
-            <Dialog.Header>
-              <Dialog.Title>{t('Lists.contexts-manage')}</Dialog.Title>
+          <Dialog.Content
+            bg="gray.800"
+            maxW={{ md: '960px' }}
+            h={{ md: 'min(720px, 88vh)' }}
+            borderRadius={{ md: 'l3' }}
+          >
+            <Dialog.Header borderBottomWidth="1px" borderColor="whiteAlpha.100" py={3}>
+              <HStack gap={2} pr={8} flexWrap="wrap">
+                <Dialog.Title>{t('Lists.contexts-editor-title')}</Dialog.Title>
+                <Badge size="xs" variant="subtle" colorPalette="gray">
+                  {contexts.length}
+                </Badge>
+                {listPurpose !== 'none' && (
+                  <Badge
+                    size="xs"
+                    variant="outline"
+                    colorPalette={listPurpose === 'trading' ? 'blue' : 'purple'}
+                  >
+                    {t('Lists.contexts-purpose-badge', { purpose: purposeLabel })}
+                  </Badge>
+                )}
+              </HStack>
             </Dialog.Header>
-            {/* lg+: the columns fill the screen and scroll on their own */}
-            <Dialog.Body display={{ lg: 'flex' }} flexDirection="column" minH={0}>
-              <SimpleGrid
-                columns={{ base: 1, lg: 3 }}
-                gap={5}
-                flex={{ lg: '1' }}
-                minH={{ lg: 0 }}
-                gridTemplateRows={{ lg: 'minmax(0, 1fr)' }}
+
+            <Dialog.Body
+              p={0}
+              display="flex"
+              flexDirection={{ base: 'column', md: 'row' }}
+              minH={0}
+            >
+              {/* Left slim sidebar */}
+              <Stack
+                w={{ base: '100%', md: '250px' }}
+                flexShrink={0}
+                borderRightWidth={{ md: '1px' }}
+                borderBottomWidth={{ base: '1px', md: '0' }}
+                borderColor="whiteAlpha.100"
+                bg="blackAlpha.300"
+                p={3}
+                gap={2.5}
+                minH={0}
               >
-                {/* existing contexts */}
-                <Stack gap={2} bg="blackAlpha.400" borderRadius="md" p={3} minH={0}>
-                  <Button size="sm" colorPalette="pink" onClick={() => openForm(emptyForm())}>
-                    <LuPlus /> {t('Lists.contexts-new')}
-                  </Button>
-                  {!contexts.length && (
-                    <Center minH="80px">
-                      <Text color="gray.400">{t('Lists.contexts-empty')}</Text>
-                    </Center>
-                  )}
-                  {contexts.length > 1 && (
-                    <Text fontSize="xs" color="gray.400">
-                      {t('Lists.contexts-reorder-help')}
-                    </Text>
-                  )}
-                  <Stack gap={2} minH={0} overflowY={{ lg: 'auto' }} pr={1}>
+                <Button
+                  size="sm"
+                  colorPalette="pink"
+                  variant={form.id === null ? 'solid' : 'subtle'}
+                  disabled={saving}
+                  onClick={() => openForm(emptyForm(), 'details')}
+                >
+                  <LuPlus /> {t('Lists.contexts-new')}
+                </Button>
+
+                {contexts.length > 1 && (
+                  <Text fontSize="11px" color="gray.500">
+                    {t('Lists.contexts-reorder-short')}
+                  </Text>
+                )}
+
+                <Box
+                  overflowY="auto"
+                  maxH={{ base: '140px', md: 'none' }}
+                  flex={{ md: '1' }}
+                  minH={0}
+                >
+                  {!contexts.length ? (
+                    <Stack gap={2.5} py={3} px={1}>
+                      <Text fontSize="xs" color="gray.400">
+                        {t('Lists.contexts-empty-hint')}
+                      </Text>
+                      <Stack gap={1.5}>
+                        <Text fontSize="11px" color="gray.500" fontWeight="semibold">
+                          {t('Lists.contexts-quick-ideas')}
+                        </Text>
+                        <Flex gap={1.5} flexWrap="wrap">
+                          {quickIdeas.map((idea) => (
+                            <Button
+                              key={idea.label}
+                              size="2xs"
+                              variant="subtle"
+                              borderRadius="full"
+                              disabled={saving}
+                              onClick={() =>
+                                openForm(
+                                  { ...emptyForm(), badgeText: idea.label, color: idea.color },
+                                  'details'
+                                )
+                              }
+                            >
+                              <Box
+                                w="7px"
+                                h="7px"
+                                borderRadius="full"
+                                style={{ background: idea.color }}
+                              />
+                              {idea.label}
+                            </Button>
+                          ))}
+                        </Flex>
+                      </Stack>
+                    </Stack>
+                  ) : (
                     <DndContext
                       sensors={sensors}
                       collisionDetection={closestCenter}
@@ -382,362 +462,403 @@ export default function ListContextsEditorModal({
                         strategy={verticalListSortingStrategy}
                         disabled={saving}
                       >
-                        {contexts.map((context) => (
-                          <SortableContextRow
-                            key={context.internal_id}
-                            id={context.internal_id}
-                            dragLabel={t('Lists.contexts-drag', { badge: context.badgeText })}
-                            dragDisabled={saving || contexts.length < 2}
-                            bg={
-                              form.id === context.internal_id ? 'whiteAlpha.200' : 'blackAlpha.300'
-                            }
-                          >
-                            <Badge
-                              style={{ backgroundColor: context.color }}
-                              color={contextTextColor(context.color)}
-                              maxW="140px"
-                              truncate
-                              textTransform="none"
-                            >
-                              {context.badgeText}
-                            </Badge>
-                            {context.mode !== 'both' && (
-                              <Badge size="sm" variant="outline" textTransform="none">
-                                {t(`Lists.contexts-mode-${context.mode}-short`)}
-                              </Badge>
-                            )}
-                            <Text fontSize="xs" color="gray.400" flex="1">
-                              {confirmDelete === context.internal_id
-                                ? t('Lists.contexts-delete-confirm')
-                                : t('Lists.contexts-item-count', {
-                                    count: context.itemIids.length,
-                                  })}
-                            </Text>
-                            <IconButton
-                              aria-label={t('Lists.contexts-editing', { badge: context.badgeText })}
-                              size="xs"
-                              variant="ghost"
+                        <Stack gap={1}>
+                          {contexts.map((context) => (
+                            <SortableSidebarRow
+                              key={context.internal_id}
+                              context={context}
+                              selected={form.id === context.internal_id}
+                              dragLabel={t('Lists.contexts-drag', { badge: context.badgeText })}
+                              dragDisabled={saving || contexts.length < 2}
                               disabled={saving}
-                              onClick={() => {
-                                setConfirmDelete(null);
-                                openForm(toForm(context));
-                              }}
-                            >
-                              <LuPencil />
-                            </IconButton>
-                            <IconButton
-                              aria-label={t('General.delete')}
-                              size="xs"
-                              variant={confirmDelete === context.internal_id ? 'solid' : 'ghost'}
-                              colorPalette="red"
-                              disabled={saving}
-                              onClick={() => remove(context)}
-                            >
-                              <LuTrash2 />
-                            </IconButton>
-                          </SortableContextRow>
-                        ))}
+                              onSelect={() => openForm(toForm(context))}
+                            />
+                          ))}
+                        </Stack>
                       </SortableContext>
                     </DndContext>
-                  </Stack>
-                </Stack>
+                  )}
+                </Box>
+              </Stack>
 
-                {/* form */}
-                <Stack
-                  gap={4}
-                  bg="blackAlpha.400"
-                  borderRadius="md"
-                  p={3}
-                  overflowY={{ lg: 'auto' }}
+              {/* Right spacious editor canvas */}
+              <Flex flex="1" minW={0} minH={0} direction="column">
+                {/* Canvas header with live chip preview + delete */}
+                <Flex
+                  px={4}
+                  py={3}
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap={3}
+                  flexWrap="wrap"
+                  borderBottomWidth="1px"
+                  borderColor="whiteAlpha.100"
+                  bg="blackAlpha.200"
                 >
-                  <Heading size="sm">
-                    {form.id
-                      ? t('Lists.contexts-editing', { badge: form.badgeText })
-                      : t('Lists.contexts-new')}
-                  </Heading>
-                  <Field.Root required>
-                    <Field.Label>{t('Lists.contexts-badge')}</Field.Label>
-                    <Input
-                      size="sm"
-                      variant="subtle"
-                      maxLength={MAX_LIST_CONTEXT_BADGE_LENGTH}
-                      value={form.badgeText}
-                      onChange={(e) => setForm((prev) => ({ ...prev, badgeText: e.target.value }))}
-                    />
-                    <Field.HelperText fontSize="xs">
-                      {t('Lists.contexts-badge-help', { max: MAX_LIST_CONTEXT_BADGE_LENGTH })}
-                    </Field.HelperText>
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>{t('Lists.contexts-title')}</Field.Label>
-                    <Input
-                      size="sm"
-                      variant="subtle"
-                      maxLength={MAX_LIST_CONTEXT_TITLE_LENGTH}
-                      value={form.title}
-                      onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-                    />
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>{t('Lists.contexts-description')}</Field.Label>
-                    <Textarea
-                      size="sm"
-                      variant="subtle"
-                      minH="110px"
-                      maxLength={MAX_LIST_CONTEXT_DESCRIPTION_LENGTH}
-                      value={form.description}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, description: e.target.value }))
-                      }
-                    />
-                  </Field.Root>
-                  <Field.Root invalid={!validColor}>
-                    <Field.Label>{t('Lists.contexts-color')}</Field.Label>
-                    <HStack gap={2} flexWrap="wrap">
-                      {SWATCHES.map((hex) => (
-                        <Box
-                          key={hex}
-                          as="button"
-                          aria-label={hex}
-                          w="24px"
-                          h="24px"
-                          borderRadius="full"
-                          outline={form.color === hex ? '2px solid white' : undefined}
-                          outlineOffset="2px"
-                          style={{ background: hex }}
-                          onClick={() => setForm((prev) => ({ ...prev, color: hex }))}
-                        />
-                      ))}
-                      <Input
-                        size="xs"
-                        variant="subtle"
-                        maxW="100px"
-                        maxLength={9}
-                        value={form.color}
-                        onChange={(e) => setForm((prev) => ({ ...prev, color: e.target.value }))}
-                      />
-                    </HStack>
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>{t('Lists.contexts-mode')}</Field.Label>
-                    <NativeSelect.Root size="sm" variant="subtle">
-                      <NativeSelect.Field
-                        value={form.mode}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            mode: e.target.value as ListContextMode,
-                          }))
-                        }
-                      >
-                        {LIST_CONTEXT_MODES.map((mode) => (
-                          <option key={mode} value={mode}>
-                            {t(`Lists.contexts-mode-${mode}`)}
-                          </option>
-                        ))}
-                      </NativeSelect.Field>
-                      <NativeSelect.Indicator />
-                    </NativeSelect.Root>
-                    <Field.HelperText fontSize="xs">
-                      {t(`Lists.contexts-mode-${form.mode}-help`)}
-                    </Field.HelperText>
-                  </Field.Root>
-                  <Box>
-                    <Text fontSize="sm" fontWeight="bold" mb={2}>
-                      {t('Lists.contexts-preview')}
+                  <HStack gap={2.5} minW={0} flexWrap="wrap">
+                    <Text fontSize="xs" color="gray.400">
+                      {form.id
+                        ? t('Lists.contexts-editing-prefix')
+                        : t('Lists.contexts-new-prefix')}
                     </Text>
-                    <Stack gap={3}>
-                      {contextShowsBadge(previewContext) && (
-                        <Flex gap={2} alignItems="center" flexWrap="wrap">
-                          <ListContextFilterChip
-                            context={previewContext}
-                            count={previewContext.itemIids.length}
-                            isActive={false}
-                            interactive={false}
-                          />
-                          <ListContextFilterChip
-                            context={previewContext}
-                            count={previewContext.itemIids.length}
-                            isActive
-                            interactive={false}
-                          />
+                    <ListContextFilterChip
+                      context={previewContext}
+                      count={form.itemIids.length}
+                      isActive
+                      interactive={false}
+                    />
+                    {isDirty && (
+                      <Badge size="xs" colorPalette="orange" variant="subtle">
+                        {t('Lists.contexts-unsaved')}
+                      </Badge>
+                    )}
+                  </HStack>
+
+                  {form.id !== null && (
+                    <Button
+                      size="xs"
+                      variant={confirmDelete === form.id ? 'solid' : 'ghost'}
+                      colorPalette="red"
+                      disabled={saving}
+                      onClick={() => remove(form.id!)}
+                    >
+                      <LuTrash2 />
+                      {confirmDelete === form.id
+                        ? t('Lists.contexts-delete-confirm')
+                        : t('General.delete')}
+                    </Button>
+                  )}
+                </Flex>
+
+                {/* Two clean tabs: Details | Items */}
+                <Tabs.Root
+                  value={activeTab}
+                  onValueChange={(e) => setActiveTab(e.value as 'details' | 'items')}
+                  variant="line"
+                  colorPalette="pink"
+                  size="sm"
+                  display="flex"
+                  flexDirection="column"
+                  flex="1"
+                  minH={0}
+                >
+                  <Tabs.List px={4} borderColor="whiteAlpha.100">
+                    <Tabs.Trigger value="details">
+                      <LuSlidersHorizontal size={13} /> {t('Lists.contexts-tab-details')}
+                    </Tabs.Trigger>
+                    <Tabs.Trigger value="items">
+                      <LuLayoutGrid size={13} />{' '}
+                      {t('Lists.contexts-tab-items', { count: form.itemIids.length })}
+                    </Tabs.Trigger>
+                  </Tabs.List>
+
+                  <Tabs.Content
+                    value="details"
+                    p={4}
+                    overflowY="auto"
+                    flex="1"
+                    minH={0}
+                    _closed={{ display: 'none' }}
+                  >
+                    <Stack gap={4}>
+                      {/* Contextual Trading / Seeking notice */}
+                      {listPurpose !== 'none' && (
+                        <Flex
+                          gap={2.5}
+                          p={2.5}
+                          borderRadius="md"
+                          bg="blue.950/60"
+                          borderWidth="1px"
+                          borderColor="blue.800/70"
+                          alignItems="flex-start"
+                        >
+                          <Box color="blue.300" mt="2px" flexShrink={0}>
+                            <LuInfo size={14} />
+                          </Box>
+                          <Text fontSize="xs" color="gray.200" lineHeight="1.45">
+                            {t.rich(`Lists.contexts-purpose-notice-${listPurpose}`, {
+                              b: (chunks) => (
+                                <Text as="span" fontWeight="bold" color="white">
+                                  {chunks}
+                                </Text>
+                              ),
+                            })}
+                          </Text>
                         </Flex>
                       )}
-                      <Box
-                        p={3}
-                        borderRadius="md"
-                        bg="gray.900"
-                        style={{ borderTop: `3px solid ${previewContext.color}` }}
-                      >
-                        <ListContextPanel context={previewContext} />
-                      </Box>
-                    </Stack>
-                  </Box>
-                </Stack>
 
-                {/* items */}
-                <Stack
-                  gap={3}
-                  bg="blackAlpha.400"
-                  borderRadius="md"
-                  p={3}
-                  overflowY={{ lg: 'auto' }}
-                >
-                  <Heading size="sm">{t('Lists.contexts-items')}</Heading>
-                  <Tabs.Root
-                    defaultValue="list"
-                    variant="line"
-                    colorPalette="pink"
-                    size="sm"
-                    display="flex"
-                    flexDirection="column"
-                    flex={{ lg: '1 0 260px' }}
-                    minH={0}
-                  >
-                    <Tabs.List>
-                      <Tabs.Trigger value="list">{t('Lists.contexts-list-items')}</Tabs.Trigger>
-                      <Tabs.Trigger value="paste">{t('Lists.contexts-paste')}</Tabs.Trigger>
-                    </Tabs.List>
-                    <Tabs.Content
-                      value="list"
-                      pt={3}
-                      flex="1"
-                      minH={0}
-                      display="flex"
-                      flexDirection="column"
-                      _closed={{ display: 'none' }}
-                    >
-                      <Input
-                        size="sm"
-                        variant="subtle"
-                        placeholder={t('Lists.contexts-search')}
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        mb={2}
-                        flexShrink={0}
-                      />
-                      <Stack
-                        gap={1}
-                        flex="1"
-                        minH={0}
-                        maxH={{ base: '380px', lg: 'none' }}
-                        overflowY="auto"
-                        pr={1}
-                      >
-                        {filtered.map((item) => {
-                          const others = (contextsByItem.get(item.internal_id) ?? []).filter(
-                            (context) => context.internal_id !== form.id
-                          );
-                          return (
-                            <Checkbox.Root
-                              key={item.internal_id}
-                              size="sm"
-                              checked={form.itemIids.includes(item.internal_id)}
-                              onCheckedChange={() => toggleItem(item.internal_id)}
-                              p={1}
-                              borderRadius="sm"
-                              _hover={{ bg: 'whiteAlpha.100' }}
-                              w="100%"
+                      {/* Quick-idea suggestions when creating a new label */}
+                      {!form.id && !form.badgeText.trim() && contexts.length > 0 && (
+                        <HStack gap={1.5} flexWrap="wrap">
+                          <HStack gap={1} color="gray.400" fontSize="xs">
+                            <LuSparkles size={12} />
+                            <Text>{t('Lists.contexts-suggestions')}</Text>
+                          </HStack>
+                          {quickIdeas.map((idea) => (
+                            <Button
+                              key={idea.label}
+                              size="2xs"
+                              variant="subtle"
+                              borderRadius="full"
+                              onClick={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  badgeText: idea.label,
+                                  color: idea.color,
+                                }))
+                              }
                             >
-                              <Checkbox.HiddenInput />
-                              <Checkbox.Control />
-                              <Checkbox.Label flex="1" minW={0}>
-                                <HStack gap={2}>
-                                  <Image
-                                    src={item.image.url}
-                                    alt=""
-                                    w="28px"
-                                    h="28px"
-                                    borderRadius="sm"
-                                  />
-                                  <Text fontSize="xs" truncate flex="1">
-                                    {item.name}
+                              <Box
+                                w="7px"
+                                h="7px"
+                                borderRadius="full"
+                                style={{ background: idea.color }}
+                              />
+                              {idea.label}
+                            </Button>
+                          ))}
+                        </HStack>
+                      )}
+
+                      <Field.Root required>
+                        <Flex justifyContent="space-between" w="100%">
+                          <Field.Label fontSize="sm">{t('Lists.contexts-badge')}</Field.Label>
+                          <Text fontSize="xs" color="gray.500">
+                            {form.badgeText.length}/{MAX_LIST_CONTEXT_BADGE_LENGTH}
+                          </Text>
+                        </Flex>
+                        <Input
+                          size="sm"
+                          variant="subtle"
+                          placeholder={t(`Lists.contexts-badge-placeholder-${suggestionKind}`)}
+                          maxLength={MAX_LIST_CONTEXT_BADGE_LENGTH}
+                          value={form.badgeText}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, badgeText: e.target.value }))
+                          }
+                        />
+
+                        {/* Non-blocking opposite-purpose warning */}
+                        {purposeMismatch && (
+                          <Flex
+                            mt={2}
+                            gap={2.5}
+                            p={2.5}
+                            borderRadius="md"
+                            bg="orange.950/70"
+                            borderWidth="1px"
+                            borderColor="orange.600/70"
+                            alignItems="flex-start"
+                            w="100%"
+                          >
+                            <Box color="orange.300" mt="2px" flexShrink={0}>
+                              <LuTriangleAlert size={15} />
+                            </Box>
+                            <Text fontSize="xs" color="orange.100" lineHeight="1.45">
+                              {t.rich('Lists.contexts-purpose-mismatch', {
+                                current: t(`Lists.contexts-purpose-${purposeMismatch.current}`),
+                                opposite: t(`Lists.contexts-purpose-${purposeMismatch.opposite}`),
+                                label: form.badgeText.trim(),
+                                b: (chunks) => (
+                                  <Text as="span" fontWeight="bold" color="orange.200">
+                                    {chunks}
                                   </Text>
-                                  {others.slice(0, 2).map((context) => (
-                                    <Badge
-                                      key={context.internal_id}
-                                      size="xs"
-                                      textTransform="none"
-                                      style={{ backgroundColor: context.color }}
-                                      color={contextTextColor(context.color)}
-                                    >
-                                      {context.badgeText}
-                                    </Badge>
-                                  ))}
-                                </HStack>
-                              </Checkbox.Label>
-                            </Checkbox.Root>
-                          );
-                        })}
-                      </Stack>
-                    </Tabs.Content>
-                    <Tabs.Content value="paste" pt={3}>
-                      <Stack gap={2}>
+                                ),
+                              })}
+                            </Text>
+                          </Flex>
+                        )}
+                      </Field.Root>
+
+                      <Field.Root invalid={!validColor}>
+                        <Field.Label fontSize="sm">{t('Lists.contexts-color')}</Field.Label>
+                        <LabelColorPicker
+                          value={form.color}
+                          onChange={(color) => setForm((prev) => ({ ...prev, color }))}
+                        />
+                      </Field.Root>
+
+                      <Field.Root>
+                        <Field.Label fontSize="sm">
+                          {t('Lists.contexts-description')}{' '}
+                          <Text as="span" color="gray.500" fontWeight="normal">
+                            {t('Lists.contexts-optional')}
+                          </Text>
+                        </Field.Label>
                         <Textarea
                           size="sm"
                           variant="subtle"
-                          minH="120px"
-                          value={pasteText}
-                          onChange={(e) => {
-                            setPasteText(e.target.value);
-                            setNotFound([]);
-                          }}
+                          minH="78px"
+                          placeholder={t('Lists.contexts-description-placeholder')}
+                          maxLength={MAX_LIST_CONTEXT_DESCRIPTION_LENGTH}
+                          value={form.description}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, description: e.target.value }))
+                          }
                         />
-                        <Text fontSize="xs" color="gray.400">
-                          {t('Lists.contexts-paste-help')}
-                        </Text>
-                        <Button
-                          size="sm"
-                          alignSelf="flex-start"
-                          colorPalette="pink"
-                          disabled={!pasteText.trim()}
-                          onClick={addPasted}
-                        >
-                          <LuListPlus /> {t('Lists.contexts-add-items')}
-                        </Button>
-                        {!!notFound.length && (
-                          <Text fontSize="xs" color="orange.300">
-                            {t('Lists.contexts-not-found', { count: notFound.length })}:{' '}
-                            {notFound.join(', ')}
+                        <Field.HelperText fontSize="xs">
+                          {t('Lists.contexts-description-help')}
+                        </Field.HelperText>
+                      </Field.Root>
+
+                      {/* Live detail card preview when note or custom title is filled */}
+                      {(form.description.trim() || form.title.trim()) && (
+                        <Stack gap={1.5}>
+                          <Text fontSize="xs" color="gray.400" fontWeight="semibold">
+                            {t('Lists.contexts-preview')}
                           </Text>
-                        )}
+                          <Box
+                            p={3}
+                            borderRadius="md"
+                            bg="gray.900"
+                            style={{ borderLeft: `3px solid ${previewContext.color}` }}
+                          >
+                            <ListContextPanel context={previewContext} />
+                          </Box>
+                        </Stack>
+                      )}
+
+                      <Stack gap={1.5}>
+                        <Text fontSize="sm" fontWeight="medium">
+                          {t('Lists.contexts-display-heading')}
+                        </Text>
+                        <LabelDisplayToggles
+                          mode={form.mode}
+                          onChange={(mode) => setForm((prev) => ({ ...prev, mode }))}
+                        />
                       </Stack>
-                    </Tabs.Content>
-                  </Tabs.Root>
-                  <Text fontSize="sm" color="gray.400">
-                    {t('Lists.contexts-selected', { count: form.itemIids.length })}
-                  </Text>
-                  {/* items only use their own dates when the list has a series type */}
-                  {list.seriesType && (
-                    <ListContextSeriesDatesFields
-                      form={datesForm}
-                      onChange={setDatesForm}
-                      state={datesState}
-                      rows={formRows}
-                      items={items}
-                      hasUnsavedChanges={hasUnsavedChanges}
+
+                      {/* Collapsible Advanced options: optional full title + series dates */}
+                      <Box
+                        borderWidth="1px"
+                        borderColor={datesState.isValid ? 'whiteAlpha.150' : 'red.500'}
+                        borderRadius="md"
+                        overflow="hidden"
+                      >
+                        <Flex
+                          as="button"
+                          w="100%"
+                          px={3}
+                          py={2.5}
+                          alignItems="center"
+                          justifyContent="space-between"
+                          bg="blackAlpha.300"
+                          _hover={{ bg: 'whiteAlpha.100' }}
+                          cursor="pointer"
+                          onClick={() => setAdvancedOpen((prev) => !prev)}
+                        >
+                          <HStack gap={2}>
+                            <Text fontSize="xs" fontWeight="semibold" color="gray.200">
+                              {t('Lists.contexts-advanced')}
+                            </Text>
+                            {activeAdvancedCount > 0 && (
+                              <Badge size="xs" colorPalette="pink" variant="subtle">
+                                {t('Lists.contexts-advanced-active', {
+                                  count: activeAdvancedCount,
+                                })}
+                              </Badge>
+                            )}
+                            {list.seriesType && (
+                              <Badge size="xs" colorPalette="purple" variant="outline">
+                                <LuSparkles size={10} /> {t('Lists.contexts-official-badge')}
+                              </Badge>
+                            )}
+                          </HStack>
+                          <Box
+                            color="gray.400"
+                            transform={advancedOpen ? 'rotate(180deg)' : undefined}
+                            transition="transform 0.15s ease"
+                          >
+                            <LuChevronDown size={15} />
+                          </Box>
+                        </Flex>
+
+                        <Collapsible.Root open={advancedOpen || !datesState.isValid}>
+                          <Collapsible.Content>
+                            <Stack gap={4} p={3} bg="blackAlpha.200">
+                              <Field.Root>
+                                <Field.Label fontSize="xs" color="gray.200">
+                                  {t('Lists.contexts-title')}
+                                </Field.Label>
+                                <Input
+                                  size="sm"
+                                  variant="subtle"
+                                  placeholder={t('Lists.contexts-title-placeholder')}
+                                  maxLength={MAX_LIST_CONTEXT_TITLE_LENGTH}
+                                  value={form.title}
+                                  onChange={(e) =>
+                                    setForm((prev) => ({ ...prev, title: e.target.value }))
+                                  }
+                                />
+                                <Field.HelperText fontSize="xs">
+                                  {t('Lists.contexts-title-help')}
+                                </Field.HelperText>
+                              </Field.Root>
+
+                              {/* items only use their own dates when the list has a series type */}
+                              {list.seriesType && (
+                                <ListContextSeriesDatesFields
+                                  form={datesForm}
+                                  onChange={setDatesForm}
+                                  state={datesState}
+                                  rows={formRows}
+                                  items={items}
+                                  hasUnsavedChanges={hasUnsavedChanges}
+                                />
+                              )}
+                            </Stack>
+                          </Collapsible.Content>
+                        </Collapsible.Root>
+                      </Box>
+                    </Stack>
+                  </Tabs.Content>
+
+                  <Tabs.Content
+                    value="items"
+                    p={4}
+                    display="flex"
+                    flexDirection="column"
+                    flex="1"
+                    minH={0}
+                    _closed={{ display: 'none' }}
+                  >
+                    <LabelVisualItemPicker
+                      listItems={listItems}
+                      selectedIds={form.itemIids}
+                      accentColor={form.color}
+                      otherLabelsByItem={otherLabelsByItem}
+                      onChange={(itemIids) => setForm((prev) => ({ ...prev, itemIids }))}
                     />
-                  )}
-                </Stack>
-              </SimpleGrid>
+                  </Tabs.Content>
+                </Tabs.Root>
+              </Flex>
             </Dialog.Body>
-            <Dialog.Footer>
-              {form.id && (
-                <Button variant="outline" size="sm" onClick={() => openForm(emptyForm())}>
-                  <LuX /> {t('General.cancel')}
+
+            <Dialog.Footer borderTopWidth="1px" borderColor="whiteAlpha.100" py={3}>
+              <Flex w="100%" justifyContent="space-between" alignItems="center" gap={2}>
+                <Button size="sm" variant="ghost" onClick={onClose}>
+                  {t('General.close')}
                 </Button>
-              )}
-              <Button
-                colorPalette="pink"
-                size="sm"
-                disabled={!canSave}
-                loading={saving}
-                onClick={save}
-              >
-                {form.id ? <LuSave /> : <LuPlus />}{' '}
-                {form.id ? t('Lists.contexts-save') : t('Lists.contexts-create')}
-              </Button>
+                <HStack gap={2}>
+                  {activeTab === 'details' && (
+                    <Button size="sm" variant="subtle" onClick={() => setActiveTab('items')}>
+                      {t('Lists.contexts-items-choose', { count: form.itemIids.length })}
+                    </Button>
+                  )}
+                  <Button
+                    colorPalette="pink"
+                    size="sm"
+                    disabled={!canSave}
+                    loading={saving}
+                    onClick={save}
+                  >
+                    {form.id ? <LuSave /> : <LuPlus />}{' '}
+                    {form.id ? t('Lists.contexts-save') : t('Lists.contexts-create')}
+                  </Button>
+                </HStack>
+              </Flex>
             </Dialog.Footer>
+
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
@@ -748,19 +869,21 @@ export default function ListContextsEditorModal({
   );
 }
 
-/** A row of the context list; dragged by its handle so the buttons keep their clicks. */
-function SortableContextRow({
-  id,
+/** A sidebar row for one label; dragged by its handle so clicking the row selects it cleanly. */
+function SortableSidebarRow({
+  context,
+  selected,
   dragLabel,
   dragDisabled,
-  bg,
-  children,
+  disabled,
+  onSelect,
 }: {
-  id: number;
+  context: ListContext;
+  selected: boolean;
   dragLabel: string;
   dragDisabled: boolean;
-  bg: string;
-  children: ReactNode;
+  disabled: boolean;
+  onSelect: () => void;
 }) {
   const {
     attributes,
@@ -770,37 +893,63 @@ function SortableContextRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id });
+  } = useSortable({ id: context.internal_id });
 
   return (
     <Flex
       ref={setNodeRef}
       alignItems="center"
-      gap={2}
-      p={2}
-      pl={1}
+      gap={1.5}
+      px={1.5}
+      py={1.5}
       borderRadius="md"
-      bg={bg}
+      bg={selected ? 'whiteAlpha.200' : 'transparent'}
+      _hover={{ bg: selected ? 'whiteAlpha.200' : 'whiteAlpha.100' }}
       position="relative"
-      zIndex={isDragging ? 1 : undefined}
+      zIndex={isDragging ? 2 : undefined}
       boxShadow={isDragging ? 'lg' : undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
       <IconButton
         ref={setActivatorNodeRef}
         aria-label={dragLabel}
-        size="xs"
+        size="2xs"
         variant="ghost"
-        color="gray.400"
+        color="gray.500"
         cursor={dragDisabled ? 'default' : isDragging ? 'grabbing' : 'grab'}
         disabled={dragDisabled}
         touchAction="none"
         {...attributes}
         {...listeners}
       >
-        <LuGripVertical />
+        <LuGripVertical size={13} />
       </IconButton>
-      {children}
+
+      <Flex
+        as="button"
+        flex="1"
+        minW={0}
+        alignItems="center"
+        gap={2}
+        textAlign="left"
+        cursor={disabled ? 'default' : 'pointer'}
+        opacity={disabled ? 0.6 : 1}
+        onClick={() => !disabled && onSelect()}
+      >
+        <Box
+          w="10px"
+          h="10px"
+          borderRadius="full"
+          flexShrink={0}
+          style={{ background: context.color }}
+        />
+        <Text fontSize="xs" fontWeight={selected ? 'semibold' : 'normal'} truncate flex="1">
+          {context.badgeText}
+        </Text>
+        <Badge size="xs" variant="subtle" colorPalette="gray" borderRadius="full">
+          {context.itemIids.length}
+        </Badge>
+      </Flex>
     </Flex>
   );
 }

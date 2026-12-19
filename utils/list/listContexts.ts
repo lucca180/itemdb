@@ -27,6 +27,48 @@ export const contextShowsBadge = (context: { mode: ListContextMode }) =>
 /** Gets its own group when the list is grouped by context. */
 export const contextGroupsItems = (context: { mode: ListContextMode }) => context.mode !== 'badge';
 
+/**
+ * Maps the two UI display toggles ("filter chip" and "group section") back to a `ListContextMode`.
+ * Prevents disabling both at once by flipping the opposite toggle on.
+ */
+export function nextListContextMode(
+  current: ListContextMode,
+  target: 'filter' | 'group',
+  checked: boolean
+): ListContextMode {
+  const showFilter = target === 'filter' ? checked : contextShowsBadge({ mode: current });
+  const showGroup = target === 'group' ? checked : contextGroupsItems({ mode: current });
+
+  if (showFilter && showGroup) return 'both';
+  if (showFilter) return 'badge';
+  if (showGroup) return 'grouping';
+  return target === 'filter' ? 'grouping' : 'badge';
+}
+
+const SEEKING_LABEL_KEYWORDS =
+  /\b(seek|seeking|wish|wishes|wishlist|iso|wl|procurando|procuro|quero|desejo|desejos|buscando)\b/i;
+const TRADING_LABEL_KEYWORDS =
+  /\b(uft|for\s+trade|trading|tradelist|trade\s*list|tl|htpw|vhtpw|troco|trocando|ofere[cç]o|para\s+troca|dispon[ií]vel\s+para\s+troca)\b/i;
+
+/**
+ * Detects when a label name looks like the opposite of a Trading/Seeking list's purpose.
+ * Used only for a gentle non-blocking warning in the editor UI.
+ */
+export function detectLabelPurposeMismatch(
+  purpose: 'none' | 'trading' | 'seeking',
+  labelName: string
+): { current: 'trading' | 'seeking'; opposite: 'trading' | 'seeking' } | null {
+  const text = labelName.trim();
+  if (!text) return null;
+  if (purpose === 'trading' && SEEKING_LABEL_KEYWORDS.test(text)) {
+    return { current: 'trading', opposite: 'seeking' };
+  }
+  if (purpose === 'seeking' && TRADING_LABEL_KEYWORDS.test(text)) {
+    return { current: 'seeking', opposite: 'trading' };
+  }
+  return null;
+}
+
 /** Indexes contexts by `Items.internal_id`, keeping the list's context order. */
 export function groupContextsByItem(contexts: ListContext[]) {
   const byIid = new Map<number, ListContext[]>();

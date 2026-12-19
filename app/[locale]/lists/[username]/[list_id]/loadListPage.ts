@@ -246,23 +246,28 @@ export const getListFullItems = cache((core: ListCore) =>
   )
 );
 
-async function fetchListContexts(list: UserList, includeHidden: boolean): Promise<ListContext[]> {
+async function fetchListContexts(
+  username: string,
+  listId: number,
+  includeHidden: boolean
+): Promise<ListContext[]> {
   'use cache';
-  const username = list.official ? 'official' : (list.owner.username ?? '');
   // context mutations revalidate every list-items tag of the list
-  cacheTag(listItemsTag(username, list.internal_id, includeHidden ? 'full-owner' : 'full'));
+  cacheTag(listItemsTag(username, listId, includeHidden ? 'full-owner' : 'full'));
   cacheLife('homeSection');
 
-  return ListService.getListContexts(list.internal_id, includeHidden);
+  return ListService.getListContexts(listId, includeHidden);
 }
 
 /**
- * Contexts of the list; hidden items only for the owner/admin. Official lists only for now:
- * other lists show no contexts.
+ * Contexts (labels) of the list; hidden items only for the owner/admin. Search-backed dynamic
+ * lists have no ListItems rows to attach labels to.
  */
-export const getListContexts = cache(async (core: ListCore): Promise<ListContext[]> =>
-  core.list.official ? fetchListContexts(core.list, canViewHiddenItems(core)) : []
-);
+export const getListContexts = cache(async (core: ListCore): Promise<ListContext[]> => {
+  if (core.list.dynamicType === 'search') return [];
+  const username = core.list.official ? 'official' : (core.list.owner.username ?? '');
+  return fetchListContexts(username, core.list.internal_id, canViewHiddenItems(core));
+});
 
 /**
  * Per-collection `item_iid` lists for client-side toolbar quick filters (`gourmet`, `album`,

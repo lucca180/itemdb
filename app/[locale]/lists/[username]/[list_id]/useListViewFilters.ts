@@ -62,10 +62,11 @@ export function useListViewFilters({
 
   // --- Contexts ---
 
-  // contexts are list content, like the highlight: admins only on official lists.
-  // Official lists only for now.
+  // contexts (labels) are list content, like the highlight: admins on official lists, owners on
+  // theirs. Search-backed dynamic lists have no ListItems rows to attach labels to.
   const canManageContexts =
-    list.official && canEditListInfo({ official: list.official, ownerId: list.owner.id }, user);
+    list.dynamicType !== 'search' &&
+    canEditListInfo({ official: list.official, ownerId: list.owner.id }, user);
   // badge-only contexts don't group, so the switch needs at least one that does
   const hasGroups = contexts.some(contextGroupsItems);
   const showGroups = isGrouped && !isEdit && hasGroups;

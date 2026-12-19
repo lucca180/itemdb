@@ -185,7 +185,10 @@ const CreateListModal = (props: CreateListModalProps) => {
         listUserTag: list.userTag || undefined,
         canBeLinked: String(list.canBeLinked ?? true) === 'true',
         // selects store 'true'/'false'; untouched fields still hold the list's booleans
-        groupByContext: props.list?.official ? String(list.groupByContext) === 'true' : undefined,
+        groupByContext:
+          props.list && props.list.dynamicType !== 'search'
+            ? String(list.groupByContext) === 'true'
+            : undefined,
 
         highlight: list.highlight,
         highlightText: list.highlightText,
@@ -604,8 +607,8 @@ const CreateListModal = (props: CreateListModalProps) => {
                       })}
                     </Field.HelperText>
                   </Field.Root>
-                  {/* contexts are official lists only for now */}
-                  {props.list?.official && (
+                  {/* search-backed dynamic lists have no ListItems rows for labels */}
+                  {props.list && props.list.dynamicType !== 'search' && (
                     <Field.Root>
                       <Field.Label color="gray.300">
                         {t('Lists.contexts-group-default')}

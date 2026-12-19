@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { detectLabelPurposeMismatch, nextListContextMode } from '@utils/list/listContexts';
 
 const prismaMock = vi.hoisted(() => {
   const mock = {
@@ -783,5 +784,43 @@ describe('PATCH /api/v1/lists/[username]/[list_id]/contexts (reorder)', () => {
 
     expect(res.statusCode).toBe(403);
     expect(prismaMock.listContext.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('list label UI helpers', () => {
+  test('nextListContextMode maps filter/group toggles without disabling both', () => {
+    expect(nextListContextMode('both', 'filter', false)).toBe('grouping');
+    expect(nextListContextMode('both', 'group', false)).toBe('badge');
+    expect(nextListContextMode('grouping', 'filter', true)).toBe('both');
+    expect(nextListContextMode('badge', 'group', true)).toBe('both');
+    // turning off the only enabled toggle flips the opposite one on
+    expect(nextListContextMode('badge', 'filter', false)).toBe('grouping');
+    expect(nextListContextMode('grouping', 'group', false)).toBe('badge');
+  });
+
+  test('detectLabelPurposeMismatch flags opposite trading/seeking keywords only', () => {
+    expect(detectLabelPurposeMismatch('trading', 'ISO High Priority')).toEqual({
+      current: 'trading',
+      opposite: 'seeking',
+    });
+    expect(detectLabelPurposeMismatch('trading', 'WL')).toEqual({
+      current: 'trading',
+      opposite: 'seeking',
+    });
+    expect(detectLabelPurposeMismatch('trading', '2:1 GBC')).toBeNull();
+    expect(detectLabelPurposeMismatch('trading', 'HTPW')).toBeNull();
+
+    expect(detectLabelPurposeMismatch('seeking', 'UFT 2:1')).toEqual({
+      current: 'seeking',
+      opposite: 'trading',
+    });
+    expect(detectLabelPurposeMismatch('seeking', 'HTPW')).toEqual({
+      current: 'seeking',
+      opposite: 'trading',
+    });
+    expect(detectLabelPurposeMismatch('seeking', 'High Priority')).toBeNull();
+    expect(detectLabelPurposeMismatch('seeking', 'HTF')).toBeNull();
+
+    expect(detectLabelPurposeMismatch('none', 'ISO / UFT')).toBeNull();
   });
 });
