@@ -9,6 +9,8 @@ export default defineConfig({
     retry: 3,
     maxWorkers: '60%',
     bail: 1,
+    // `date-fns` loads ~300 files per import, repeated in every test file: bundle it once
+    deps: { optimizer: { ssr: { enabled: true, include: ['date-fns'] } } },
   },
   resolve: {
     tsconfigPaths: true,

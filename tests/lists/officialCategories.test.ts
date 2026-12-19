@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { UserList } from '@types';
+import { createListSlug } from '@pages/api/v1/lists/[username]';
 import {
   getOfficialCategory,
   getOfficialCategoryByTag,
@@ -17,7 +18,7 @@ import {
 } from '@app/[locale]/lists/official/_categories/resolve';
 import type { OfficialCategoryConfig } from '@app/[locale]/lists/official/_categories/types';
 
-const findMany = vi.fn();
+const findMany = vi.hoisted(() => vi.fn());
 vi.mock('@utils/prisma', () => ({ default: { userList: { findMany } } }));
 
 let nextId = 1;
@@ -339,7 +340,6 @@ describe('resolveSections', () => {
 
 describe('createListSlug', () => {
   it('never gives an official list a category or reserved slug', async () => {
-    const { createListSlug } = await import('@pages/api/v1/lists/[username]');
     findMany.mockResolvedValue([]);
 
     expect(await createListSlug('Quest Log', 'user', true)).toBe('quest-log-2');
