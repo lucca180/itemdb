@@ -76,6 +76,11 @@ export function ToolbarSelectAll({
   color?: string | null;
   onSelect: (checkAll: boolean) => void;
 }) {
+  const handleSelect = (checkAll: boolean) => {
+    window.umami?.track('list-select-all', { label: checkAll ? 'on' : 'off' });
+    onSelect(checkAll);
+  };
+
   return (
     <Flex
       align="center"
@@ -87,7 +92,7 @@ export function ToolbarSelectAll({
         .string()}
       borderRadius="md"
     >
-      <SelectItemsCheckbox checked={itemSelect} allChecked={allChecked} onClick={onSelect} />
+      <SelectItemsCheckbox checked={itemSelect} allChecked={allChecked} onClick={handleSelect} />
     </Flex>
   );
 }

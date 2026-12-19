@@ -64,7 +64,18 @@ export function ListToolbar({
   const hasPanelMetaRow =
     (!contextView.isGrouped || !contextView.hasGroups) && contextView.filterable.length > 0;
 
-  const resetProps = { color: accent.resetText, disabled: isLoading, onClick: resetAll };
+  const handleReset = () => {
+    // what was narrowing the list when the user gave up on it
+    window.umami?.track('list-filters-reset', {
+      search: !!searchQuery.trim(),
+      quick: hasQuickFilter,
+      context: contextView.activeId !== null,
+      advanced: state.isServerFiltered,
+    });
+    resetAll();
+  };
+
+  const resetProps = { color: accent.resetText, disabled: isLoading, onClick: handleReset };
   const quickFilterPill = (
     <ActiveQuickFilterPill quickFilters={quickFilters} isLoading={isLoading} />
   );

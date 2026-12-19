@@ -65,7 +65,10 @@ export function ToolbarFilters({
   return (
     <Popover.Root
       open={isOpen}
-      onOpenChange={({ open }) => setIsOpen(open)}
+      onOpenChange={({ open }) => {
+        if (open) window.umami?.track('list-filters-menu-open');
+        setIsOpen(open);
+      }}
       positioning={{ placement: 'bottom-end' }}
     >
       <Popover.Trigger asChild>

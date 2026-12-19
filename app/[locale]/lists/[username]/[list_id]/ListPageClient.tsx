@@ -165,7 +165,12 @@ export function ListPageClient({
 
   const color = Color(state.list?.colorHex || '#4A5568');
 
-  useKeyboardShortcut('a', onOpenInsert, {
+  const openInsert = (source: 'toolbar' | 'shortcut') => {
+    window.umami?.track('list-add-items', { source });
+    onOpenInsert();
+  };
+
+  useKeyboardShortcut('a', () => openInsert('shortcut'), {
     enabled:
       state.canEdit &&
       !state.isEdit &&
@@ -319,7 +324,7 @@ export function ListPageClient({
           view={view}
           canSuggestItems={canSuggestItems}
           showGoalStep={!!goalCounter && state.list.official}
-          onOpenInsert={onOpenInsert}
+          onOpenInsert={() => openInsert('toolbar')}
           onOpenSuggest={onOpenSuggest}
           onOpenFilters={openFiltersModal}
         />

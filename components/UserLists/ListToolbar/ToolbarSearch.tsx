@@ -46,6 +46,13 @@ export function ToolbarSearch({
     return () => window.removeEventListener('keydown', captureKey);
   }, []);
 
+  // Once the user stops typing, and never with the text itself
+  useEffect(() => {
+    if (!value.trim()) return;
+    const timeout = setTimeout(() => window.umami?.track('list-search'), 1500);
+    return () => clearTimeout(timeout);
+  }, [value]);
+
   const expanded = focused || value.length > 0;
 
   return (

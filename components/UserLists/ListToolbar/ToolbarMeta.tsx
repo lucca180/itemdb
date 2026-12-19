@@ -59,7 +59,10 @@ export function ToolbarEditSwitch({
       size="sm"
       colorPalette="blue"
       checked={isEdit}
-      onCheckedChange={onToggle}
+      onCheckedChange={({ checked }) => {
+        window.umami?.track('list-edit-mode', { label: checked ? 'on' : 'off' });
+        onToggle();
+      }}
       display="flex"
       alignItems="center"
       disabled={disabled}

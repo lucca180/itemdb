@@ -22,11 +22,12 @@ export function ToolbarSort({
   const t = useTranslations();
 
   const handleSelect = (val: string) => {
-    if (val === sortBy) {
-      onClick(val, sortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      onClick(val, sortDir);
-    }
+    // picking the current sort again flips its direction
+    const flippedDir = sortDir === 'asc' ? 'desc' : 'asc';
+    const dir = val === sortBy ? flippedDir : sortDir;
+
+    window.umami?.track('list-sort', { label: val, dir });
+    onClick(val, dir);
   };
 
   return (
