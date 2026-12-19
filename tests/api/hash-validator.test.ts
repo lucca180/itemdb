@@ -40,6 +40,20 @@ describe('hash validator', () => {
     vi.useRealTimers();
   });
 
+  test('skips validation in development without querying keys', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+
+    const result = await validateExtractorHash({
+      req: req(),
+      endpoint: 'items',
+      hash: '',
+      payload: { items: [] },
+    });
+
+    expect(result).toEqual({ valid: true, mode: 'dev-skip', versionCode: null });
+    expect(mocks.findFirst).not.toHaveBeenCalled();
+  });
+
   test('creates the new hash from the whole payload and hash key', () => {
     const payload = {
       items: [{ name: 'A', ownerHash: 'kept' }],

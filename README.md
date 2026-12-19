@@ -52,50 +52,37 @@ flowchart LR
 - Node.js 24+ (see [.nvmrc](.nvmrc))
 - Yarn 4 (`corepack enable`)
 
-### First-time setup
-
-**1. Clone the repo and install dependencies**
+### Quick start
 
 ```bash
 git clone https://github.com/lucca180/itemdb.git
 cd itemdb
 yarn
+yarn setup
+yarn dev
 ```
 
-**2. Configure environment variables**
+`yarn setup` creates `.env` from `.env.default`, starts the MariaDB 11 Docker container, generates the Prisma client, applies migrations, and seeds local test accounts plus a curated starter catalog (`prisma/fixtures/dev-seed.json.gz`). Pass `--no-docker` if you prefer running your own MariaDB instance (`lower_case_table_names=1` is required).
 
-```bash
-cp .env.default .env
-```
+Your local copy of itemdb will be available at [http://localhost:3000](http://localhost:3000).
 
-The defaults in `.env` work out of the box with the Docker database. No changes are needed for a basic local setup. See [.env.default](.env.default) for optional features (image uploads, Redis, email, etc.).
+### Manual setup (step by step)
 
-**3. Start the database**
+<details>
+<summary>Run each step individually</summary>
 
-```bash
-docker compose up -d
-```
+1. `yarn`
+2. `cp .env.default .env` — see [.env.default](.env.default) for optional features (R2, Redis, email, WordPress, Sentry).
+3. `docker compose up -d` — starts MariaDB 11 (`itemdb-db`) on `localhost:3306` with `lower_case_table_names=1`.
+4. `yarn prisma generate && yarn prisma migrate deploy` (use `yarn prisma migrate dev` if you are creating schema migrations).
+5. `yarn prisma db seed` — seeds test users, starter catalog data, and a sample wishlist/trades.
+6. `yarn dev`
 
-This starts a MariaDB 11 container (`itemdb-db`) on `localhost:3306` with `lower_case_table_names=1` (required if you run MariaDB outside Docker).
+</details>
 
-**4. Generate Prisma client and run migrations**
+### Optional: importing larger Public Data dumps
 
-```bash
-yarn prisma generate
-yarn prisma migrate deploy
-```
-
-> If you are developing schema changes locally, `yarn prisma migrate dev` also works with the default Docker setup.
-
-**5. Seed the database**
-
-The seed script creates local test users and optionally imports item data dumps.
-
-```bash
-yarn prisma db seed
-```
-
-To also import item data, download the dumps from the [Public Data](https://itemdb.com.br/public-data) page and place them inside the `prisma/` folder. The seed will automatically detect and import `.sql` or `.sql.gz` files in this order:
+By default, `yarn prisma db seed` loads the curated starter fixture bundled in `prisma/fixtures/dev-seed.json.gz`. If you want a larger item catalog, download the dumps from the [Public Data](https://itemdb.com.br/public-data) page and place them in `prisma/`:
 
 ```
 prisma/items[_<timestamp>].sql[.gz]
@@ -103,15 +90,7 @@ prisma/itemcolor[_<timestamp>].sql[.gz]
 prisma/itemprices[_<timestamp>].sql[.gz]
 ```
 
-The database must be running when the seed executes.
-
-**6. Start the app**
-
-```bash
-yarn dev
-```
-
-Your local copy of itemdb will be available at [http://localhost:3000](http://localhost:3000).
+Then re-run `yarn prisma db seed` (or `yarn setup`). The seed imports the dumps first and then the starter fixture, which puts back what the dumps don't have (NC and expensive items, official lists, drops, etc.).
 
 ### Test accounts
 
@@ -137,5 +116,5 @@ If you want to test something that isn't disclosed here you can reach us via [Fe
 ## License
 
 - **Source code**: [AGPL-3.0](LICENSE). If you run a modified version as a website or service, you must offer its source code to your users. Code published before December 9, 2026 also remains available under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/).
-- **Data** (API, public data dumps and list exports): [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See our [Terms of Use](https://itemdb.com.br/terms).
+- **Data** (API, public data dumps, list exports and the sample data in `prisma/fixtures/`): [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See our [Terms of Use](https://itemdb.com.br/terms).
 - Neopets content and third-party data belong to their respective owners.

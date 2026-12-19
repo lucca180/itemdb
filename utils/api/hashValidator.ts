@@ -20,7 +20,7 @@ type ValidationResult =
   | { valid: false; mode: 'invalid'; versionCode: number | null };
 
 const DEFAULT_VALIDATOR = 'itemDataExtractor';
-const SKIP_IN_DEV = false;
+const SKIP_IN_DEV = true;
 const KEY_CACHE_TTL = 60_000;
 
 const keyCache = new Map<string, { secret: string | null; revoked: boolean; expiresAt: number }>();

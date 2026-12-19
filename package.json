@@ -22,6 +22,8 @@
     "lint-fix": "eslint --fix",
     "prettier": "prettier --write .",
     "postbuild": "next-sitemap",
+    "setup": "tsx scripts/setup.ts",
+    "seed:export": "tsx scripts/export-dev-seed.ts",
     "dump:tables": "tsx scripts/dump-tables-to-r2.ts"
   },
   "dependencies": {
