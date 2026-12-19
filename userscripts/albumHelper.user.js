@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Stamp Album Helper
-// @version      2.1.4
+// @version      2.2.0
 // @author       itemdb
 // @namespace    itemdb
 // @description  Shows the price of your missing stamps, your album progress and imports it to your itemdb checklist
@@ -126,6 +126,21 @@ $("head").append(`<style>
   .idb-chip.cheap { background: rgba(39,103,73,.95); }
   .idb-chip.none { background: rgba(113,128,150,.92); }
   .idb-chip.soon { background: rgba(74,85,104,.9); font-weight: 600; }
+
+  /* cheapest pages ranking */
+  .idb-ranking { gap: 10px; display: flex; flex-direction: column; }
+  .idb-rank-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+  .idb-rank-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #2D3748; text-decoration: none !important; transition: background .12s; }
+  .idb-rank-row:hover { background: #4A5568; }
+  .idb-rank-row.current { box-shadow: inset 0 0 0 1px ${ACCENT}; }
+  .idb-rank-num { font-weight: 700; font-size: 12px; color: #A0AEC0; min-width: 24px; }
+  .idb-rank-row.top .idb-rank-num { color: ${ACCENT}; }
+  .idb-rank-name { font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .idb-rank-cost { font-weight: 700; color: #fff; white-space: nowrap; }
+  .idb-rank-row.top .idb-rank-cost { color: ${ACCENT}; }
+  .idb-rank-section { font-size: 11px; font-weight: 600; color: #A0AEC0; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+  .idb-link-btn { background: none; border: none; padding: 0; color: #A0AEC0; font: 11px -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; text-decoration: underline; }
+  .idb-link-btn:hover { color: #fff; }
 </style>`);
 
 // ---------- helpers ---------- //
@@ -233,6 +248,7 @@ function loadAlbum() {
       if (res.status !== 200) return showError(res);
       buildStamps(JSON.parse(res.responseText));
       if (!stamps.length) return showNoStamps();
+      saveProgress();
       render();
     },
   });
@@ -294,8 +310,152 @@ function stats() {
     unreleased: stamps.length - withData.length,
     owned: stamps.filter((s) => s.owned).length,
     missing,
+    unpriced: missing.filter((s) => !s.data.isNC && !priceOf(s)).length,
     cost: missing.reduce((sum, s) => sum + (priceOf(s) || 0), 0),
   };
+}
+
+// ---------- page ranking ---------- //
+const esc = (str) => String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function getAlbumName() {
+  const selectedOpt = $("select[name='page_id'] option:selected").text().trim();
+  if (selectedOpt) return selectedOpt;
+
+  const $firstRow = $album.find("tr").first();
+  if ($firstRow.length && !$firstRow.find("img").length) {
+    const text = $firstRow.find("td, th").first().text().replace(/^[\s\-–:]+|[\s\-–:]+$/g, "").trim();
+    if (text) return text;
+  }
+
+  return `Page ${albumID}`;
+}
+
+function saveProgress() {
+  if (!$youHave.length) return;
+  const st = stats();
+  const progress = GM_getValue("albumProgress", {}) || {};
+  progress[albumID] = {
+    id: albumID,
+    name: getAlbumName(),
+    owned: st.owned,
+    total: st.total,
+    unreleased: st.unreleased,
+    missing: st.missing.length,
+    unpriced: st.unpriced,
+    cost: st.cost,
+    updatedAt: Date.now(),
+  };
+  GM_setValue("albumProgress", progress);
+}
+
+function rankedAlbums() {
+  const entries = Object.values(GM_getValue("albumProgress", {}) || {})
+    .filter((p) => p && p.id && typeof p.cost === "number");
+
+  const incomplete = entries
+    .filter((p) => p.missing > 0)
+    .sort((a, b) =>
+      Number(a.cost === 0 && a.unpriced > 0) - Number(b.cost === 0 && b.unpriced > 0) ||
+      a.cost - b.cost ||
+      (a.unpriced || 0) - (b.unpriced || 0) ||
+      (b.owned / (b.total || 1)) - (a.owned / (a.total || 1)) ||
+      String(a.name).localeCompare(String(b.name))
+    );
+
+  const completed = entries
+    .filter((p) => p.missing === 0)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+  return { incomplete, completed };
+}
+
+let showRanking = GM_getValue("showRanking", false);
+
+function rankingToggle() {
+  const { incomplete, completed } = rankedAlbums();
+  const count = incomplete.length + completed.length;
+  const next = incomplete[0];
+  const label = count ? `Ranking (${count})` : "Ranking";
+  const title = next
+    ? `Cheapest next: ${next.name} (${compact(next.cost)} NP)`
+    : "View cheapest pages to complete";
+  return `<button class="idb-toggle-row idb-ranking-toggle ${showRanking ? "on" : ""}" title="${esc(title)}" aria-pressed="${showRanking}" style="margin-left:0">
+      <span class="idb-switch"></span>${label}
+    </button>`;
+}
+
+function toggleRanking() {
+  showRanking = !showRanking;
+  GM_setValue("showRanking", showRanking);
+  render();
+}
+
+function clearRanking() {
+  GM_setValue("albumProgress", {});
+  saveProgress();
+  render();
+}
+
+function rankingCostLabel(p) {
+  if (p.cost > 0) {
+    const plus = p.unpriced ? "+" : "";
+    const tip = `${fmt(p.cost)} NP${p.unpriced ? ` (+ ${p.unpriced} unpriced)` : ""}`;
+    return `<span class="idb-rank-cost" title="${tip}">${compact(p.cost)} NP${plus}</span>`;
+  }
+  if (p.unpriced > 0) {
+    return `<span class="idb-muted" title="${p.unpriced} missing stamp${p.unpriced > 1 ? "s" : ""} without price">? (${p.unpriced} unpriced)</span>`;
+  }
+  return `<span class="idb-rank-cost">0 NP</span>`;
+}
+
+function rankingPanel() {
+  const { incomplete, completed } = rankedAlbums();
+  const totalTracked = incomplete.length + completed.length;
+
+  const badge = incomplete.length
+    ? `<span class="idb-badge gray">${incomplete.length} remaining</span>`
+    : totalTracked
+      ? `<span class="idb-badge green">All tracked complete!</span>`
+      : "";
+
+  const rowHtml = (p, idx) => {
+    const isCurrent = String(p.id) === String(albumID);
+    const rank = idx != null ? `<span class="idb-rank-num">#${idx + 1}</span>` : "";
+    const right = p.missing > 0
+      ? `<span class="idb-muted">${p.owned}/${p.total}</span>${rankingCostLabel(p)}`
+      : `<span class="idb-badge green">✓ Complete</span>`;
+    return `<a class="idb-rank-row ${idx === 0 ? "top" : ""} ${isCurrent ? "current" : ""}" href="/stamps.phtml?type=album&page_id=${encodeURIComponent(p.id)}">
+      <div class="idb-row" style="gap:6px; min-width:0; flex:1">
+        ${rank}
+        <span class="idb-rank-name" title="${esc(p.name)}">${esc(p.name)}</span>
+        ${isCurrent ? '<span class="idb-badge gray">Current</span>' : ""}
+      </div>
+      <div class="idb-row" style="gap:8px; flex-shrink:0">${right}</div>
+    </a>`;
+  };
+
+  const body = !totalTracked
+    ? `<div class="idb-muted">Visit your own stamp album pages to build your ranking.</div>`
+    : `<div class="idb-rank-list">
+        ${incomplete.map((p, i) => rowHtml(p, i)).join("")}
+        ${completed.length ? `<div class="idb-rank-section">Completed (${completed.length})</div>${completed.map((p) => rowHtml(p, null)).join("")}` : ""}
+      </div>`;
+
+  return `<div class="idb idb-card idb-ranking">
+    <div class="idb-row" style="justify-content:space-between">
+      <div class="idb-row" style="gap:8px">
+        <span class="idb-title" style="font-size:14px">Cheapest pages to complete</span>
+        ${badge}
+      </div>
+      ${totalTracked ? '<button class="idb-link-btn idb-ranking-clear" title="Clear saved page progress">Clear</button>' : ""}
+    </div>
+    ${body}
+    <div class="idb-row" style="justify-content:space-between">
+      <span class="idb-hint">Updates automatically as you visit each album page.</span>
+      <a class="idb-hint" href="https://itemdb.com.br/lists/official/cat/stamps" target="_blank">All pages on itemdb →</a>
+    </div>
+  </div>`;
 }
 
 // ---------- price toggle ---------- //
@@ -402,9 +562,12 @@ function progressBar() {
         <div style="width:${pct(st.owned)}%"></div>
         ${st.unreleased ? `<div class="idb-unreleased" style="width:${pct(st.unreleased)}%"></div>` : ""}
       </div>
-      <div class="idb-bar-footer">
+      <div class="idb-bar-footer" style="flex-wrap:wrap">
         ${st.unreleased ? `<span class="idb-hint">${st.unreleased} stamp${st.unreleased > 1 ? "s" : ""} not released yet</span>` : ""}
-        ${priceToggle()}
+        <div class="idb-row" style="margin-left:auto; gap:10px">
+          ${rankingToggle()}
+          ${priceToggle()}
+        </div>
       </div>
     </div>
     ${importButton}
@@ -422,6 +585,7 @@ function render() {
   const $anchor = $youHave.length ? $youHave : $album;
   $anchor.after('<div id="idb-info-slot"></div>');
   $("#idb-info-slot").after(progressBar());
+  if (showRanking) $(".idb-bar").after(rankingPanel());
   if (hasPremium)
     $(".idb-bar").after('<div class="idb idb-hint" style="text-align:center; margin-top:6px">Double-click a stamp to search it on the Super Shop Wizard</div>');
 
@@ -441,7 +605,9 @@ $("body")
   .on("click", ".idb-arrow", function () { step(Number($(this).attr("data-dir"))); })
   .on("click", ".idb-ssw", function () { sswopen($(this).attr("data-item")); })
   .on("click", ".idb-import", submitImport)
-  .on("click", ".idb-price-toggle", togglePrices);
+  .on("click", ".idb-price-toggle", togglePrices)
+  .on("click", ".idb-ranking-toggle", toggleRanking)
+  .on("click", ".idb-ranking-clear", clearRanking);
 
 $(document).on("keydown", (e) => {
   if (selected == null || $(e.target).is("input, textarea, select")) return;
