@@ -3,7 +3,7 @@
  * Prisma seed — local development
  *
  * Usage:
- *   npx prisma db seed
+ *   yarn prisma db seed
  *
  * Environment variables:
  *   DATABASE_URL - MariaDB connection string (required)
@@ -21,7 +21,7 @@
 import 'dotenv/config';
 import { PrismaClient } from './generated/client.js';
 import { createPrismaAdapter } from '../utils/mariadbAdapter.js';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { join, dirname } from 'node:path';
@@ -36,9 +36,19 @@ const adapter = createPrismaAdapter(process.env.DATABASE_URL || '', {
 const prisma = new PrismaClient({ adapter } as any);
 
 // ---------------------------------------------------------------------------
-// Test users created on every seed run (upsert — safe to re-run)
+// Test + system users created on every seed run (upsert — safe to re-run)
 // ---------------------------------------------------------------------------
-const TEST_USERS = [
+// Backdated past the 7-day account-age gates (/tools/api, /public-data, /feedback/*).
+const SEED_ACCOUNT_AGE_DAYS = 30;
+const SYSTEM_USER_ID = 'UmY3BzWRSrhZDIlxzFUVxgRXjfi1';
+
+const SEED_USERS = [
+  {
+    id: SYSTEM_USER_ID,
+    email: 'system@itemdb.dev',
+    username: 'itemdb_system',
+    role: 'ADMIN' as const,
+  },
   {
     id: 'dev-admin-00000000-0000-0000-0000-000000000001',
     email: 'admin@itemdb.dev',
@@ -54,19 +64,22 @@ const TEST_USERS = [
 ];
 
 async function seedUsers() {
-  console.log('Seeding test users…');
+  console.log('Seeding users…');
 
-  for (const user of TEST_USERS) {
+  const now = new Date();
+  const createdAt = new Date(now.getTime() - SEED_ACCOUNT_AGE_DAYS * 24 * 60 * 60 * 1000);
+
+  for (const user of SEED_USERS) {
     await prisma.user.upsert({
-      where: { email: user.email },
+      where: { id: user.id },
       update: { role: user.role },
       create: {
         id: user.id,
         email: user.email,
         username: user.username,
         role: user.role,
-        last_login: new Date(),
-        createdAt: new Date(),
+        last_login: now,
+        createdAt,
       },
     });
     console.log(`  ✔ ${user.role.toLowerCase()} — ${user.email}`);
@@ -101,7 +114,10 @@ function findDumpFiles(): string[] {
 
   for (const prefix of DUMP_PREFIXES) {
     const matches = files
-      .filter((f) => f.toLowerCase().startsWith(prefix + '_'))
+      .filter((f) => {
+        const lower = f.toLowerCase();
+        return lower.startsWith(prefix + '.') || lower.startsWith(prefix + '_');
+      })
       .sort() // lexicographic — timestamps sort correctly as-is
       .reverse();
 
@@ -113,21 +129,54 @@ function findDumpFiles(): string[] {
   return result;
 }
 
+const DB_CONTAINER_NAME = process.env.DB_CONTAINER_NAME || 'itemdb-db';
+
+function isDockerContainerRunning(name: string): boolean {
+  const probe = spawnSync('docker', ['inspect', '-f', '{{.State.Running}}', name], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  return probe.status === 0 && probe.stdout.trim() === 'true';
+}
+
 async function importDumpFile(filePath: string) {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) throw new Error('DATABASE_URL is not set');
 
   const { host, port, user, password, database } = parseDatabaseUrl(dbUrl);
   const isGzip = filePath.endsWith('.gz');
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  const useDocker = isLocalHost && isDockerContainerRunning(DB_CONTAINER_NAME);
 
-  const mariadbArgs = [
-    'exec', '-i', 'itemdb-db', 'mariadb',
-    `-u${user}`, `-p${password}`, `-h${host}`, `-P${port}`,
-    '--init-command=SET FOREIGN_KEY_CHECKS=0',
-    database,
-  ];
+  const [command, args] = useDocker
+    ? [
+        'docker',
+        [
+          'exec',
+          '-i',
+          DB_CONTAINER_NAME,
+          'mariadb',
+          `-u${user}`,
+          `-p${password}`,
+          '-h127.0.0.1',
+          '-P3306',
+          '--init-command=SET FOREIGN_KEY_CHECKS=0',
+          database,
+        ],
+      ]
+    : [
+        'mariadb',
+        [
+          `-u${user}`,
+          `-p${password}`,
+          `-h${host}`,
+          `-P${port}`,
+          '--init-command=SET FOREIGN_KEY_CHECKS=0',
+          database,
+        ],
+      ];
 
-  const mariadb = spawn('docker', mariadbArgs, { stdio: ['pipe', 'inherit', 'inherit'] });
+  const mariadb = spawn(command, args, { stdio: ['pipe', 'inherit', 'inherit'] });
 
   const fileStream = createReadStream(filePath);
   const sourceStream: NodeJS.ReadableStream = isGzip
@@ -156,7 +205,7 @@ async function importDumps() {
     return;
   }
 
-  console.log(`\nImporting ${dumpFiles.length} dump file(s) into itemdb-db…`);
+  console.log(`\nImporting ${dumpFiles.length} dump file(s)…`);
 
   for (const filePath of dumpFiles) {
     const fileName = filePath.split(/[\\/]/).pop();

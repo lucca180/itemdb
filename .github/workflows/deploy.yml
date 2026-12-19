@@ -13,6 +13,7 @@ permissions: {}
 jobs:
   test:
     name: Prepare and test inactive environment
+    if: github.repository == 'lucca180/itemdb'
     runs-on: ubuntu-latest
     steps:
       - name: Prepare and test inactive environment

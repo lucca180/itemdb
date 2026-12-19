@@ -13,6 +13,7 @@ services:
       - '3306:3306'
     volumes:
       - itemdb_data:/var/lib/mysql
+      - ./docker/mariadb-init.sql:/docker-entrypoint-initdb.d/01-grant-shadow.sql:ro
     healthcheck:
       test: ['CMD', 'healthcheck.sh', '--su-mysql', '--connect', '--innodb_initialized']
       interval: 10s

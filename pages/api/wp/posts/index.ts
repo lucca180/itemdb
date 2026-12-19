@@ -33,6 +33,8 @@ export const wp_getLatestPosts = async (
   page = 1,
   ignorePatch = false
 ): Promise<WP_Article[]> => {
+  if (!process.env.WORDPRESS_URL) return [];
+
   const posts_res = await wp.get('/posts', {
     params: {
       _embed: true,

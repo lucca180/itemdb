@@ -47,13 +47,11 @@ export async function register() {
 
   const isProd = process.env.NODE_ENV === 'production';
 
-  if (!isProd) return;
+  if (!isProd || !SENTRY_DSN) return;
   try {
     if (process.env.NEXT_RUNTIME === 'nodejs') {
       Sentry.init({
-        dsn:
-          SENTRY_DSN ||
-          'https://d093bca7709346a6a45966764e1b1988@o1042114.ingest.us.sentry.io/4504761196216321',
+        dsn: SENTRY_DSN,
         tracesSampler,
         ignoreSpans: IGNORE_CACHE_REDIS,
         ignoreErrors,
@@ -68,9 +66,7 @@ export async function register() {
       });
     } else {
       Sentry.init({
-        dsn:
-          SENTRY_DSN ||
-          'https://d093bca7709346a6a45966764e1b1988@o1042114.ingest.us.sentry.io/4504761196216321',
+        dsn: SENTRY_DSN,
         tracesSampler,
         ignoreSpans: IGNORE_CACHE_REDIS,
         ignoreErrors,

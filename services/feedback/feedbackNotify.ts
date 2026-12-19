@@ -9,8 +9,13 @@ import { Webhook, EmbedBuilder } from '@tycrek/discord-hookr';
 import { getItem } from '@pages/api/v1/items/[id_name]';
 import type { User } from '@types';
 
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const resend = new Resend(RESEND_API_KEY);
+let resendClient: Resend | null = null;
+const getResend = () => {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return null;
+  resendClient ??= new Resend(apiKey);
+  return resendClient;
+};
 
 export const submitMailFeedback = async (
   data: any,
@@ -19,7 +24,8 @@ export const submitMailFeedback = async (
   id: number,
   type: string
 ) => {
-  if (!RESEND_API_KEY) return console.error('Missing RESEND config');
+  const resend = getResend();
+  if (!resend) return console.error('Missing RESEND config');
 
   if (type === 'officialApply')
     subject_id = `https://itemdb.com.br/lists/${data.content.username}/${subject_id}`;

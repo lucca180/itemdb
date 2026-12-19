@@ -4,6 +4,8 @@ node_modules/
 
 firebase-key.json
 .env
+.env.local
+.env.*.local
 # Sentry
 .sentryclirc
 
@@ -23,6 +25,8 @@ pages/api/_dev
 !.yarn/versions
 
 prisma/generated
+prisma/*.sql
+prisma/*.sql.gz
 translation/tree-shake/
 
 itemDataExtractor-admin.user.js

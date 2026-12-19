@@ -7,6 +7,22 @@ import { generateAPIToken } from '@pages/api/auth/token';
 import { verifyTurnstileToken } from '@utils/api/turnstile';
 import * as Sentry from '@sentry/nextjs';
 
+const API_KEYS = [
+  { key_id: 1, api_key: 'valid-key', limit: 1000, active: true },
+  { key_id: 2, api_key: 'limited-key', limit: 10, active: true },
+  { key_id: 3, api_key: 'inactive-key', limit: 1000, active: false },
+];
+
+vi.mock('@utils/prisma', () => ({
+  default: {
+    apiKeys: {
+      findFirst: async ({ where }: { where: { api_key: string; active: boolean } }) =>
+        API_KEYS.find((key) => key.api_key === where.api_key && key.active === where.active) ??
+        null,
+    },
+  },
+}));
+
 const expectTurnstileFailure = (reason: string) =>
   expect(Sentry.metrics.count).toHaveBeenCalledWith('turnstile.verify_failed', 1, {
     attributes: expect.objectContaining({ reason }),
@@ -159,15 +175,21 @@ describe.concurrent('API Access tests', () => {
     let limitedToken: string;
 
     test.beforeAll(async () => {
-      apiToken = await generateAPIToken(process.env.TEST_VALID_API_KEY || '');
+      apiToken = await generateAPIToken('valid-key');
       expect(apiToken).toBeDefined();
 
-      limitedToken = await generateAPIToken('707cb8a43fa941788393a6cc39757e9c');
+      limitedToken = await generateAPIToken('limited-key');
       expect(limitedToken).toBeDefined();
+    });
 
-      await generateAPIToken('c441522904be4c4795221afea59a628f').catch((e) => {
-        expect(e).toBeInstanceOf(Error);
-      });
+    test('Tokens carry the limit of their API Key', () => {
+      expect(decodeSiteToken(apiToken)?.limit).toBe(1000);
+      expect(decodeSiteToken(limitedToken)?.limit).toBe(10);
+    });
+
+    test('Unknown and inactive API Keys get no token', async () => {
+      await expect(generateAPIToken('unknown-key')).rejects.toThrow('Invalid API key');
+      await expect(generateAPIToken('inactive-key')).rejects.toThrow('Invalid API key');
     });
 
     test('Access API with Valid API Key', async () => {
@@ -203,7 +225,7 @@ describe.concurrent('API Access tests', () => {
         method: 'GET',
       });
 
-      request.headers.set('x-itemdb-token', 'c441522904be4c4795221afea59a628f');
+      request.headers.set('x-itemdb-token', 'not-a-token');
 
       const response = await apiMiddleware(request);
       expect(response.status).toBe(401);

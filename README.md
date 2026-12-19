@@ -60,16 +60,15 @@ flowchart LR
 git clone https://github.com/lucca180/itemdb.git
 cd itemdb
 yarn
-npx prisma generate
 ```
 
 **2. Configure environment variables**
 
 ```bash
-cp .env.default .env.local
+cp .env.default .env
 ```
 
-The defaults in `.env.local` work out of the box with the Docker database. No changes are needed for a basic local setup. See [.env.default](.env.default) for optional features (image uploads, Redis, email, etc.).
+The defaults in `.env` work out of the box with the Docker database. No changes are needed for a basic local setup. See [.env.default](.env.default) for optional features (image uploads, Redis, email, etc.).
 
 **3. Start the database**
 
@@ -77,31 +76,34 @@ The defaults in `.env.local` work out of the box with the Docker database. No ch
 docker compose up -d
 ```
 
-This starts a MariaDB 11 container (`itemdb-db`) on `localhost:3306`.
+This starts a MariaDB 11 container (`itemdb-db`) on `localhost:3306` with `lower_case_table_names=1` (required if you run MariaDB outside Docker).
 
-**4. Run database migrations**
+**4. Generate Prisma client and run migrations**
 
 ```bash
-npx prisma migrate dev
+yarn prisma generate
+yarn prisma migrate deploy
 ```
+
+> If you are developing schema changes locally, `yarn prisma migrate dev` also works with the default Docker setup.
 
 **5. Seed the database**
 
-The seed script creates two local test users and optionally imports item data dumps.
+The seed script creates local test users and optionally imports item data dumps.
 
 ```bash
-npx prisma db seed
+yarn prisma db seed
 ```
 
-To also import item data, download the dumps from the [Public Data](https://itemdb.com.br/public-data) page and place them inside the `prisma/` folder. The seed will automatically detect and import files named in this format, in this order:
+To also import item data, download the dumps from the [Public Data](https://itemdb.com.br/public-data) page and place them inside the `prisma/` folder. The seed will automatically detect and import `.sql` or `.sql.gz` files in this order:
 
 ```
-prisma/items[_<timestamp>].sql
-prisma/itemcolor[_<timestamp>].sql
-prisma/itemprices[_<timestamp>].sql
+prisma/items[_<timestamp>].sql[.gz]
+prisma/itemcolor[_<timestamp>].sql[.gz]
+prisma/itemprices[_<timestamp>].sql[.gz]
 ```
 
-The Docker container must be running when the seed executes.
+The database must be running when the seed executes.
 
 **6. Start the app**
 

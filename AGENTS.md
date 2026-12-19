@@ -126,10 +126,10 @@ Also destructure the props a closure uses instead of reading `props.x`, or the m
 - **During development:** `yarn lint` and `yarn typecheck`, plus the dev server for UI changes. `local-scripts/` is excluded from both checks.
 - **Tests:** run `yarn test run` once, as the last step right before a commit, not after each change. One run per commit request, even with a merge in the same request.
   - Always pass `run`: plain `yarn test` enters watch mode in an interactive terminal. To run one file: `yarn test run <path>`. Don't use `yarn test -- <path>`: Yarn forwards the `--` and Vitest then ignores the path and runs the whole suite.
-  - The suite loads the local `.env`, and some tests (e.g. `tests/search/`) send read requests to the production API. That is one more reason to run it only at the end.
+  - `tests/integration/` holds every test that reads real data (the production API or the database in the local `.env`), e.g. the search parity tests. Those tests only read, and are one more reason to run the suite only at the end. A test anywhere else must pass without network or database: `yarn test run --exclude 'tests/integration/**'`, which is what the PR workflow runs.
   - The suite is expected to be fully green (Redis is mocked with `ioredis-mock`). Treat any failure as real.
   - When a test needs Redis state, seed it in the test.
-  - Mock Prisma in new tests (`vi.mock('@utils/prisma')`, as the existing tests do). A test must never write to the database.
+  - Mock Prisma in new tests (`vi.mock('@utils/prisma')`, as the existing tests do), except in `tests/integration/`. A test must never write to the database.
   - When changing API routes, add or update tests for the new behaviour.
 - **Browser checks:** dev server at http://localhost:3000. Check for console errors and that the UI behaves as expected.
   - Test every locale (`en`, `pt`) only when the change touches intl: translations, locale routing or locale formatting. Otherwise one locale is enough.

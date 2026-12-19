@@ -1,10 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
+const resendCtorMock = vi.hoisted(() => vi.fn());
+
 vi.mock('server-only', () => ({}));
-vi.mock('resend', () => ({ Resend: vi.fn() }));
+vi.mock('resend', () => ({ Resend: resendCtorMock }));
 vi.mock('@pages/api/v1/items/[id_name]', () => ({ getItem: vi.fn() }));
 
-import { pageRefLink } from '@services/feedback/feedbackNotify';
+import { pageRefLink, submitMailFeedback } from '@services/feedback/feedbackNotify';
 
 describe('pageRefLink', () => {
   test('links relative paths to the site', () => {
@@ -29,5 +31,21 @@ describe('pageRefLink', () => {
   test('handles missing values', () => {
     expect(pageRefLink(undefined)).toBe('n/a');
     expect(pageRefLink('')).toBe('n/a');
+  });
+});
+
+describe('submitMailFeedback', () => {
+  test('skips instantiating Resend when RESEND_API_KEY is unset', async () => {
+    const prevKey = process.env.RESEND_API_KEY;
+    delete process.env.RESEND_API_KEY;
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await submitMailFeedback({ content: { message: 'hello' } }, '', 'a@b.com', 1, 'feedback');
+
+    expect(resendCtorMock).not.toHaveBeenCalled();
+
+    errSpy.mockRestore();
+    if (prevKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevKey;
   });
 });

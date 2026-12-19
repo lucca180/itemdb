@@ -19,6 +19,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 }
 
 export const wp_getBySlug = async (slug: string): Promise<WP_Article | null> => {
+  if (!process.env.WORDPRESS_URL) return null;
+
   const posts_res = await wp.get('/posts/', {
     params: {
       _embed: true,

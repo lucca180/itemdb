@@ -5,19 +5,19 @@
   "keywords": [],
   "license": "AGPL-3.0-only",
   "scripts": {
-    "prepare": "husky install",
+    "postinstall": "husky",
     "dev": "next dev --turbopack",
-    "build": "npx prisma generate && next build",
+    "build": "yarn prisma generate && next build",
     "build:app": "next build",
-    "build-turbo": "npx prisma generate && next build --turbopack",
-    "build-proxy": "npx prisma generate --data-proxy && next build",
+    "build-turbo": "yarn prisma generate && next build --turbopack",
+    "build-proxy": "yarn prisma generate --data-proxy && next build",
     "build-intl": "",
     "build-intl-off": "npx --yes github:lucca180/itemdb-intl-compiler ./pages --output ./translation/tree-shake/pages/ -t ./ && npx --yes github:lucca180/itemdb-intl-compiler ./app --output ./translation/tree-shake/app -t ./",
     "test": "vitest",
     "typecheck": "node ./node_modules/typescript-7/bin/tsc",
     "typecheck:fast": "node ./node_modules/typescript-7/bin/tsc",
     "typecheck:legacy": "tsc",
-    "start": "PORT=4000 next start",
+    "start": "next start -p 3000",
     "lint": "eslint",
     "lint-fix": "eslint --fix",
     "prettier": "prettier --write .",
@@ -99,6 +99,7 @@
     "@types/request-ip": "^0.0.41",
     "@vitejs/plugin-react": "^5.1.3",
     "babel-plugin-react-compiler": "1.0.0",
+    "dotenv": "^17.3.1",
     "eslint": "^9.39.1",
     "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "^10.1.8",
@@ -115,7 +116,7 @@
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx}": [
-      "npx prettier --write",
+      "yarn exec prettier --write",
       "yarn lint-fix"
     ]
   },

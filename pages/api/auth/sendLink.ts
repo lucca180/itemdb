@@ -22,8 +22,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function sendMagicLinkEmail(email: string) {
   const origin = isDev
-    ? 'http://localhost:3000'
-    : (process.env.SITE_URL ?? 'https://itemdb.com.br');
+    ? process.env.SITE_URL || 'http://localhost:3000'
+    : process.env.SITE_URL || 'https://itemdb.com.br';
 
   const actionLink = await createMagicToken(email, origin);
   const fullLink = `${origin}/login?token=${actionLink}&email=${encodeURIComponent(email)}`;

@@ -16,11 +16,14 @@ const getUmamiEnv = () => {
 };
 
 const env = getUmamiEnv();
-const client = getClient({
-  userId: env.user_id,
-  secret: env.secret,
-  apiEndpoint: env.endpoint,
-});
+const client =
+  env.endpoint && env.site_id
+    ? getClient({
+        userId: env.user_id,
+        secret: env.secret,
+        apiEndpoint: env.endpoint,
+      })
+    : null;
 
 type WebsiteMetrics = {
   data: {
@@ -43,6 +46,8 @@ export async function getUmamiPathPageviews(
   search: string,
   options: UmamiItemPageviewsOptions = {}
 ): Promise<Map<string, number>> {
+  if (!client) return new Map();
+
   const nowMs = options.nowMs ?? Date.now();
   const windowMs = options.windowMs ?? FIVE_DAYS_MS;
   const limit = options.limit ?? 500;
@@ -72,6 +77,7 @@ export const getUmamiItemPageviews = (options: UmamiItemPageviewsOptions = {}) =
 
 export async function getTrendingItemsV2(limit: number): Promise<ItemV2For<'card'>[]> {
   const pageviews = await getUmamiItemPageviews({ limit: limit + 10 });
+  if (!pageviews.size) return [];
 
   const items = await ItemService.getManyItems(
     { type: 'slug', data: [...pageviews.keys()] },

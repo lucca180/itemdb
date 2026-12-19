@@ -2,16 +2,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { CheckAuth } from '@utils/googleCloud';
 import { processItemProcessQueue, type ItemChangesLog } from '@utils/item/processItemQueue';
 
-const TARNUM_KEY = process.env.TARNUM_KEY;
-const isDev = process.env.NODE_ENV === 'development';
-
 async function authorizeProcess(req: NextApiRequest, res: NextApiResponse) {
-  if (isDev) return true;
+  if (process.env.NODE_ENV === 'development') return true;
 
+  const tarnumKey = process.env.TARNUM_KEY;
   const authorization = req.headers.authorization;
 
-  if (authorization === TARNUM_KEY) return true;
-  if (authorization?.includes('Bearer')) return true;
+  if (tarnumKey && authorization === tarnumKey) return true;
 
   try {
     const user = (await CheckAuth(req)).user;

@@ -1,0 +1,62 @@
+name: pr
+on:
+  pull_request:
+    branches:
+      - main
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+# Runs code from forks: read-only token and no secrets.
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Typecheck, lint, format and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The PR merge commit and its parents, to list the changed files
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Before setup-node, which calls yarn to find its cache folder
+      - run: corepack enable
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Prepare environment and generated types
+        id: prepare
+        run: |
+          cp .env.default .env
+          yarn prisma generate
+          yarn next typegen
+
+      # Each check runs even if a previous one failed, so a PR gets all the feedback at once
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: yarn typecheck
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: yarn lint
+
+      - name: Check formatting of changed files
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          git diff --name-only --diff-filter=ACMR -z HEAD^1 HEAD |
+            xargs -0 -r node node_modules/prettier/bin/prettier.cjs --check --ignore-unknown --
+
+      # tests/integration needs the production API and database
+      - name: Test
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: yarn test run --bail=0 --exclude 'tests/integration/**'

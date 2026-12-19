@@ -10125,6 +10125,7 @@ __metadata:
     colorthief: "npm:^3.5.0"
     cookies-next: "npm:^6.1.1"
     date-fns: "npm:^4.4.0"
+    dotenv: "npm:^17.3.1"
     eslint: "npm:^9.39.1"
     eslint-config-next: "npm:16.5.3"
     eslint-config-prettier: "npm:^10.1.8"

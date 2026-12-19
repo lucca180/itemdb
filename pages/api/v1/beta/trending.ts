@@ -38,11 +38,14 @@ export const getUmamiEnv = () => {
 };
 
 const env = getUmamiEnv();
-const client = getClient({
-  userId: env.user_id,
-  secret: env.secret,
-  apiEndpoint: env.endpoint,
-});
+const client =
+  env.endpoint && env.site_id
+    ? getClient({
+        userId: env.user_id,
+        secret: env.secret,
+        apiEndpoint: env.endpoint,
+      })
+    : null;
 
 type WebsiteMetrics = {
   data: {
@@ -52,6 +55,8 @@ type WebsiteMetrics = {
 };
 
 export const getTrendingItems = async (limit: number) => {
+  if (!client) return [];
+
   const statsRes = (await client.getWebsiteMetrics(env.site_id, {
     startAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).getTime(),
     endAt: Date.now(),
@@ -89,34 +94,42 @@ const FEATURED_SLUGS = process.env.FEATURED_LISTS?.split(',') ?? [];
 const FEATURED_UNTIL = process.env.FEATURED_UNTIL ? Number(process.env.FEATURED_UNTIL) : null;
 
 export const getTrendingLists = async (limit: number, excludeCats: string[] = []) => {
-  const statsRes = (await client.getWebsiteMetrics(env.site_id, {
-    startAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).getTime(),
-    endAt: Date.now(),
-    type: env.type,
-    // @ts-expect-error missing type
-    search: '/lists/official/',
-    excludeBounce: true,
-    limit: limit * 10,
-  })) as WebsiteMetrics;
-
   const popularListsStats: any = {};
 
-  (statsRes.data ?? []).map((pageData) => {
-    if (!pageData.x.startsWith('/lists/official/')) return;
-    const slug = pageData.x.split('/').pop();
-    if (!slug) return;
-    popularListsStats[slug] = {
-      slug: slug,
-      pageviews: pageData.y,
-    };
-  });
+  if (client) {
+    const statsRes = (await client.getWebsiteMetrics(env.site_id, {
+      startAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).getTime(),
+      endAt: Date.now(),
+      type: env.type,
+      // @ts-expect-error missing type
+      search: '/lists/official/',
+      excludeBounce: true,
+      limit: limit * 10,
+    })) as WebsiteMetrics;
+
+    (statsRes.data ?? []).map((pageData) => {
+      if (!pageData.x.startsWith('/lists/official/')) return;
+      const slug = pageData.x.split('/').pop();
+      if (!slug) return;
+      popularListsStats[slug] = {
+        slug: slug,
+        pageviews: pageData.y,
+      };
+    });
+  }
 
   const isFeaturedActive = FEATURED_UNTIL ? Date.now() < FEATURED_UNTIL : false;
+  const targetSlugs = [
+    ...(isFeaturedActive ? FEATURED_SLUGS : []),
+    ...Object.keys(popularListsStats),
+  ];
+
+  if (!targetSlugs.length) return [];
 
   const lists = await prisma.userList.findMany({
     where: {
       slug: {
-        in: [...(isFeaturedActive ? FEATURED_SLUGS : []), ...Object.keys(popularListsStats)],
+        in: targetSlugs,
       },
       official: true,
     },
@@ -149,6 +162,8 @@ export const getTrendingLists = async (limit: number, excludeCats: string[] = []
 };
 
 export const getTrendingShops = async (limit: number) => {
+  if (!client) return [];
+
   const statsRes = (await client.getWebsiteMetrics(env.site_id, {
     startAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).getTime(),
     endAt: Date.now(),
