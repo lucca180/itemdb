@@ -158,11 +158,17 @@ const SearchFilterModal = (props: SearchFilterModalProps) => {
                           >
                             <Icon
                               as={active ? LuCheck : LIST_QUICK_FILTER_ICONS[preset]}
-                              boxSize={3}
+                              boxSize={3.5}
                             />
                             {t(meta.fullLabelKey)}
                             {typeof count === 'number' && (
-                              <Badge size="xs" variant="subtle" colorPalette={meta.colorPalette}>
+                              <Badge
+                                size="xs"
+                                variant="subtle"
+                                colorPalette={meta.colorPalette}
+                                bg={active ? 'blackAlpha.300' : undefined}
+                                color={active ? 'inherit' : undefined}
+                              >
                                 {count}
                               </Badge>
                             )}

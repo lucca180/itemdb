@@ -125,7 +125,7 @@ export function ToolbarFilters({
                           selectPreset(next);
                         }}
                       >
-                        <Icon as={LIST_QUICK_FILTER_ICONS[preset]} boxSize={3} />
+                        <Icon as={LIST_QUICK_FILTER_ICONS[preset]} boxSize={3.5} />
                         <Text as="span">{t(meta.shortLabelKey)}</Text>
                         <Text as="span" opacity={0.65} fontSize="2xs">
                           {count}
@@ -185,7 +185,7 @@ export function ActiveQuickFilterPill({
         select(null);
       }}
     >
-      <Icon as={LIST_QUICK_FILTER_ICONS[active]} boxSize={3} />
+      <Icon as={LIST_QUICK_FILTER_ICONS[active]} boxSize={3.5} />
       {t(meta.fullLabelKey)}
       <Icon as={LuX} boxSize={3} />
     </Button>
