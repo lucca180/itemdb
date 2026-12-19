@@ -127,7 +127,7 @@ export async function loadEditableList(
 
   try {
     const { user } = await CheckAuth(req);
-    if (!user || user.banned) {
+    if (!user) {
       res.status(401).json({ error: 'Unauthorized' });
       return null;
     }

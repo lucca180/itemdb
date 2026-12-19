@@ -19,12 +19,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
   try {
     user = (await CheckAuth(req)).user;
-    if (user?.banned) {
-      return res.status(403).json({ error: 'Unauthorized' });
-    }
   } catch (e) {}
 
-  const { session, expires } = await createSession(!!user);
+  // banned users get the same short session and item quota as logged out ones
+  const { session, expires } = await createSession(!!user && !user.banned);
   const expExpiration = expires - 12 * 60 * 60; // 12 hours earlier than the actual expiration to be safe
 
   const cookies = [

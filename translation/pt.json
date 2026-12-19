@@ -783,8 +783,13 @@
     "script-issues-tool-cta": "Problemas com Scripts? Confira nossa Ferramenta de <Link>Solução de Problemas</Link>!",
     "cool-negg-alert": "NÃO utilize o valor de <b>Cool Negg</b> para compor o preço do lote. Verifique as diretrizes para mais informações.",
     "low-xp-warning-title": "Vamos revisar as diretrizes?",
-    "low-xp-warning-desc": "Notamos que vários dos seus votos e sugestões recentes não bateram com a decisão final da comunidade. Acontece! Uma releitura rápida das diretrizes ajuda bastante a deixar suas contribuições mais certeiras.",
-    "low-xp-warning-tip": "Dica: se a wishlist não informa um valor em Neopontos (Cool Neggs, Baby Paint Brushes, NM, ofertas...), <b>deixar o preço em branco é a resposta certa</b>."
+    "low-xp-warning-desc": "Notamos que vários dos seus votos e sugestões recentes não bateram com a decisão final da comunidade. Acontece! Uma releitura rápida das diretrizes ajuda bastante a deixar suas contribuições mais certeiras. Se continuar acontecendo, os votos e a precificação de trocas serão pausados para a sua conta.",
+    "low-xp-warning-tip": "Dica: se a wishlist não informa um valor em Neopontos (Cool Neggs, Baby Paint Brushes, NM, ofertas...), <b>deixar o preço em branco é a resposta certa</b>.",
+    "banned-title": "Os votos e a precificação de trocas estão pausados para a sua conta",
+    "banned-low-xp-desc": "Vários dos seus votos e sugestões não seguiram as nossas diretrizes.",
+    "banned-account-desc": "Alguns recursos do itemdb não estão disponíveis para a sua conta.",
+    "banned-contact": "Acha que foi um engano? Mande uma mensagem e vamos dar uma olhada.",
+    "banned-contact-button": "Fale conosco"
   },
   "Lists": {
     "add-to-list": "Adicionar a Lista",
@@ -1541,7 +1546,7 @@
     "perk-prices-title": "Ajude a manter os preços certos",
     "perk-prices-description": "Vote nos preços de trocas e reporte trocas NC.",
     "perk-scripts-title": "Scripts conectados por mais tempo",
-    "perk-scripts-description": "Sessões de userscript de 24 dias em vez de 7.",
+    "perk-scripts-description": "Sessões de userscript de 14 dias em vez de 24 horas.",
     "perk-api-title": "Limites de API maiores",
     "perk-api-description": "O dobro da cota de itens para scripts e ferramentas."
   },

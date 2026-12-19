@@ -4,6 +4,7 @@ import { Heading, Text } from '@chakra-ui/react';
 import { SetMainColor } from '@components/Layout/SetMainColor';
 import AppServerLayoutSkeleton from '@components/Layout/AppServerLayoutSkeleton';
 import HeaderCard from '@components/Card/HeaderCard';
+import { BannedNotice } from '@components/Feedback/BannedNotice';
 import { BreadcrumbsView } from '@components/Breadcrumbs/BreadcrumbsView';
 import { getStaticAppMetadata } from '@app/utils/appPage';
 import { routing } from '@utils/locales';
@@ -63,13 +64,17 @@ async function FeedbackVotePageContent({ params, searchParams }: FeedbackVotePag
         </Heading>
         <Text fontSize={{ base: 'sm', md: undefined }}>{labels.description}</Text>
       </HeaderCard>
-      <FeedbackVotePageClient
-        shouldShowReminder={labels.shouldShowReminder}
-        showLowXpWarning={labels.showLowXpWarning}
-        target={query.target}
-        wishlist={query.wishlist}
-        order={query.order}
-      />
+      {labels.banReason ? (
+        <BannedNotice reason={labels.banReason} />
+      ) : (
+        <FeedbackVotePageClient
+          shouldShowReminder={labels.shouldShowReminder}
+          showLowXpWarning={labels.showLowXpWarning}
+          target={query.target}
+          wishlist={query.wishlist}
+          order={query.order}
+        />
+      )}
     </>
   );
 }

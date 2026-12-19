@@ -4,6 +4,7 @@ import { Heading, Text } from '@chakra-ui/react';
 import { SetMainColor } from '@components/Layout/SetMainColor';
 import AppServerLayoutSkeleton from '@components/Layout/AppServerLayoutSkeleton';
 import HeaderCard from '@components/Card/HeaderCard';
+import { BannedNotice } from '@components/Feedback/BannedNotice';
 import { BreadcrumbsView } from '@components/Breadcrumbs/BreadcrumbsView';
 import { getStaticAppMetadata } from '@app/utils/appPage';
 import { routing } from '@utils/locales';
@@ -62,13 +63,17 @@ async function FeedbackTradesPageContent({ params, searchParams }: FeedbackTrade
         </Heading>
         <Text fontSize={{ base: 'sm', md: undefined }}>{labels.description}</Text>
       </HeaderCard>
-      <FeedbackTradesPageClient
-        shouldShowReminder={labels.shouldShowReminder}
-        showLowXpWarning={labels.showLowXpWarning}
-        isNewAccount={labels.isNewAccount}
-        target={query.target}
-        adminEditId={query.admin_edit_id}
-      />
+      {labels.banReason ? (
+        <BannedNotice reason={labels.banReason} />
+      ) : (
+        <FeedbackTradesPageClient
+          shouldShowReminder={labels.shouldShowReminder}
+          showLowXpWarning={labels.showLowXpWarning}
+          isNewAccount={labels.isNewAccount}
+          target={query.target}
+          adminEditId={query.admin_edit_id}
+        />
+      )}
     </>
   );
 }

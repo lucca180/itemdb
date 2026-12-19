@@ -1147,8 +1147,13 @@
     "script-issues-tool-cta": "Script Issues? Check our <Link>Troubleshooting Tool</Link>!",
     "cool-negg-alert": "Do NOT use <b>Cool Negg</b> value to compose the lot price. Check the guidelines for more info.",
     "low-xp-warning-title": "Let's review the guidelines together?",
-    "low-xp-warning-desc": "We noticed that several of your recent votes and suggestions didn't match the community's final decision. It happens! A quick re-read of the guidelines goes a long way toward making your contributions more accurate.",
-    "low-xp-warning-tip": "Tip: if the wishlist doesn't state a Neopoint value (Cool Neggs, Baby Paint Brushes, NM, offers...), <b>leaving the price blank is the right answer</b>."
+    "low-xp-warning-desc": "We noticed that several of your recent votes and suggestions didn't match the community's final decision. It happens! A quick re-read of the guidelines goes a long way toward making your contributions more accurate. If it keeps happening, voting and trade pricing will be paused for your account.",
+    "low-xp-warning-tip": "Tip: if the wishlist doesn't state a Neopoint value (Cool Neggs, Baby Paint Brushes, NM, offers...), <b>leaving the price blank is the right answer</b>.",
+    "banned-title": "Voting and trade pricing are paused for your account",
+    "banned-low-xp-desc": "Several of your votes and suggestions didn't match our guidelines.",
+    "banned-account-desc": "Some itemdb features aren't available for your account.",
+    "banned-contact": "Think this is a mistake? Send us a message and we'll take a look.",
+    "banned-contact-button": "Contact us"
   },
   "Restock": {
     "restock-info": "Restock Info",
@@ -1539,7 +1544,7 @@
     "perk-prices-title": "Help keep prices accurate",
     "perk-prices-description": "Vote on trade prices and report NC trades.",
     "perk-scripts-title": "Scripts stay connected longer",
-    "perk-scripts-description": "24-day userscript sessions instead of 7.",
+    "perk-scripts-description": "14-day userscript sessions instead of 24 hours.",
     "perk-api-title": "Higher API limits",
     "perk-api-description": "Twice the item quota for scripts and tools."
   },

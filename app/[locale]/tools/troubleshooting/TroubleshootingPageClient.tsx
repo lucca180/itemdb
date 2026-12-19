@@ -175,7 +175,16 @@ const AccountStatus = () => {
     return (
       <StatusCheck
         title="Account restrictions"
-        description={<>Your itemdb account has some restrictions due to suspicious activity.</>}
+        description={
+          <>
+            Voting, trade pricing and some other features are paused for your itemdb account. Think
+            this is a mistake?{' '}
+            <MainLink href="/feedback" trackEvent="troubleshooting-banned-contact">
+              Send us a message
+            </MainLink>
+            .
+          </>
+        }
         status="warning"
       />
     );

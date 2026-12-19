@@ -2,11 +2,13 @@ import 'server-only';
 
 import { getTranslations } from 'next-intl/server';
 import type { BreadcrumbItem } from '@components/Breadcrumbs/types';
+import type { BanReason } from '@components/Feedback/BannedNotice';
 import { buildFeedbackProtectedPageProps } from '../buildFeedbackProtectedPageProps';
 
 export type FeedbackTradesPageLabels = {
   shouldShowReminder: boolean;
   showLowXpWarning: boolean;
+  banReason: BanReason | null;
   isNewAccount: boolean;
   breadcrumbList: BreadcrumbItem[];
   heading: string;
@@ -16,7 +18,7 @@ export type FeedbackTradesPageLabels = {
 export async function buildFeedbackTradesPageProps(
   locale: string
 ): Promise<FeedbackTradesPageLabels> {
-  const [{ shouldShowReminder, showLowXpWarning, user }, t] = await Promise.all([
+  const [{ shouldShowReminder, showLowXpWarning, banReason, user }, t] = await Promise.all([
     buildFeedbackProtectedPageProps(locale, '/feedback/trades'),
     getTranslations(),
   ]);
@@ -24,6 +26,7 @@ export async function buildFeedbackTradesPageProps(
   return {
     shouldShowReminder,
     showLowXpWarning,
+    banReason,
     isNewAccount:
       user.role !== 'ADMIN' &&
       Date.now() - new Date(user.createdAt).getTime() < 7 * 24 * 60 * 60 * 1000,

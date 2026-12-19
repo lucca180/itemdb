@@ -126,7 +126,7 @@ Write routes use `canEditListInfo`, the same rule as the highlight:
 
 - Official lists: admins only.
 - Other lists: the owner only.
-- Logged out or banned → 401. Not allowed → 403. Unknown list → 404.
+- Logged out → 401. Not allowed → 403. Unknown list → 404.
 
 Write routes need the numeric `list_id`. The `username` segment is not checked.
 

@@ -265,7 +265,7 @@ async function resolveOwnedListId(listId: number | undefined): Promise<number | 
   if (!listId || !Number.isSafeInteger(listId) || listId <= 0) return null;
 
   const { user } = await getServerCurrentUser();
-  if (!user || user.banned) return null;
+  if (!user) return null;
 
   const list = await prisma.userList.findUnique({
     where: { internal_id: listId },
@@ -278,7 +278,7 @@ async function resolveOwnedListId(listId: number | undefined): Promise<number | 
 
 async function applyImport(input: ApplyListImportV2Input): Promise<ApplyListImportV2Result> {
   const { user } = await getServerCurrentUser();
-  if (!user || user.banned) throwImportError(IMPORT_ERROR.UNAUTHORIZED);
+  if (!user) throwImportError(IMPORT_ERROR.UNAUTHORIZED);
 
   if (
     !input ||

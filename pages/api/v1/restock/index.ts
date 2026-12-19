@@ -46,7 +46,7 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
     };
     const { user } = await CheckAuth(req);
 
-    if (!user || user.banned) return res.status(401).json({ error: 'Unauthorized' });
+    if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
     const result = await getRestockStats({
       startDate,
@@ -69,7 +69,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   try {
     const { user } = await CheckAuth(req);
 
-    if (!user || user.banned) return res.status(401).json({ error: 'Unauthorized' });
+    if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
     // Parse the request body manually to try to fix Invalid Json error...
     const body = await parseBodyFailsafe(req);

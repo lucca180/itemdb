@@ -13,8 +13,8 @@ import * as Sentry from '@sentry/nextjs';
 const API_CONST = {
   MIN_LIMIT_COUNT: 5000, // maximum items allowed before banning
   LOGGED_LIMIT: 10000, // above but for logged users
-  SESSION_EXPIRE: 7 * 24 * 60 * 60, // how many seconds before session expires for non-logged users
-  SESSION_EXPIRE_LOGGED: 24 * 24 * 60 * 60, // same but for logged users
+  SESSION_EXPIRE: 36 * 60 * 60, // how many seconds before session expires for non-logged (and banned) users
+  SESSION_EXPIRE_LOGGED: 14 * 24 * 60 * 60, // same but for logged users
   INITIAL_BAN_SECONDS: 5 * 60, // how many seconds the first ban should last
   MAX_BAN_SECONDS: 3 * 60 * 60, // maximum ban duration in seconds
   BAN_COUNT_RESET_DAYS: 5, // after how many days the ban count should reset
