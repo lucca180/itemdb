@@ -2,7 +2,7 @@ import { ChevronDownIcon } from '@utils/theme/chakraIcons';
 import { Button, Badge, Text } from '@chakra-ui/react';
 import axios from 'axios';
 import type { RefObject } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { UserListLite } from '@types';
 import { useAuth } from '@utils/auth';
 import type { LoginSource } from '@utils/loginModal';
@@ -40,23 +40,24 @@ const ListSelect = (props: Props) => {
   const [isCreating, setIsCreating] = useState(false);
   const { lists, isLoading, revalidate } = useLists();
   const sorted = useMemo(() => [...lists].sort((a, b) => SortListByChange(a, b)), [lists]);
-  const prevDefaultValue = useRef(props.defaultValue);
 
-  const selectedList = useMemo(() => {
-    if (props.defaultValue && prevDefaultValue.current !== props.defaultValue) {
-      prevDefaultValue.current = props.defaultValue;
-      setSelected(props.defaultValue);
-      return props.defaultValue;
-    }
+  // A new default list replaces the current selection
+  const [prevDefaultValue, setPrevDefaultValue] = useState(props.defaultValue);
+  if (props.defaultValue && prevDefaultValue !== props.defaultValue) {
+    setPrevDefaultValue(props.defaultValue);
+    setSelected(props.defaultValue);
+  }
 
-    return forceSelected || props.defaultValue;
-  }, [forceSelected, props.defaultValue]);
+  // The list linked to the recommended one is preselected until the user picks another
+  const recommended =
+    props.recommended_id && !forceSelected
+      ? sorted.find((l) => l.linkedListId === props.recommended_id)
+      : undefined;
+  const selectedList = forceSelected || recommended || props.defaultValue;
 
   useEffect(() => {
-    if (!props.recommended_id || !sorted || forceSelected) return;
-    const recommended = sorted.find((l) => l.linkedListId === props.recommended_id);
-    if (recommended) handleSelect(recommended);
-  }, [sorted, props.recommended_id, forceSelected]);
+    if (recommended) props.onChange?.(recommended);
+  }, [recommended]);
 
   const handleSelect = (list: UserListLite) => {
     setSelected(list);

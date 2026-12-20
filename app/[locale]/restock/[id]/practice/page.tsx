@@ -97,7 +97,7 @@ async function RestockPracticePageContent({ params }: RestockPracticePageProps) 
         </Text>
         <RestockLinkPills pills={labels.pills} trackEvent="restock-practice-pills" />
       </RestockHeader>
-      <RestockPracticePageClient shopInfo={route.shop} />
+      <RestockPracticePageClient key={route.shop.id} shopInfo={route.shop} />
       <PracticePopularShops title={labels.popularShopsTitle} shops={popularShops} />
       <PracticeFaq title={labels.faqTitle} items={labels.faqItems} />
     </>

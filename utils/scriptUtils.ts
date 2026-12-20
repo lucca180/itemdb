@@ -183,15 +183,32 @@ export const waitForUserscripts = () => {
   return userscriptsReady;
 };
 
-export const useScriptStatus = () => {
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [scriptStatus, setScriptStatus] = React.useState<ReturnType<typeof getScriptStatus>>(null);
+const emptySubscribe = () => () => {};
 
-  React.useEffect(() => {
-    const status = getScriptStatus();
-    setScriptStatus(status);
-    setIsLoading(false);
-  }, []);
+let scriptStatusSnapshot: ReturnType<typeof getScriptStatus> = null;
+
+// useSyncExternalStore needs the same object while nothing changed, and getScriptStatus
+// builds a new one per call
+const getScriptStatusSnapshot = () => {
+  const status = getScriptStatus();
+  if (JSON.stringify(status) !== JSON.stringify(scriptStatusSnapshot)) {
+    scriptStatusSnapshot = status;
+  }
+  return scriptStatusSnapshot;
+};
+
+/** Installed userscripts; `isLoading` is true on the server and during hydration. */
+export const useScriptStatus = () => {
+  const scriptStatus = React.useSyncExternalStore(
+    emptySubscribe,
+    getScriptStatusSnapshot,
+    () => null
+  );
+  const isLoading = React.useSyncExternalStore(
+    emptySubscribe,
+    () => false,
+    () => true
+  );
 
   return { isLoading, scriptStatus };
 };

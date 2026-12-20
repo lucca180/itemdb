@@ -2,7 +2,7 @@
 
 import { Badge, Box, Button, Center, HStack, Spinner, Stack, Switch, Text } from '@chakra-ui/react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { NeoShopFrame } from '@components/Hubs/Restock/Practice/NeoShopFrame';
 import {
@@ -35,9 +35,7 @@ type SessionStats = {
 };
 
 type PoolState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; items: PracticeItem[] };
+  { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: PracticeItem[] };
 
 const INITIAL_STATS: SessionStats = {
   attempts: 0,
@@ -92,6 +90,8 @@ function writeStoredStats(shopId: string, stats: SessionStats) {
   }
 }
 
+const emptySubscribe = () => () => {};
+
 /** Rolls a restock and waits until every image is decoded, so it can be painted in one frame. */
 const prepareRestock = (pool: PracticeItem[], shopId: number): Promise<PracticeStockedItem[]> =>
   Promise.all(
@@ -110,8 +110,26 @@ export function RestockPracticePageClient({ shopInfo }: RestockPracticePageClien
   const [items, setItems] = useState<PracticeStockedItem[] | null>(null);
   const [isLoading, setLoading] = useState(false);
   const [result, setResult] = useState<PracticeResult | null>(null);
-  const [stats, setStats] = useState<SessionStats>(INITIAL_STATS);
-  const [isTimerEnabled, setTimerEnabled] = useState(true);
+
+  // localStorage is only read after hydration, so the first render matches the server HTML
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const storedStats = useMemo(
+    () => (isHydrated ? readStoredStats(shopInfo.id) : INITIAL_STATS),
+    [isHydrated, shopInfo.id]
+  );
+  const storedTimerEnabled = useMemo(
+    () => (isHydrated ? readStoredTimerEnabled() : true),
+    [isHydrated]
+  );
+  // null until changed in this visit: the stored values apply until then
+  const [changedStats, setChangedStats] = useState<SessionStats | null>(null);
+  const [changedTimerEnabled, setChangedTimerEnabled] = useState<boolean | null>(null);
+  const stats = changedStats ?? storedStats;
+  const isTimerEnabled = changedTimerEnabled ?? storedTimerEnabled;
 
   // performance.now() of the first frame the restock was painted; null while not measurable
   const shownAtRef = useRef<number | null>(null);
@@ -145,26 +163,21 @@ export function RestockPracticePageClient({ shopInfo }: RestockPracticePageClien
   // (this also cancels the extra dev-only request from Strict Mode's double effect run)
   useEffect(() => {
     const controller = new AbortController();
-    loadPool(controller.signal);
+    const loadOnMount = async () => {
+      await loadPool(controller.signal);
+    };
+    void loadOnMount();
     return () => controller.abort();
   }, [loadPool]);
 
-  useEffect(() => {
-    setStats(readStoredStats(shopInfo.id));
-  }, [shopInfo.id]);
-
-  useEffect(() => {
-    setTimerEnabled(readStoredTimerEnabled());
-  }, []);
-
   const handleTimerChange = (enabled: boolean) => {
-    setTimerEnabled(enabled);
+    setChangedTimerEnabled(enabled);
     writeStoredTimerEnabled(enabled);
   };
 
   const updateStats = (updater: (prev: SessionStats) => SessionStats) => {
-    setStats((prev) => {
-      const next = updater(prev);
+    setChangedStats((prev) => {
+      const next = updater(prev ?? storedStats);
       writeStoredStats(shopInfo.id, next);
       return next;
     });
