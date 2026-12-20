@@ -25,14 +25,14 @@ export default [
     },
   },
   {
-    // Stricter in eslint-plugin-react-hooks 7.1; fix gradually.
+    // Stricter in eslint-plugin-react-hooks 7.1.
     // Same glob as eslint-config-next, which registers the react-hooks plugin.
     files: ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
     rules: {
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/immutability': 'warn',
-      'react-hooks/set-state-in-render': 'warn',
+      'react-hooks/set-state-in-effect': 'error',
+      'react-hooks/refs': 'error',
+      'react-hooks/immutability': 'error',
+      'react-hooks/set-state-in-render': 'error',
     },
   },
   {
