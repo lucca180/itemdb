@@ -1,6 +1,14 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ItemV2For, SearchFilters as SearchFiltersType, SearchStats } from '@types';
 import { useToast } from '@utils/theme/toast';
 import { defaultFilters } from '@utils/parseFilters';
@@ -99,12 +107,7 @@ export function useListPageState({
   const toastRef = useRef(toast);
   const tRef = useRef(t);
 
-  sortInfoRef.current = sortInfo;
-  toastRef.current = toast;
-  tRef.current = t;
-
   const isServerFiltered = hasServerFilters(filters);
-  skipSuspenseMergeRef.current = isServerFiltered;
 
   const bumpRequestGeneration = useCallback(() => ++requestGenerationRef.current, []);
 
@@ -143,7 +146,14 @@ export function useListPageState({
     [applyListData]
   );
 
-  mergeFullItemsRef.current = mergeListItemsData;
+  // Layout effect: the refs must be current before the Suspense receiver's effect reads them
+  useLayoutEffect(() => {
+    sortInfoRef.current = sortInfo;
+    toastRef.current = toast;
+    tRef.current = t;
+    skipSuspenseMergeRef.current = isServerFiltered;
+    mergeFullItemsRef.current = mergeListItemsData;
+  });
 
   const mergeContext: ListFullItemsMergeContextValue = useMemo(
     () => ({
@@ -154,13 +164,17 @@ export function useListPageState({
     []
   );
 
+  // The list can stop needing the full load (e.g. it shrank): nothing else would end the loading
+  const [prevNeedsFullLoad, setPrevNeedsFullLoad] = useState(needsFullLoad);
+  if (prevNeedsFullLoad !== needsFullLoad) {
+    setPrevNeedsFullLoad(needsFullLoad);
+    if (!needsFullLoad) setLoading(false);
+  }
+
   // Tier 3: client action full-load (>300 items or editor on small lists).
   useEffect(() => {
     if (!useActionFullLoad) {
-      if (!needsFullLoad) {
-        setLoading(false);
-        deferredLoadKeyRef.current = null;
-      }
+      if (!needsFullLoad) deferredLoadKeyRef.current = null;
       return;
     }
 
@@ -228,9 +242,12 @@ export function useListPageState({
   const [lastProgress, setLastProgress] = useState<ChecklistProgress | null>(null);
   if (fullProgress && fullProgress !== lastProgress) setLastProgress(fullProgress);
 
-  useEffect(() => {
+  // Starting a filter locks the drag-sort, and it stays locked after the filter is cleared
+  const [prevHasListViewFilter, setPrevHasListViewFilter] = useState(hasListViewFilter);
+  if (prevHasListViewFilter !== hasListViewFilter) {
+    setPrevHasListViewFilter(hasListViewFilter);
     if (hasListViewFilter) setLockSort(true);
-  }, [hasListViewFilter]);
+  }
 
   const selectedItems = useMemo(
     () => itemSelect.map((id) => itemInfo[id]).filter(Boolean),
