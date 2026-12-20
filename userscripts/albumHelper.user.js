@@ -59,10 +59,21 @@ const $album = (() => {
   });
   return best;
 })();
-// the "You have N stamps on this page!" line only shows on your own album
+// the "You have N stamps on this page!" (or "<user> has N stamps on this page!") line
 const $youHave = $(".content center").filter(function () {
-  return /You have \d+ stamps?/.test($(this).text());
+  return /(?:You have|\S+ has) \d+ stamps?/.test($(this).text());
 }).last();
+
+const isOwnAlbum = (() => {
+  if (/You have \d+ stamps?/.test($youHave.text())) return true;
+  const owner = new URLSearchParams(location.search).get("owner");
+  if (!owner) return true;
+  const loggedIn = $("#header a[href*='userlookup.phtml?user='], .user a[href*='userlookup.phtml?user=']")
+    .first()
+    .attr("href")
+    ?.match(/user=([^&]+)/i)?.[1];
+  return !!loggedIn && loggedIn.toLowerCase() === owner.toLowerCase();
+})();
 
 const fmt = new Intl.NumberFormat().format;
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format;
@@ -332,7 +343,7 @@ function getAlbumName() {
 }
 
 function saveProgress() {
-  if (!$youHave.length) return;
+  if (!isOwnAlbum) return;
   const st = stats();
   const progress = GM_getValue("albumProgress", {}) || {};
   progress[albumID] = {
