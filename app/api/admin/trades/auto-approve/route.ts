@@ -1,6 +1,6 @@
 import pMap from 'p-map';
 import prisma from '@utils/prisma';
-import type { TradeData } from '@types';
+import type { FeedbackParsed, TradeData } from '@types';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
 import { LogService } from '@services/ActionLogService';
 import {
@@ -68,8 +68,9 @@ export async function POST(request: Request) {
     pending,
     async ({ feedback_id, json }) => {
       try {
-        const trade = JSON.parse(json as string)?.content?.trade as TradeData | undefined;
-        if (!trade?.items?.length) return;
+        const parsed = JSON.parse(json as string) as FeedbackParsed | null;
+        const trade = parsed?.content?.trade as TradeData | undefined;
+        if (!trade?.items?.length || parsed?.parser_price) return;
 
         const check = await checkTradeFeedback(trade);
         if (!('prices' in check.expected)) {

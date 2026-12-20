@@ -19,7 +19,7 @@ import {
 import { commitFeedbackDecision } from '@services/feedback/feedbackCommit';
 
 /** Bump when the parser rules change, so approvals can be traced to the rules that made them. */
-export const TRADE_AUTO_APPROVE_VERSION = 3;
+export const TRADE_AUTO_APPROVE_VERSION = 4;
 
 /** Kill switch: TRADE_AUTO_APPROVE=off (+ restart) stops new auto approvals without a build. */
 export const isTradeAutoApproveEnabled = () => process.env.TRADE_AUTO_APPROVE !== 'off';
@@ -65,6 +65,30 @@ const withItemNames = async <T extends { item_iid?: number | null; name?: string
   const names = new Map(rows.map((r) => [r.internal_id, r.name]));
 
   return items.map((i) => ({ ...i, name: i.name || (i.item_iid ? names.get(i.item_iid) : null) }));
+};
+
+/** Kill switch: TRADE_PARSER_SUGGEST=off (+ restart) stops suggestions priced by the parser. */
+export const isTradeParserSuggestEnabled = () => process.env.TRADE_PARSER_SUGGEST !== 'off';
+
+/**
+ * Prices the wishlist parser reads for the lot, one per entry of `trade.items`. Null when it
+ * abstains or leaves every slot blank.
+ */
+export const getTradeParserPrices = async <
+  T extends { order: number; item_iid?: number | null; amount?: number | null },
+>(trade: {
+  wishlist: string;
+  instantBuy?: number | null;
+  items: T[];
+}) => {
+  // "10m | 5m | nm" lists go by slot
+  const sorted = [...trade.items].sort((a, b) => a.order - b.order);
+  const items = await withItemNames(sorted);
+  const knownItemNames = await findWishlistItemNames(trade.wishlist ?? '');
+  const expected = getWishlistPrices(trade.wishlist ?? '', items, trade.instantBuy, knownItemNames);
+  if (!('prices' in expected) || expected.prices.every((p) => p == null)) return null;
+
+  return trade.items.map((item) => expected.prices[sorted.indexOf(item)]);
 };
 
 /** Compares the prices of a trade price suggestion with what the guidelines expect. */
@@ -124,6 +148,9 @@ export const autoApproveTradeFeedback = async (feedback_id: number, ip?: string 
 
   const { parsed, trade } = parseFeedback(feedback);
   if (!trade?.items?.length) return false;
+
+  // the parser can't confirm its own prices: people vote on them
+  if (parsed.parser_price) return false;
 
   const check = await checkTradeFeedback(trade);
   if (!check.match || !('prices' in check.expected)) return false;

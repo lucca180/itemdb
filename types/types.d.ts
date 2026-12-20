@@ -672,7 +672,10 @@ export type FeedbackParsed = {
   ip?: string;
   pageRef: string;
   content: any;
+  /** auto priced from this similar lot */
   auto_ref?: number;
+  /** auto priced by the wishlist parser: always voted, never auto approved */
+  parser_price?: boolean;
 };
 
 export type OwlsTrade = {

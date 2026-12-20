@@ -275,7 +275,12 @@ const commitTradePrice = async (feedback: Feedbacks, approved: boolean, ip?: str
 
   return prisma.trades.update({
     where: { trade_id: trade.trade_id },
-    data: { processed: false, priced: false },
+    data: {
+      processed: false,
+      priced: false,
+      // the parser would suggest the same price again: leave the lot to people
+      ...(parsed.parser_price ? { auto_ignore_pricing: true } : {}),
+    },
   });
 };
 

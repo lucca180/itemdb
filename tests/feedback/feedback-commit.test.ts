@@ -104,6 +104,25 @@ describe('commitFeedbackIfDecided', () => {
     ]);
   });
 
+  test('rejecting a parser price keeps the parser from suggesting it again', async () => {
+    const votes = [
+      { user_id: 'a', approve: false },
+      { user_id: 'b', approve: false },
+    ];
+    const row = feedbackRow(-7, votes);
+    row.json = JSON.stringify({ pageRef: 'auto', parser_price: true, content: { trade } });
+    prismaMock.feedbacks.findUnique.mockResolvedValue(row);
+    prismaMock.feedbackVotes.findMany.mockResolvedValue(votes);
+
+    await expect(commitFeedbackIfDecided(1)).resolves.toBe('reject');
+
+    expect(prismaMock.trades.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.trades.update).toHaveBeenCalledWith({
+      where: { trade_id: 10 },
+      data: { processed: false, priced: false, auto_ignore_pricing: true },
+    });
+  });
+
   test('does nothing without a decision', async () => {
     prismaMock.feedbacks.findUnique.mockResolvedValue(
       feedbackRow(10, [{ user_id: 'a', approve: true }])

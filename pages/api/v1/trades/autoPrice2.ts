@@ -19,9 +19,12 @@ import * as Sentry from '@sentry/nextjs';
 import {
   autoApproveTradeFeedback,
   getTradeConfirmedBlank,
+  getTradeParserPrices,
   isTradeAutoApproveEnabled,
   isTradeBlankPrefilterEnabled,
+  isTradeParserSuggestEnabled,
 } from '@services/feedback/tradeAutoApprove';
+import { wishlistPricesMatch } from '@utils/trades/wishlistPrice';
 import {
   buildSimilarTradeLookupKey,
   buildTradeItemSignature,
@@ -33,6 +36,12 @@ import {
 
 const TARNUM_KEY = process.env.TARNUM_KEY;
 const AUTO_PRICE_CONCURRENCY = 4;
+
+/** Older lots no longer count for prices (MAX_PAST_DAYS in prices/process): not worth a vote. */
+const PARSER_SUGGEST_MAX_DAYS = 60;
+
+/** The lot with its suggested prices and the similar lot they came from (null: the parser). */
+type PriceSuggestion = [Trades & { items: TradeItems[] }, number | null];
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -108,7 +117,7 @@ export const autoPriceTrades2 = async (tradeRaw: (Trades & { items: TradeItems[]
     { concurrency: AUTO_PRICE_CONCURRENCY }
   );
 
-  const filteredTrades = promResult.filter((t) => !!t && t?.[0] !== null) as [Trades, number][];
+  const filteredTrades = promResult.filter((t): t is PriceSuggestion => !!t);
 
   const feedbackArray: Prisma.FeedbacksCreateInput[] = filteredTrades.map(([t, originalId]) => ({
     type: 'tradePrice',
@@ -116,7 +125,7 @@ export const autoPriceTrades2 = async (tradeRaw: (Trades & { items: TradeItems[]
     user_id: AUTO_PRICE_UID,
     json: JSON.stringify({
       pageRef: 'auto',
-      auto_ref: originalId,
+      ...(originalId === null ? { parser_price: true } : { auto_ref: originalId }),
       content: { trade: omitOwnerHash(t) },
     }),
     votes: MAX_VOTE_MULTIPLIER - 1,
@@ -205,6 +214,43 @@ export const closeConfirmedBlank = async (trade: Trades & { items: TradeItems[] 
   }
 };
 
+const getParserPrices = async (trade: Trades & { items: TradeItems[] }) => {
+  // auto_ignore_pricing: a parser price was already rejected for this lot
+  if (!isTradeParserSuggestEnabled() || trade.auto_ignore_pricing) return null;
+  if (differenceInCalendarDays(new Date(), new Date(trade.addedAt)) > PARSER_SUGGEST_MAX_DAYS)
+    return null;
+
+  try {
+    return await getTradeParserPrices(trade);
+  } catch (e) {
+    reportBackgroundError(e, {
+      task: 'trade.parserSuggest',
+      tags: { trade_id: trade.trade_id },
+      data: { trade_id: trade.trade_id },
+    });
+    return null;
+  }
+};
+
+const suggestParserPrices = (
+  trade: Trades & { items: TradeItems[] },
+  prices: (number | null)[]
+): PriceSuggestion => {
+  Sentry.metrics.count('trade.parser_suggest', 1);
+  const items = trade.items.map((item, i) => ({ ...item, price: prices[i] as any }));
+  return [{ ...trade, items }, null];
+};
+
+// no similar lot to copy from: suggest what the parser reads, else leave the lot in the
+// pricing queue unless it is surely all blank
+const priceWithoutSimilar = async (trade: Trades & { items: TradeItems[] }) => {
+  const parserPrices = await getParserPrices(trade);
+  if (parserPrices) return suggestParserPrices(trade, parserPrices);
+
+  await closeConfirmedBlank(trade);
+  return null;
+};
+
 const fetchSimilarTrade = async (trade: Trades & { items: TradeItems[] }) => {
   const isAllItemsEqual = getTradeIsAllItemsEqual(trade);
 
@@ -258,12 +304,8 @@ const findSimilar = async (
   similarCache: Map<string, (Trades & { items: TradeItems[] }) | null>,
   similarInflight: Map<string, Promise<(Trades & { items: TradeItems[] }) | null>>,
   itemDataCache: Map<string, ItemData>
-) => {
-  // the two exits below leave the lot in the pricing queue, unless it is surely all blank
-  if (isWishlistBanned(trade.wishlist)) {
-    await closeConfirmedBlank(trade);
-    return null;
-  }
+): Promise<PriceSuggestion | null> => {
+  if (isWishlistBanned(trade.wishlist)) return priceWithoutSimilar(trade);
 
   // Handlers first: true means the lot was priced or closed — do not similar-match.
   const shouldSkip =
@@ -271,10 +313,7 @@ const findSimilar = async (
   if (shouldSkip) return null;
 
   const similar = await getCachedSimilarTrade(trade, similarCache, similarInflight);
-  if (!similar) {
-    await closeConfirmedBlank(trade);
-    return null;
-  }
+  if (!similar) return priceWithoutSimilar(trade);
 
   const isAllItemsTheSame = getTradeIsAllItemsEqual(trade);
 
@@ -301,12 +340,22 @@ const findSimilar = async (
     item.price = similarItem.price;
   }
 
+  // the parser reads this lot's own wishlist: when they disagree, its price is the one suggested
+  const parserPrices = await getParserPrices(trade);
+  const copiedPrices = updatedItems.map((item) => (item.price ? Number(item.price) : null));
+  if (parserPrices && !wishlistPricesMatch(copiedPrices, parserPrices))
+    return suggestParserPrices(trade, parserPrices);
+
   const isAllEmpty = updatedItems.every((item) => !item.price);
 
-  if (
-    (!isAllItemsTheSame && isAllEmpty) ||
-    (isAllEmpty && trade.items.length > 1 && !isNaN(Number(trade.wishlist.trim())))
-  ) {
+  // The similar lot may hold other items, so its blank says nothing about this one ("50m each").
+  // Closing on it would also make this lot the blank reference of the next one.
+  if (!isAllItemsTheSame && isAllEmpty) {
+    await closeConfirmedBlank(trade);
+    return null;
+  }
+
+  if (isAllEmpty && trade.items.length > 1 && !isNaN(Number(trade.wishlist.trim()))) {
     await processTradePrice({
       ...trade,
       items: updatedItems,

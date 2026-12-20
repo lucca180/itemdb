@@ -53,7 +53,7 @@ describe('autoApproveTradeFeedback', () => {
     expect(options.ip).toBe('2.2.2.2');
     expect(JSON.parse(options.json).autoApprove).toEqual({
       by: 'wishlist-parser',
-      version: 3,
+      version: 4,
       reason: 'single value',
     });
   });
@@ -70,6 +70,15 @@ describe('autoApproveTradeFeedback', () => {
     prismaMock.feedbacks.findUnique.mockResolvedValue(
       feedbackRow(trade('20m + 2 cool neggs', 30_000_000))
     );
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
+    expect(commitFeedbackDecision).not.toHaveBeenCalled();
+  });
+
+  test('never approves a price suggested by the parser itself', async () => {
+    const row = feedbackRow(trade('50m obo', 50_000_000));
+    row.json = JSON.stringify({ ...JSON.parse(row.json), parser_price: true });
+    prismaMock.feedbacks.findUnique.mockResolvedValue(row);
 
     await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
     expect(commitFeedbackDecision).not.toHaveBeenCalled();

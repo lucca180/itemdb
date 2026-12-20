@@ -217,7 +217,6 @@ describe('getWishlistPrices', () => {
       'abstain: multiple values'
     );
     expect(prices('10m pure or 10m in neggs or 10m in items', mixed)).toBe('abstain: mixed lot');
-    expect(prices('2b each', mixed)).toBe('abstain: mixed lot');
     const named = [
       { item_iid: 1, amount: 1, name: 'Kacheek Plushie' },
       { item_iid: 2, amount: 1, name: 'Rubber Duck' },
@@ -226,6 +225,82 @@ describe('getWishlistPrices', () => {
     expect(prices('NM offers, Kacheek 100M is Auto', named)).toBe('abstain: mixed lot');
     // naming every item is still the lot total
     expect(prices('Kacheek and Duck bundle 10m', named)).toEqual([null, null]);
+  });
+
+  test.each([
+    "Neomail Offers! ~ Code item from the Neopets TCG's Battle for Meridell set from 2004",
+    '2010 Trick-or-Treat Bags',
+    'Offer one jelly, offer accepted by RNG 10/25/2026 10pm NST',
+  ])('a year is not a price: %s', (wishlist) => {
+    expect(prices(wishlist)).toEqual([null]);
+  });
+
+  test.each([
+    ['21.95M OBO | Vintage General Mills plushie from 2004!', 21.95 * M],
+    ['2000 obo', 2000],
+    ['2010 np please, saving for a stamp', 2010],
+    ['2,000,000 for my stamp', 2 * M],
+    ['2010k for my stamp', 2_010_000],
+  ])('a year does not hide the price: %s', (wishlist, expected) => {
+    expect(prices(wishlist)).toEqual([expected]);
+  });
+
+  test.each([
+    ['NP Please! Saving for Zomutt (10/14m)', null],
+    ['QUICK SALE. TRYING TO REACH 100M FOR MY STAMP ALBUM', null],
+    ['20MILLION. TRYING TO REACH 100M FOR MY ALBUM ONLY 36,972,337 MORE TO GO', 20 * M],
+    ['200 NPS! Saving for a Plushie! 120,071/ 8,000,000!', 200],
+    ['820,000 nps please saving for a maracite paint brush', 820_000],
+    ['Saving for a stamp, 14m obo', 14 * M],
+  ])('a goal is not the price: %s', (wishlist, expected) => {
+    expect(prices(wishlist)).toEqual([expected]);
+  });
+
+  test('payment items glued to their quantity count as items (pt-9)', () => {
+    expect(prices('2mil + 10bpb')).toEqual([null]);
+    expect(prices('20m + 2cn')).toEqual([null]);
+    expect(prices('35m or 7cneggs')).toEqual([35 * M]);
+  });
+
+  test.each(['13,333,333 mil', '15,000,00 pure.', '4000.000', '500b firm'])(
+    'abstains on malformed numbers: %s',
+    (wishlist) => {
+      expect(prices(wishlist)).toBe('abstain: malformed number');
+    }
+  );
+
+  describe('"each" on a mixed lot', () => {
+    const mixed = [
+      { item_iid: 1, amount: 1 },
+      { item_iid: 2, amount: 1 },
+      { item_iid: 3, amount: 2 },
+    ];
+
+    test.each([
+      ['50m each', 50 * M],
+      ['15Mil Each', 15 * M],
+      ['500M each.', 500 * M],
+      ['2b each', 2000 * M],
+      ['1,500,000 np each!', 1.5 * M],
+      ['6,5m/ea', 6.5 * M],
+    ])('is the unit price of every item when nothing else is written: %s', (wishlist, expected) => {
+      expect(prices(wishlist, mixed)).toEqual([expected, expected, expected]);
+      expect(getConfirmedBlank(wishlist, mixed, null, noNames)).toBeNull();
+    });
+
+    test.each([
+      'stamps 5m each, rest free',
+      '50m each or 120m for all',
+      '50m each, 10% below TP',
+      '50m each obo',
+    ])('is never a price with anything else written: %s', (wishlist) => {
+      expect(prices(wishlist, mixed)).toMatch(/^abstain/);
+    });
+
+    test('does not price a symbolic value nor an Instant Buy lot', () => {
+      expect(prices('1 np each', mixed)).toEqual([null, null, null]);
+      expect(prices('50m each', mixed, noNames, 100 * M)).toBe('abstain: mixed lot');
+    });
   });
 
   test('Instant Buy on a mixed lot is a total too', () => {
@@ -315,6 +390,11 @@ describe('getConfirmedBlank', () => {
     expect(confirmed('8.5M, TCG card included as a bonus', mixed, 8.5 * M)).toBeNull();
     const two = mixed.slice(0, 2);
     expect(confirmed('14M', two)).toBeNull();
+  });
+
+  test('leaves goals and malformed numbers to the queue', () => {
+    expect(confirmed('NP Please! Saving for Zomutt (10/14m)')).toBeNull();
+    expect(confirmed('13,333,333 mil')).toBeNull();
   });
 
   test('never confirms a lot that gets a price or abstains', () => {

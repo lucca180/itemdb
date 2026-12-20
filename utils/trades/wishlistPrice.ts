@@ -55,9 +55,20 @@ export const getWishlistNameCandidates = (wishlist: string) => {
   return [...out];
 };
 
+// "a TCG card from 2004", "10/25/2026": a bare year is not a price, unless the wishlist has
+// nothing but price words ("2000 obo")
+const YEAR_RE = new RegExp(
+  `(?<![a-z\\d_.,#])(?:199\\d|20[0-2]\\d)(?![a-z\\d]|[.,]\\d|\\s*(?:${UNIT_RE}|nps?|neopoints)\\b)`,
+  'g'
+);
+const ONLY_PRICE_WORDS =
+  /^[^a-z]*(?:(?:nps?|neopoints|pure|obo|or|best|offer|firm|auto|each|ea|please|pls|plz)\b[^a-z]*)*$/;
+
 const normalize = (wishlist: string) => {
   let l = ' ' + wishlist.toLowerCase().replace(/[ \t\r]+/g, ' ') + ' ';
   l = l.replace(/https?:\/\/\S+|\S+\.(com|net|org)\/\S*/g, ' '); // links carry ids
+  if (!ONLY_PRICE_WORDS.test(l)) l = l.replace(YEAR_RE, ' ');
+  l = l.replace(/(\d)(?=(?:bpbs?|pbs?|cns?|ets|hts|[cs]?neggs?)\b)/g, '$1 '); // 10bpb
   l = l.replace(/(\d)\s*(,|\.)\s*o{3}/g, '$1$2000'); // 135,ooo,ooo
   l = l.replace(/~?\s*-?ish\b/g, ''); // 60~ish mil
   l = l.replace(new RegExp(`(\\d),(\\d{1,2})(?!\\d)\\s*(?=(${UNIT_RE})\\b)`, 'g'), '$1.$2'); // 6,5m
@@ -101,6 +112,16 @@ const RELATIVE_PHRASE = new RegExp(
     `(?:lowest|cheapest|under(?:cut)?)\\b[^.\\d]{0,25}\\bby\\s*${AMT}|\\d+(?:\\.\\d+)?\\s*%[^.\\d]*`,
   'g'
 );
+// what the owner is saving for, not the price: "Saving for Zomutt (10/14m)", "trying to reach 100M"
+const GOAL_WORDS = /\b(?:sav(?:e|ing)|goal|fund\w*|trying to|reach)\b/;
+const GOAL_AMOUNT = new RegExp(
+  `${AMT}\\s*\\/\\s*${AMT}|${AMT}\\s*more to go\\b|\\b(?:(?:trying|want|need|hoping) to (?:reach|earn|get to|save)|goal(?: is| of)?:?)\\s*(?:up\\s*)?(?:to\\s*)?${AMT}`,
+  'g'
+);
+// "15,000,00 pure", "4000.000": a digit too few or too many, the value is a guess
+const MALFORMED_NUMBER = /\d,\d{3},\d{1,2}(?!\d)|(?<![\d.,])\d{4,}\.\d{3}(?!\d)/;
+/** Prices from here on are not stored (TradeItems.price), and are typos: "13,333,333 mil". */
+const MAX_PRICE = 99_999_999_999;
 const NEGATION = /\b(not|don'?t|do not|isn'?t|never|won'?t)\b[^.!?\d]{0,40}\d/;
 const CONNECTOR = /\s*(?:\+|\bplus\b|\band\b|&|\bw\/)\s*/;
 const ALTERNATIVE =
@@ -108,6 +129,11 @@ const ALTERNATIVE =
 // "per lot" / "per trade" is the total, not a unit price
 const EACH =
   /\bea(ch)?\b|\/ ?ea\b|\bper\b(?!\s*(?:the\s*)?(?:lot|trade|bundle|set|all|everything|whole)\b)|\bapiece\b|\bchac?un\b|\bchaqu'?un\b|\bcada\b|\bcu\b/;
+// the whole wishlist is a price per unit: "50m each", "15Mil Each", "500k np/ea."
+const ONLY_EACH = new RegExp(
+  `^\\s*\\d[\\d.,]*\\s*(?:${UNIT_RE})?\\s*(?:nps?|neopoints)?\\s*\\/?\\s*(?:each|ea)[\\s.!]*$`,
+  'i'
+);
 const PURE_AMOUNT = new RegExp(`\\d+(\\.\\d+)?\\s*(${UNIT_RE})?\\s*(nps?\\s*)?pure`, 'g');
 // "60m pure + cool neggs": 60m in pure + neggs, or 60m pure plus neggs? A count ("+ 2 cool
 // neggs", "+ a cool negg") makes it an addition
@@ -292,7 +318,13 @@ export const getWishlistPrices = (
 
   if (instantBuy) return mixedLotTotal('instant buy mixed lot');
 
+  if (MALFORMED_NUMBER.test(wishlist)) return { abstain: 'malformed number' };
   if (!amounts(l).length) return blank('no np value');
+  if (amounts(l).some((a) => a > MAX_PRICE)) return { abstain: 'malformed number' };
+  if (GOAL_WORDS.test(l)) {
+    l = l.replace(GOAL_AMOUNT, ' ');
+    if (!amounts(l).length) return blank('goal, not a price');
+  }
   l = l.replace(RELATIVE_PHRASE, ' ');
   if (!amounts(l).length) return blank('relative price');
   if (NEGATION.test(l)) return { abstain: 'negation' };
@@ -341,7 +373,12 @@ export const getWishlistPrices = (
 
   if (value < 50) return blank('symbolic');
 
-  if (!allEqual) return mixedLotTotal('mixed lot total');
+  if (!allEqual) {
+    // pt-16: with anything else written, "each" may be about some of the items only
+    if (ONLY_EACH.test(wishlist))
+      return { prices: items.map(() => value), reason: 'each item of a mixed lot' };
+    return mixedLotTotal('mixed lot total');
+  }
 
   // pt-17: identical items share one total unless the price is per unit
   const qty = items.reduce((s, i) => s + (i.amount || 1), 0);
