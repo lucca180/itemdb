@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { uploadToS3, cdnExists } from '../../../../utils/googleCloud';
+import { uploadToS3, cdnExists, isR2Configured } from '../../../../utils/googleCloud';
 import axios from 'axios';
 
 // const ISDEV = process.env.NODE_ENV === 'development';
@@ -45,13 +45,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
       const buffer = Buffer.from(new Uint8Array(img.data));
 
-      await uploadToS3(path, buffer, 'image/gif');
+      const canPersist = isR2Configured();
+      if (canPersist) {
+        await uploadToS3(path, buffer, 'image/gif');
+      }
 
       res
         .writeHead(200, {
           'Content-Type': 'image/gif',
           'Content-Length': buffer.length,
-          'Cache-Control': forceRefresh ? 'no-cache' : 'public, s-maxage=604800',
+          'Cache-Control': forceRefresh || !canPersist ? 'no-cache' : 'public, s-maxage=604800',
         })
         .end(buffer);
 

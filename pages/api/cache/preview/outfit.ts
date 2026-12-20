@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { dti, getVisibleLayers, resolveItemAppearanceConflicts } from '@utils/item/impress';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { cdnExists, uploadToS3 } from '@utils/googleCloud';
+import { cdnExists, isR2Configured, uploadToS3 } from '@utils/googleCloud';
 import prisma from '@utils/prisma';
 import queryString from 'query-string';
 import { Chance } from 'chance';
@@ -96,19 +96,21 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
       const buffer = await canvas.encode('webp', 100);
 
-      start = updateServerTime('encode-image', start, res);
+      updateServerTime('encode-image', start, res);
+
+      const canPersist = isR2Configured();
 
       res.writeHead(200, {
         'Content-Type': 'image/webp',
         'Content-Length': buffer.length,
-        'Cache-Control': forceRefresh ? 'no-cache' : 'public, max-age=2592000',
+        'Cache-Control': forceRefresh || !canPersist ? 'no-cache' : 'public, max-age=2592000',
       });
 
       res.end(buffer);
 
-      await uploadToS3(path, buffer, 'image/webp');
-
-      updateServerTime('upload-image', start, res);
+      if (canPersist) {
+        await uploadToS3(path, buffer, 'image/webp');
+      }
 
       if (forceRefresh && parent_iid) {
         const chance = new Chance();
@@ -129,6 +131,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return;
     }
   } catch (e) {
+    if (res.headersSent) {
+      console.error(e);
+      return;
+    }
+
     const img = await loadImage('./public/oops.png');
 
     if (!canvas || !ctx) {

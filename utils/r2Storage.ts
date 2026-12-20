@@ -17,6 +17,9 @@ export const DUMPS_BUCKET = 'dumps';
 const DEFAULT_BUCKET = 'itemdb';
 const DUMP_SIGNED_URL_EXPIRES_IN = 600;
 
+export const isR2Configured = () =>
+  Boolean(process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY);
+
 export const S3 = new S3Client({
   region: 'auto',
   endpoint: `https://49f11ef3296870a8f69b32f2d4555981.r2.cloudflarestorage.com`,
@@ -30,6 +33,8 @@ export const S3 = new S3Client({
 });
 
 export const fileExists = async (path: string, bucket = DEFAULT_BUCKET) => {
+  if (!isR2Configured()) return false;
+
   try {
     await S3.send(new HeadObjectCommand({ Bucket: bucket, Key: path }));
     return true;
@@ -43,6 +48,8 @@ export const fileExists = async (path: string, bucket = DEFAULT_BUCKET) => {
 };
 
 export const uploadToS3 = async (path: string, buffer: Buffer, contentType: string) => {
+  if (!isR2Configured()) return;
+
   const command = new PutObjectCommand({
     Bucket: 'itemdb',
     Key: path,
@@ -55,6 +62,8 @@ export const uploadToS3 = async (path: string, buffer: Buffer, contentType: stri
 };
 
 export const copyS3Object = async (fromPath: string, toPath: string) => {
+  if (!isR2Configured()) return;
+
   await S3.send(
     new CopyObjectCommand({
       Bucket: 'itemdb',
@@ -65,6 +74,8 @@ export const copyS3Object = async (fromPath: string, toPath: string) => {
 };
 
 export const deleteFromS3 = async (path: string) => {
+  if (!isR2Configured()) return;
+
   const command = new PutObjectCommand({
     Bucket: 'itemdb',
     Key: path,
@@ -104,6 +115,8 @@ export async function getDumpSignedUrl(key: string, filename?: string): Promise<
 
 // check everything inside a S3 "folder" (prefix) and return a list with their meta data
 export async function getFolderMeta(path: string, bucket = DEFAULT_BUCKET) {
+  if (!isR2Configured()) return [];
+
   try {
     const response = await S3.send(
       new ListObjectsV2Command({

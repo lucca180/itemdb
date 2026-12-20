@@ -5,7 +5,7 @@ import { SetMainColor } from '@components/Layout/SetMainColor';
 import AppServerLayoutSkeleton from '@components/Layout/AppServerLayoutSkeleton';
 import { getStaticAppMetadata } from '@app/utils/appPage';
 import { routing } from '@utils/locales';
-import { DUMPS_BUCKET, getFolderMeta } from '@utils/googleCloud';
+import { DUMPS_BUCKET, getFolderMeta, isR2Configured } from '@utils/googleCloud';
 import { PublicDataPageContent } from './PublicDataPageContent';
 import { mapS3ObjectToExport } from './publicData';
 import { buildPublicDataPageProps } from './buildPublicDataPageProps';
@@ -55,6 +55,8 @@ async function loadPublicDataExports() {
   'use cache';
   cacheTag('public-data-exports');
   cacheLife({ stale: 600, revalidate: 600, expire: 3600 });
+
+  if (!isR2Configured()) return [];
 
   const objects = await getFolderMeta('', DUMPS_BUCKET);
   const s3Exports = objects.map(mapS3ObjectToExport).filter((entry) => entry !== null);

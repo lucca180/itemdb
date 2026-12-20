@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from '@utils/api/clientIp';
 import { LogService } from '@services/ActionLogService';
 import { getServerCurrentUser } from '@utils/auth/getServerCurrentUser';
-import { DUMPS_BUCKET, fileExists, getDumpSignedUrl } from '@utils/googleCloud';
+import { DUMPS_BUCKET, fileExists, getDumpSignedUrl, isR2Configured } from '@utils/googleCloud';
 import { canAccessPublicData } from '@app/[locale]/public-data/publicDataAccess';
 
 type RouteContext = {
@@ -46,6 +46,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const key = resolveDumpKey(file);
   if (!key) {
     return NextResponse.json({ error: 'Invalid file' }, { status: 400 });
+  }
+
+  if (!isR2Configured()) {
+    return NextResponse.json({ error: 'Public data storage is not configured' }, { status: 503 });
   }
 
   const exists = await fileExists(key, DUMPS_BUCKET);

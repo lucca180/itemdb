@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { dti, getVisibleLayers } from '../../../../../utils/item/impress';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { cdnExists, uploadToS3 } from '../../../../../utils/googleCloud';
+import { cdnExists, isR2Configured, uploadToS3 } from '../../../../../utils/googleCloud';
 import prisma from '../../../../../utils/prisma';
 import axios from 'axios';
 import { DTIBodiesAndTheirZones, DTIItemPreview } from '../../../../../types';
@@ -127,13 +127,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       const buffer = await canvas.encode('webp', 100);
       start = updateServerTime('encode-image', start, res);
 
-      await uploadToS3(path, buffer, 'image/webp');
-      start = updateServerTime('upload-image', start, res);
+      const canPersist = isR2Configured();
+      if (canPersist) {
+        await uploadToS3(path, buffer, 'image/webp');
+        start = updateServerTime('upload-image', start, res);
+      }
 
       res.writeHead(200, {
         'Content-Type': 'image/webp',
         'Content-Length': buffer.length,
-        'Cache-Control': forceRefresh ? 'no-cache' : 'public, max-age=2592000',
+        'Cache-Control': forceRefresh || !canPersist ? 'no-cache' : 'public, max-age=2592000',
       });
 
       res.end(buffer);
@@ -156,6 +159,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return;
     }
   } catch (e) {
+    if (res.headersSent) {
+      console.error(e);
+      return;
+    }
+
     if (skipPlaceholder) {
       res.writeHead(404, {
         'Cache-Control': 'no-cache, no-store, must-revalidate',

@@ -1,7 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { dti } from '../../../../../utils/item/impress';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { cdnExists, copyS3Object, uploadToS3 } from '../../../../../utils/googleCloud';
+import {
+  cdnExists,
+  copyS3Object,
+  isR2Configured,
+  uploadToS3,
+} from '../../../../../utils/googleCloud';
 import {
   allSpecies,
   findPetColorId,
@@ -68,7 +73,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const forceRefresh = refresh === 'true';
 
     if (exists && !forceRefresh) {
-      if (aliasPath && !(await cdnExists(aliasPath))) {
+      if (aliasPath && isR2Configured() && !(await cdnExists(aliasPath))) {
         try {
           await copyS3Object(path, aliasPath);
         } catch (error) {
@@ -105,13 +110,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
       const buffer = await canvas.encode('webp', 100);
 
-      await uploadToS3(path, buffer, 'image/webp');
-      if (aliasPath) await uploadToS3(aliasPath, buffer, 'image/webp');
+      const canPersist = isR2Configured();
+      if (canPersist) {
+        await uploadToS3(path, buffer, 'image/webp');
+        if (aliasPath) await uploadToS3(aliasPath, buffer, 'image/webp');
+      }
 
       res.writeHead(200, {
         'Content-Type': 'image/webp',
         'Content-Length': buffer.length,
-        'Cache-Control': forceRefresh ? 'no-cache' : 'public, max-age=2592000',
+        'Cache-Control': forceRefresh || !canPersist ? 'no-cache' : 'public, max-age=2592000',
       });
 
       res.end(buffer);
@@ -136,6 +144,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
   } catch (e) {
     console.error(e);
+    if (res.headersSent) return;
     await sendFallbackImage(res, 400);
     return;
   }

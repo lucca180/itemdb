@@ -82,6 +82,15 @@ export async function register() {
   } catch (error) {
     console.error('Error initializing Sentry:', error);
   }
+
+  // Same rule as `isR2Configured` (utils/r2Storage.ts), inlined to keep the AWS SDK out of here.
+  // Without the keys R2 is skipped silently, so this is the only sign of it in production.
+  if (
+    process.env.NEXT_RUNTIME === 'nodejs' &&
+    !(process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY)
+  ) {
+    console.error('R2 credentials are missing: image uploads and public data dumps are disabled');
+  }
 }
 
 export const onRequestError = Sentry.captureRequestError;
