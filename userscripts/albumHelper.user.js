@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         itemdb - Stamp Album Helper
-// @version      2.2.0
+// @version      2.2.1
 // @author       itemdb
 // @namespace    itemdb
 // @description  Shows the price of your missing stamps, your album progress and imports it to your itemdb checklist
@@ -331,8 +331,19 @@ function getAlbumName() {
   return `Page ${albumID}`;
 }
 
+function isOwnAlbum() {
+  if ($youHave.length > 0) return true;
+  const owner = new URLSearchParams(location.search).get("owner");
+  if (!owner) return true;
+  const loggedIn = $("#header a[href*='userlookup.phtml?user='], .user a[href*='userlookup.phtml?user=']")
+    .first()
+    .attr("href")
+    ?.match(/user=([^&]+)/i)?.[1];
+  return !!loggedIn && loggedIn.toLowerCase() === owner.toLowerCase();
+}
+
 function saveProgress() {
-  if (!$youHave.length) return;
+  if (!isOwnAlbum()) return;
   const st = stats();
   const progress = GM_getValue("albumProgress", {}) || {};
   progress[albumID] = {
