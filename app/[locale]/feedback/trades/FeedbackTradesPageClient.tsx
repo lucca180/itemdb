@@ -81,14 +81,17 @@ export function FeedbackTradesPageClient({
   useEffect(() => {
     if (authLoading || !user) return;
 
-    if (adminEditActive && adminEditId && user.isAdmin) {
-      void loadAdminTrade();
-      return;
-    }
+    const loadTrades = async () => {
+      if (adminEditActive && adminEditId && user.isAdmin) {
+        await loadAdminTrade();
+        return;
+      }
 
-    if (adminEditId && !adminEditActive) return;
+      if (adminEditId && !adminEditActive) return;
 
-    if (!isNewAccount) void init();
+      if (!isNewAccount) await init();
+    };
+    void loadTrades();
   }, [authLoading, user, isNewAccount, adminEditId, adminEditActive]);
 
   const handleSubmitAdminEdit = async (trade: TradeData) => {

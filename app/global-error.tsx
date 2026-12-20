@@ -35,6 +35,8 @@ export default function GlobalError({ error, retry }: GlobalErrorProps) {
         <title>Something went wrong | itemdb - Neopets Item Database</title>
         <meta name="robots" content="noindex" />
         <h1 style={{ fontSize: '1.75rem', margin: '0 0 12px' }}>Something went wrong :(</h1>
+        {/* Plain <img>: the last-resort error page must not depend on the image optimizer */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="https://images.neopets.com/homepage/maint/images/bottombg_maintenance_mobile.png"
           alt="meepits maintenance"

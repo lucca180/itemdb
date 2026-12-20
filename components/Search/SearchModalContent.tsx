@@ -253,18 +253,20 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     onClose,
     track,
   });
-  navStateRef.current = {
-    search,
-    canClearQuery,
-    searchCards,
-    latestSearches,
-    buildSearchUrl,
-    navigate,
-    activateOmniRow,
-    setLatest,
-    onClose,
-    track,
-  };
+  useLayoutEffect(() => {
+    navStateRef.current = {
+      search,
+      canClearQuery,
+      searchCards,
+      latestSearches,
+      buildSearchUrl,
+      navigate,
+      activateOmniRow,
+      setLatest,
+      onClose,
+      track,
+    };
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -378,7 +380,9 @@ const SearchModalContent = (props: SearchModalContentProps) => {
   };
 
   const handleClickRef = useRef(handleClick);
-  handleClickRef.current = handleClick;
+  useLayoutEffect(() => {
+    handleClickRef.current = handleClick;
+  });
 
   const onSelectCard = useCallback((card: SearchCard) => {
     handleClickRef.current(card);

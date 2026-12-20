@@ -114,7 +114,8 @@ describe('price-markers auth', () => {
 
 describe('read manual markers', () => {
   test('lists markers with an item count and no item rows', async () => {
-    const { items: _items, ...row } = markerRow();
+    const row: Partial<ReturnType<typeof markerRow>> = markerRow();
+    delete row.items;
     prismaMock.manualPriceMarker.findMany.mockResolvedValue([{ ...row, _count: { items: 2 } }]);
 
     const res = await listGET();

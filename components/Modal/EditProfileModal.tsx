@@ -15,7 +15,7 @@ import {
   Portal,
 } from '@chakra-ui/react';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { User } from '../../types';
 import { useAuth } from '../../utils/auth';
 import { ColorResult, TwitterPicker } from '@hello-pangea/color-picker';
@@ -64,9 +64,12 @@ const EditProfileModal = (props: EditProfileModalProps) => {
     onClose: onCloseDeleteUserModal,
   } = useDisclosure();
 
-  useEffect(() => {
+  // Reset the form when the logged-in user changes
+  const [prevUser, setPrevUser] = useState(user);
+  if (prevUser !== user) {
+    setPrevUser(user);
     setUserProfile(user ?? defaultUser);
-  }, [user]);
+  }
 
   const saveChanges = async () => {
     setLoading(true);

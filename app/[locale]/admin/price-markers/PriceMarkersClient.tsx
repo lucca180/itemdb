@@ -155,7 +155,10 @@ export function PriceMarkersClient() {
   }, [toast]);
 
   useEffect(() => {
-    void loadMarkers();
+    const loadOnMount = async () => {
+      await loadMarkers();
+    };
+    void loadOnMount();
   }, [loadMarkers]);
 
   const addItems = (items: ItemData[]) => {

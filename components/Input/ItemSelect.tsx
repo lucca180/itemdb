@@ -51,7 +51,6 @@ const ItemSelect = React.forwardRef<HTMLInputElement, Props>((props, ref) => {
 
   useEffect(() => {
     if (!query) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
 
     const timer = setTimeout(() => loadItems(), 300);

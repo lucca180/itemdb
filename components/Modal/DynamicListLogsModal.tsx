@@ -72,7 +72,9 @@ const DynamicListLogsModal = (props: DynamicListLogsModalProps) => {
   const [expanded, setExpanded] = useState<string[]>([]);
 
   const itemCacheRef = useRef(itemCache);
-  itemCacheRef.current = itemCache;
+  useEffect(() => {
+    itemCacheRef.current = itemCache;
+  }, [itemCache]);
 
   const username = list.official ? 'official' : (list.owner.username ?? '');
   const isLinkedList = !!list.linkedListId;

@@ -213,9 +213,12 @@ export function FeedbackVotePageClient({
   );
 
   useEffect(() => {
-    if (!authLoading) {
-      void init();
-    }
+    if (authLoading) return;
+
+    const loadFeedbacks = async () => {
+      await init();
+    };
+    void loadFeedbacks();
   }, [authLoading, init]);
 
   useEffect(() => {

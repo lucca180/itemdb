@@ -17,7 +17,7 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import MainLink from '@components/Utils/MainLink';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ItemData } from '../../types';
 import { useAuth } from '../../utils/auth';
 import { useTranslations } from 'next-intl';
@@ -43,11 +43,17 @@ const FeedbackModal = (props: FeedbackModalProps) => {
   const [loading, setLoading] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [error, setError] = useState<boolean>(false);
-  const [feedbackInfo, setFeedbackInfo] = useState<FeedbackFormData>({});
+  const [feedbackInfo, setFeedbackInfo] = useState<FeedbackFormData>({
+    email: user?.email ?? '',
+  });
   const { scriptStatus } = useScriptStatus();
-  useEffect(() => {
+
+  // Prefill the email again when the logged-in user changes
+  const [prevUser, setPrevUser] = useState(user);
+  if (prevUser !== user) {
+    setPrevUser(user);
     setFeedbackInfo((prev) => ({ ...prev, email: user?.email ?? '' }));
-  }, [user]);
+  }
 
   const saveChanges = async () => {
     setLoading(true);

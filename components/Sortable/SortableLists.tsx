@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -31,20 +31,14 @@ export type SortableListsProps = {
 export default function SortableLists(props: SortableListsProps) {
   const { activateSort, editMode, lists, listSelect } = props;
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [forceIds, setIds] = useState(props.ids);
+  const [ids, setIds] = useState(props.ids);
 
-  const prevProps = React.useRef(props.ids);
-
-  const ids = useMemo(() => {
-    if (!checkEqual(prevProps.current, props.ids)) {
-      prevProps.current = props.ids;
-      setIds(props.ids);
-
-      return props.ids;
-    }
-
-    return forceIds;
-  }, [props.ids, forceIds]);
+  // The local order follows a drag right away; new ids from the parent replace it
+  const [prevIds, setPrevIds] = useState(props.ids);
+  if (!checkEqual(prevIds, props.ids)) {
+    setPrevIds(props.ids);
+    setIds(props.ids);
+  }
 
   const sensors = useSensors(
     useSensor(TouchSensor, {
