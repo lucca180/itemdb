@@ -14,7 +14,6 @@ import {
 } from '@chakra-ui/react';
 import { FastModal } from '@components/ui/fast-modal';
 import axios from 'axios';
-import debounce from 'lodash/debounce';
 import dynamic from 'next/dynamic';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { IoClose, IoSearchOutline } from 'react-icons/io5';
@@ -70,6 +69,7 @@ const SearchModal = (props: SearchModalProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const focusedIndexRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const preSearchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [isMobile, isFullscreen] = useMediaQuery(['(hover: none)', '(max-width: 61.99em)'], {
     fallback: [false, false],
   });
@@ -79,18 +79,24 @@ const SearchModal = (props: SearchModalProps) => {
   const listScope = useSearchListScope();
 
   // Reset modal state from the header query when it opens.
-  useEffect(() => {
-    if (!isOpen) {
-      abortControllerRef.current?.abort();
-      return;
+  const [wasOpen, setWasOpen] = useState(false);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setSearch(initialQuery);
+      setExcludeListScope(false);
+      setSearchCards([]);
+      setLoading(false);
     }
+  }
 
-    setSearch(initialQuery);
-    setExcludeListScope(false);
+  // The focused row resets on close: the content highlights it in a layout effect on the next
+  // open, before any effect of this component could reset it.
+  useEffect(() => {
+    if (isOpen) return;
+    abortControllerRef.current?.abort();
     focusedIndexRef.current = 0;
-    setSearchCards([]);
-    setLoading(false);
-  }, [isOpen, initialQuery]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || showContent) return;
@@ -196,26 +202,16 @@ const SearchModal = (props: SearchModalProps) => {
     }
   };
 
-  const debouncedPreSearch = useMemo(
-    () =>
-      debounce((value: string) => {
-        void preSearch(value);
-      }, 300),
-    []
-  );
-
   useEffect(() => {
-    return () => {
-      debouncedPreSearch.cancel();
-    };
-  }, [debouncedPreSearch]);
+    return () => clearTimeout(preSearchTimerRef.current);
+  }, []);
 
   const clearSearch = () => {
     setSearch('');
     focusedIndexRef.current = 0;
     setSearchCards([]);
     setLoading(false);
-    debouncedPreSearch.cancel();
+    clearTimeout(preSearchTimerRef.current);
     inputRef.current?.focus();
   };
 
@@ -224,7 +220,7 @@ const SearchModal = (props: SearchModalProps) => {
     setSearch(newValue);
     focusedIndexRef.current = 0;
 
-    debouncedPreSearch.cancel();
+    clearTimeout(preSearchTimerRef.current);
 
     if (!canPreview(newValue)) {
       setSearchCards([]);
@@ -233,7 +229,7 @@ const SearchModal = (props: SearchModalProps) => {
     }
 
     setLoading(true);
-    debouncedPreSearch(newValue);
+    preSearchTimerRef.current = setTimeout(() => void preSearch(newValue), 300);
   };
 
   return (
