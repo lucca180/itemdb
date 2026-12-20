@@ -374,7 +374,7 @@ export const calculateStats = async (
             : item;
 
         allBought.push({ item, click, restockItem });
-        let profit = getRestockProfitOnDate(item, click.buy_timestamp, restockItem.timestamp);
+        let profit = getRestockProfitOnDate(item, click.buy_timestamp);
         if (buyVal && item.price.value) profit = item.price.value - buyVal;
 
         if (profit && profit <= 0) allBaits.push({ item, click, restockItem });
