@@ -685,7 +685,7 @@ export const getRestockPrice = (
     todayNST.getDate() === 20 &&
     item.category.toLowerCase() === 'usuki doll'
   ) {
-    return [minPrice * 0.33, maxPrice * 0.33].map((x) => Math.round(x));
+    return [minPrice * (1 / 3), maxPrice * (1 / 3)].map((x) => Math.round(x));
   }
 
   // sept 20
@@ -694,7 +694,7 @@ export const getRestockPrice = (
     todayNST.getDate() === 20 &&
     faerielandShops.map((x) => x.toLowerCase()).includes(item.category.toLowerCase())
   ) {
-    return [minPrice * 0.33, maxPrice * 0.33].map((x) => Math.round(x));
+    return [minPrice * 0.5, maxPrice * 0.5].map((x) => Math.round(x));
   }
 
   // oct 31
@@ -703,7 +703,7 @@ export const getRestockPrice = (
     todayNST.getDate() === 31 &&
     halloweenShops.map((x) => x.toLowerCase()).includes(item.category.toLowerCase())
   ) {
-    return [minPrice * 0.33, maxPrice * 0.33].map((x) => Math.round(x));
+    return [minPrice * 0.5, maxPrice * 0.5].map((x) => Math.round(x));
   }
 
   return [minPrice, maxPrice];
