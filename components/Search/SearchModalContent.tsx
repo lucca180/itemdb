@@ -40,6 +40,7 @@ import { IoClose } from 'react-icons/io5';
 import { useLocale, useTranslations } from 'next-intl';
 import { getLocalizedHref, type AppLocale } from '@utils/locales';
 import { countActiveFilters, defaultFilters } from '@utils/parseFilters';
+import { trackWhenIdle, type OmniPreview } from '@utils/umami';
 import queryString from 'query-string';
 
 const ItemCtxMenu = dynamic(() => import('@components/Menus/ItemCtxMenu'), { ssr: false });
@@ -56,6 +57,8 @@ export type SearchModalContentProps = {
   search: string;
   searchCards: SearchCard[];
   loading: boolean;
+  /** What the live preview shows for the typed query; only used for tracking. */
+  preview: OmniPreview;
   liveSearchUrl: string;
   buildSearchUrl: (searchQuery: string) => string;
   /** Filters and sort the new query inherits from the current search URL. */
@@ -76,6 +79,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     search,
     searchCards,
     loading,
+    preview,
     buildSearchUrl,
     inheritedFilters,
     listName,
@@ -183,19 +187,6 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     return true;
   }, []);
 
-  const track = useCallback((event: string, type?: string) => {
-    const run = () => {
-      window.umami?.track(event, { type });
-    };
-
-    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      window.requestIdleCallback(run);
-      return;
-    }
-
-    setTimeout(run, 0);
-  }, []);
-
   const setLatest = useCallback((card: SearchCard) => {
     if (card.type === 'search' && card.query.trim().length === 0) return;
     try {
@@ -238,8 +229,21 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     applyFocusDom(0, { scroll: false });
     inputRef.current?.focus();
     setLatestVersion((v) => v + 1);
-    track('omni-recent', card ? 'remove-' + card.type : 'clear');
+    trackWhenIdle('omni-recent', { type: card ? 'remove-' + card.type : 'clear' });
   };
+
+  // Every way of choosing a row ends here, exactly once: mouse, touch or Enter.
+  const selectCard = (card: SearchCard, via: 'click' | 'enter') => {
+    setLatest(card);
+
+    const type = getSelectionType(card, searchCards.length > 0);
+    // `preview` tells whether a typed query went to /search with, before or without results.
+    trackWhenIdle('omni-search', type === 'search' ? { type, via, preview } : { type, via });
+    onClose();
+  };
+
+  // Enter clicks the row's link, so the row's onClick needs to know it wasn't a real click.
+  const isEnterRef = useRef(false);
 
   const navStateRef = useRef({
     search,
@@ -249,9 +253,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
     buildSearchUrl,
     navigate,
     activateOmniRow,
-    setLatest,
-    onClose,
-    track,
+    selectCard,
   });
   useLayoutEffect(() => {
     navStateRef.current = {
@@ -262,9 +264,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
       buildSearchUrl,
       navigate,
       activateOmniRow,
-      setLatest,
-      onClose,
-      track,
+      selectCard,
     };
   });
 
@@ -283,10 +283,18 @@ const SearchModalContent = (props: SearchModalContentProps) => {
         buildSearchUrl: toUrl,
         navigate: go,
         activateOmniRow: activateRow,
-        setLatest: saveLatest,
-        onClose: close,
-        track: trackEvent,
+        selectCard: select,
       } = navStateRef.current;
+
+      const openCard = (card: SearchCard, url: string) => {
+        isEnterRef.current = true;
+        const activated = activateRow(card.index);
+        isEnterRef.current = false;
+        if (activated) return;
+
+        select(card, 'enter');
+        go(url);
+      };
 
       const cardList = cards.length > 0 ? cards : recent;
       const maxIndex = cardList.length;
@@ -296,43 +304,29 @@ const SearchModalContent = (props: SearchModalContentProps) => {
         case 'ArrowDown': {
           e.preventDefault();
           applyFocusDom(Math.min(focusedIndex + 1, maxIndex));
-          trackEvent('omni-navigate', 'down');
+          trackWhenIdle('omni-navigate', { type: 'down' });
           break;
         }
         case 'ArrowUp': {
           e.preventDefault();
           applyFocusDom(Math.max(focusedIndex - 1, 0));
-          trackEvent('omni-navigate', 'up');
+          trackWhenIdle('omni-navigate', { type: 'up' });
           break;
         }
         case 'Enter': {
           e.preventDefault();
-          trackEvent('omni-navigate', 'enter');
 
           if (focusedIndex === 0) {
             const q = searchValue.trim();
-            if (q) {
-              const searchUrl = toUrl(q);
-              saveLatest({ type: 'search', query: q, index: 0, url: searchUrl });
-              trackEvent('omni-search', !cards.length ? 'latest-enter-search' : 'enter-search');
-              if (!activateRow(0)) go(searchUrl);
-              close();
-            } else if (canClear) {
-              const clearUrl = toUrl('');
-              trackEvent('omni-search', 'clear-query');
-              if (!activateRow(0)) go(clearUrl);
-              close();
+            if (q || canClear) {
+              const url = toUrl(q);
+              openCard({ type: 'search', query: q, index: 0, url }, url);
             }
             break;
           }
 
           const card = cardList.find((c) => c.index === focusedIndex);
           if (!card) break;
-
-          trackEvent(
-            'omni-search',
-            !cards.length ? 'latest-enter-' + card.type : 'enter-' + card.type
-          );
 
           let url = '';
           if (card.type === 'item') {
@@ -345,11 +339,7 @@ const SearchModalContent = (props: SearchModalContentProps) => {
             url = card.url;
           }
 
-          if (url) {
-            saveLatest(card);
-            if (!activateRow(focusedIndex)) go(url);
-            close();
-          }
+          if (url) openCard(card, url);
           break;
         }
         default:
@@ -370,14 +360,11 @@ const SearchModalContent = (props: SearchModalContentProps) => {
       inputRef.current?.focus();
     }
 
-    track('omni-jump', type);
+    trackWhenIdle('omni-jump', { type });
   };
 
-  const handleClick = (card: SearchCard) => {
-    setLatest(card);
-    track('omni-search', !searchCards.length ? 'latest-' + card.type : card.type);
-    onClose();
-  };
+  const handleClick = (card: SearchCard) =>
+    selectCard(card, isEnterRef.current ? 'enter' : 'click');
 
   const handleClickRef = useRef(handleClick);
   useLayoutEffect(() => {
@@ -705,6 +692,15 @@ const sanitizeLatestSearches = (cards: SearchCard[]): SearchCard[] =>
         }
       : card
   );
+
+// Row 0 is always the typed query (or the "clear search" row, which has none). The other rows are
+// the live results or, when there are none on screen, the recent searches.
+const getSelectionType = (card: SearchCard, hasResults: boolean) => {
+  if (card.index === 0 && card.type === 'search') {
+    return card.query.trim() ? 'search' : 'clear-query';
+  }
+  return hasResults ? card.type : 'recent-' + card.type;
+};
 
 const getUrlQuery = (url: string) =>
   queryString.parse(url.split('?')[1] ?? '', { arrayFormat: 'bracket' });

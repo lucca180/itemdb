@@ -19,6 +19,23 @@ export function trackEventWhenReady(
   if (retries > 0) setTimeout(() => trackEventWhenReady(event, data, retries - 1), UMAMI_RETRY_MS);
 }
 
+/**
+ * Tracks an Umami event when the browser is idle, so it doesn't delay the paint after a click or a
+ * key press. Never pass personal data (emails, usernames, tokens) in `data`.
+ */
+export function trackWhenIdle(event: string, data?: Record<string, string | number | boolean>) {
+  const run = () => void window.umami?.track(event, data);
+
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run);
+  else setTimeout(run, 0);
+}
+
+/**
+ * What the omni search preview had for the typed query when the user left the modal: results on
+ * screen, still loading (or failed), nothing found, or no preview (query too short or untouched).
+ */
+export type OmniPreview = 'shown' | 'loading' | 'empty' | 'none';
+
 export type FiltersSource = 'search-sidebar' | 'search-modal' | 'list' | 'restock';
 
 /**

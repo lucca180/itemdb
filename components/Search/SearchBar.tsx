@@ -8,6 +8,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { IoClose } from 'react-icons/io5';
 import { isValidLocale, stripLocalePrefix } from '@utils/locales';
+import { trackWhenIdle } from '@utils/umami';
 import SearchMenu from '../Menus/SearchMenu';
 
 const SearchModal = dynamic(() => import('@components/Search/SearchModal'), {
@@ -42,7 +43,8 @@ export const SearchBar = () => {
   const isMac = React.useSyncExternalStore(noopSubscribe, getIsMac, getServerIsMac);
 
   // Read the URL at open time so the modal never starts from a query the page has moved past.
-  const openSearch = () => {
+  const openSearch = (source: 'bar' | 'shortcut') => {
+    if (!isOpen) trackWhenIdle('omni-open', { source });
     setInitialQuery(getSearchQueryFromUrl());
     onOpen();
   };
@@ -54,7 +56,7 @@ export const SearchBar = () => {
     // toLowerCase: Caps Lock reports 'K'; `key` is missing on Chrome autofill keydowns
     if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'k') {
       event.preventDefault();
-      openSearch();
+      openSearch('shortcut');
     }
   };
 
@@ -63,7 +65,7 @@ export const SearchBar = () => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onOpen]);
+  }, [onOpen, isOpen]);
 
   const label = t('Layout.search-by');
 
@@ -116,7 +118,7 @@ export const SearchBar = () => {
           flexShrink={1}
           borderRadius="l2"
           css={{ '--input-height': '2.5rem' }}
-          onClick={openSearch}
+          onClick={() => openSearch('bar')}
           _hover={{ bg: 'gray.700' }}
           _expanded={{ bg: 'gray.700' }}
           _focusVisible={{ bg: 'gray.700', outline: '2px solid', outlineColor: 'blue.400' }}

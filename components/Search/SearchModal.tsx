@@ -20,6 +20,7 @@ import { IoClose, IoSearchOutline } from 'react-icons/io5';
 import { MdArrowDownward, MdArrowUpward, MdOutlineKeyboardReturn } from 'react-icons/md';
 import queryString from 'query-string';
 import { getFiltersDiff, parseFilters } from '@utils/parseFilters';
+import { trackWhenIdle, type OmniPreview } from '@utils/umami';
 import { useSearchListScope } from '@components/Search/searchListScope';
 import { useTranslations } from 'next-intl';
 import type { ItemData, UserList, ShopInfo } from '@types';
@@ -77,6 +78,10 @@ const SearchModal = (props: SearchModalProps) => {
   const [showContent, setShowContent] = useState(false);
   const [excludeListScope, setExcludeListScope] = useState(false);
   const listScope = useSearchListScope();
+  // The query waiting for a preview and the one the preview on screen answers. A prefilled query
+  // that nobody touched asks for no preview.
+  const [requestedQuery, setRequestedQuery] = useState('');
+  const [previewedQuery, setPreviewedQuery] = useState('');
 
   // Reset modal state from the header query when it opens.
   const [wasOpen, setWasOpen] = useState(false);
@@ -87,8 +92,22 @@ const SearchModal = (props: SearchModalProps) => {
       setExcludeListScope(false);
       setSearchCards([]);
       setLoading(false);
+      setRequestedQuery('');
+      setPreviewedQuery('');
     }
   }
+
+  let preview: OmniPreview = 'none';
+  if (requestedQuery) {
+    if (previewedQuery !== requestedQuery) preview = 'loading';
+    else preview = searchCards.length > 0 ? 'shown' : 'empty';
+  }
+
+  // Closing without choosing anything: Esc, the X or a click outside.
+  const handleDismiss = () => {
+    trackWhenIdle('omni-dismiss', { preview });
+    onClose();
+  };
 
   // The focused row resets on close: the content highlights it in a layout effect on the next
   // open, before any effect of this component could reset it.
@@ -195,6 +214,7 @@ const SearchModal = (props: SearchModalProps) => {
 
       focusedIndexRef.current = 0;
       setSearchCards(cards);
+      setPreviewedQuery(newSearch.trim());
     } catch (e) {
       if (!axios.isCancel(e)) console.error(e);
     } finally {
@@ -211,6 +231,7 @@ const SearchModal = (props: SearchModalProps) => {
     focusedIndexRef.current = 0;
     setSearchCards([]);
     setLoading(false);
+    setRequestedQuery('');
     clearTimeout(preSearchTimerRef.current);
     inputRef.current?.focus();
   };
@@ -221,6 +242,8 @@ const SearchModal = (props: SearchModalProps) => {
     focusedIndexRef.current = 0;
 
     clearTimeout(preSearchTimerRef.current);
+    setRequestedQuery(canPreview(newValue) ? newValue.trim() : '');
+    setPreviewedQuery('');
 
     if (!canPreview(newValue)) {
       setSearchCards([]);
@@ -235,7 +258,7 @@ const SearchModal = (props: SearchModalProps) => {
   return (
     <FastModal
       open={isOpen}
-      onClose={onClose}
+      onClose={handleDismiss}
       initialFocusRef={inputRef}
       compensateScrollbar={!isFullscreen}
       aria-labelledby="omni-search-label"
@@ -250,7 +273,7 @@ const SearchModal = (props: SearchModalProps) => {
             <Button size="xs" variant="ghost" onClick={clearSearch}>
               {t('General.clear')}
             </Button>
-            <CloseButton onClick={onClose} />
+            <CloseButton onClick={handleDismiss} />
           </>
         }
         endElementProps={{ h: '100%', w: 'auto' }}
@@ -340,6 +363,7 @@ const SearchModal = (props: SearchModalProps) => {
             search={search}
             searchCards={searchCards}
             loading={loading}
+            preview={preview}
             liveSearchUrl={liveSearchUrl}
             buildSearchUrl={buildSearchUrl}
             inheritedFilters={urlFilters}
