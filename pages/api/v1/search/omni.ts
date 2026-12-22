@@ -3,7 +3,7 @@ import queryString from 'query-string';
 import { defaultFilters, parseFilters } from '../../../../utils/parseFilters';
 import { doSearch } from '.';
 import prisma from '../../../../utils/prisma';
-import { ShopInfo, User, UserList } from '../../../../types';
+import { User, UserList } from '../../../../types';
 import Fuse from 'fuse.js';
 import { categoryToShopID, restockShopInfo } from '../../../../utils/utils';
 import { rawToList } from '@services/ListService';
@@ -96,15 +96,17 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
     const sortedCategories = Array.from(allCategories.entries()).sort((a, b) => b[1] - a[1]);
     const topCategories = sortedCategories.slice(0, 3).map((x) => x[0]);
 
-    const additionalShops = topCategories
-      .map((category) => {
-        const categoryInfo = restockShopInfo[categoryToShopID[category.toLowerCase()]];
-        if (categoryInfo && Number(categoryInfo.id) > 0) return categoryInfo;
-        return null;
-      })
-      .filter((x) => Boolean(x)) as ShopInfo[];
+    for (const category of topCategories) {
+      if (shops.length >= maxShopResults) break;
 
-    shops.push(...additionalShops.slice(0, maxShopResults - shops.length));
+      const categoryInfo = restockShopInfo[categoryToShopID[category.toLowerCase()]];
+      if (!categoryInfo || Number(categoryInfo.id) <= 0) continue;
+
+      // The shop may already be there because its name matched the query
+      if (shops.some((x) => x.id === categoryInfo.id)) continue;
+
+      shops.push(categoryInfo);
+    }
   }
 
   redis_setDataCount(items.length, req);
