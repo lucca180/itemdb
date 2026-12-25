@@ -49,7 +49,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
   // route only owns the HTTP concerns below. `includeHidden` is a request flag
   // that the service still gates to the owner/admin.
   const { user: viewer } = await getServerCurrentUser();
-  const result = await ListService.initUser(viewer).getListItemsV2({
+  const listService = ListService.initUser(viewer);
+  const result = await listService.getListItemsV2({
     username,
     list_id_or_slug: list_id,
     intent,
@@ -80,18 +81,22 @@ export async function GET(request: NextRequest, context: RouteContext) {
     headers: {
       // Any `includeHidden` request stays private — never let the CDN cache a
       // hidden-items variant (even when the flag ends up ungranted).
-      'Cache-Control': cacheControl({ includeHidden, fresh, official: !!list.official }),
+      'Cache-Control': cacheControl({
+        isPrivate: includeHidden || listService.isPrivateResponse(list),
+        fresh,
+        official: !!list.official,
+      }),
       'x-itemdb-has-next-page': String(hasNextPage),
     },
   });
 }
 
 /**
- * Owner (hidden) views and `fresh` requests are never CDN-cached. Public views
- * mirror the v1 TTLs — official lists live longer than user lists.
+ * Private lists, owner/admin views and `fresh` requests are never CDN-cached. Public
+ * views mirror the v1 TTLs — official lists live longer than user lists.
  */
-function cacheControl(opts: { includeHidden: boolean; fresh: boolean; official: boolean }): string {
-  if (opts.includeHidden || opts.fresh) return 'private, no-store';
+function cacheControl(opts: { isPrivate: boolean; fresh: boolean; official: boolean }): string {
+  if (opts.isPrivate || opts.fresh) return 'private, no-store';
   return opts.official
     ? 'public, max-age=0, s-maxage=1800, stale-while-revalidate=3600'
     : 'public, max-age=0, s-maxage=180, stale-while-revalidate=300';

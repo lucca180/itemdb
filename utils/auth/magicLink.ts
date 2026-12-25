@@ -83,5 +83,7 @@ export const consumeMagicToken = async (token: string, email: string): Promise<v
   if (storedEmail.toLowerCase() !== email.toLowerCase())
     throw new MagicTokenError('Email mismatch');
 
-  await redis.del(key);
+  // DEL is atomic: of two concurrent requests with the same link, only one deletes the key.
+  const deleted = await redis.del(key);
+  if (deleted !== 1) throw new MagicTokenError('Invalid or expired token');
 };

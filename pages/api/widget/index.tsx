@@ -8,9 +8,16 @@ import { getTrendingItems } from '../v1/beta/trending';
 import { getNCMallItemsData } from '../v1/mall';
 import { ListService } from '@services/ListService';
 
+const DEFAULT_LIMIT = 5;
+/** This route skips the API middleware (no session or rate limit), so the cap is what bounds it. */
+const MAX_LIMIT = 100;
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const widgetType = (req.query.type as string) || 'latest-items';
-  const limit = Number(req.query.limit) || 5;
+  const limit = Math.min(
+    Math.max(Math.trunc(Number(req.query.limit)) || DEFAULT_LIMIT, 1),
+    MAX_LIMIT
+  );
   const locale = (req.query.locale as string) || 'en';
   const showBadges = req.query.badges === 'true' ? true : false;
 
@@ -43,7 +50,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const listService = ListService.initUser(null);
 
-    const listItems = await listService.getListItems({ listId: list_id, username: list_owner });
+    const listItems = await listService.getListItems({
+      listId: list_id,
+      username: list_owner,
+      limit,
+    });
 
     if (!listItems) return res.status(404).send('List not found');
 

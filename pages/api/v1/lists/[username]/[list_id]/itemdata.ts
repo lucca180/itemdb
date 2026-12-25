@@ -30,9 +30,11 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
     startTime = updateServerTime('init list service', startTime, res);
     const listService = await ListService.initReq(req);
 
+    const list = await listService.getList({ username, list_id_or_slug, skipSync: true });
+    if (!list) return res.status(404).json({ error: 'List not found' });
+
     const itemData = await listService.getListItems({
-      username,
-      list_id_or_slug,
+      list,
       asObject: asObject === 'true',
       limit: LIST_ITEMS_MAX_LIMIT,
     });
@@ -41,11 +43,13 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
 
     if (!itemData) return res.status(404).json({ error: 'List not found' });
 
+    const publicCache = isOfficial
+      ? 'max-age=0, s-maxage=1800, stale-while-revalidate=3600'
+      : 'max-age=0, s-maxage=180, stale-while-revalidate=300';
+
     res.setHeader(
       'Cache-Control',
-      isOfficial
-        ? 'max-age=0, s-maxage=1800, stale-while-revalidate=3600'
-        : 'max-age=0, s-maxage=180, stale-while-revalidate=300'
+      listService.isPrivateResponse(list) ? 'private, no-store' : publicCache
     );
 
     redis_setDataCount(Object.keys(itemData).length, req);

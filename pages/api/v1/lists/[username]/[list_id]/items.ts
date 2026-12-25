@@ -39,20 +39,24 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   try {
     const listService = await ListService.initReq(req);
 
+    const list = await listService.getList({ username, list_id_or_slug, skipSync: true });
+    if (!list) return res.status(404).json({ error: 'List not found' });
+
     const result = await listService.getListItemInfo({
-      username,
-      list_id_or_slug,
+      list,
       query: isQueryEmpty ? undefined : query,
       searchFilters: isQueryEmpty ? undefined : (reqQuery as any),
     });
 
     if (!result) return res.status(404).json({ error: 'List not found' });
 
+    const publicCache = isOfficial
+      ? 'max-age=0, s-maxage=600, stale-while-revalidate=1500'
+      : 'max-age=0, s-maxage=180, stale-while-revalidate=300';
+
     res.setHeader(
       'Cache-Control',
-      isOfficial
-        ? 'max-age=0, s-maxage=600, stale-while-revalidate=1500'
-        : 'max-age=0, s-maxage=180, stale-while-revalidate=300'
+      listService.isPrivateResponse(list) ? 'private, no-store' : publicCache
     );
 
     return res.status(200).json(result);

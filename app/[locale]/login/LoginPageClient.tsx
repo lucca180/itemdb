@@ -7,6 +7,7 @@ import Image from 'next/image';
 import logoIcon from '@assets/logo_white.svg';
 import axios from 'axios';
 import { useAuth } from '@utils/auth';
+import { isReservedUsername } from '@utils/auth/username';
 import { User } from '@types';
 import { useRouter } from '@i18n/navigation';
 import { getPathLocale, isLocalizableHref, stripLocalePrefix } from '@utils/locales';
@@ -144,6 +145,7 @@ export function LoginPageClient({
   const checkUsername = async (): Promise<boolean> => {
     if (!username) return false;
     if (!username.match(/^[a-zA-Z0-9_]+$/)) return false;
+    if (isReservedUsername(username)) return false;
 
     try {
       const res = await axios.get(`/api/v1/users/${username}`);

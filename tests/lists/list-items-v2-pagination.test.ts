@@ -109,7 +109,10 @@ describe('GET /api/v2/lists/[username]/[list_id]/itemdata', () => {
       hasNextPage: true,
       list,
     });
-    vi.spyOn(ListService, 'initUser').mockReturnValue({ getListItemsV2 } as any);
+    vi.spyOn(ListService, 'initUser').mockReturnValue({
+      getListItemsV2,
+      isPrivateResponse: () => false,
+    } as any);
 
     const request = new NextRequest(`http://localhost/api/v2/lists/lucca/7470/itemdata${query}`);
     const response = await GET(request, {

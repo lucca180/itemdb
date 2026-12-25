@@ -282,6 +282,15 @@ export class ListService {
     return !!(this.user && (this.user.id === list.owner.id || this.user.isAdmin));
   }
 
+  /**
+   * Whether a response with this list's items must stay out of shared caches (the CDN caches
+   * `/api/*` by URL, ignoring cookies): private lists, and owner/admin views, which may
+   * include hidden items.
+   */
+  isPrivateResponse(list: UserList): boolean {
+    return list.visibility === 'private' || this.canViewHiddenListItems(list);
+  }
+
   // overloaded function signatures
   async getListItems(
     params: GetListItemsParams & { asObject?: false; limit?: number }

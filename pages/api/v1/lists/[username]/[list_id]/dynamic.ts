@@ -14,13 +14,12 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   // return res.status(405).json({ error: 'Method not allowed' });
 
   if (req.method === 'GET') return GET(req, res);
-  if (req.method === 'PATCH') return PATCH(req, res);
   if (req.method === 'POST') return POST(req, res);
   // if (req.method === 'PUT') return PUT(req, res);
   // if (req.method === 'DELETE') return DELETE(req, res);
 
   if (req.method == 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
     return res.status(200).json({});
   }
 
@@ -77,13 +76,6 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 
   return res.status(200).json({ dynamicLogs, item_iids: Array.from(itemIds) });
-};
-
-const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {
-  const { list_id } = req.query;
-  await syncDynamicList(parseInt(list_id as string), true);
-  res.send('ok');
-  return;
 };
 
 const POST = async (req: NextApiRequest, res: NextApiResponse) => {

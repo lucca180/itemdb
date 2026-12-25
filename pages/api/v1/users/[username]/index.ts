@@ -7,6 +7,7 @@ import { rawToUser } from '../../../auth/login';
 import { userAchievementsTag, userListsTag, userProfileTag } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { invalidateCachedUser } from '@utils/auth/userCache';
+import { isReservedUsername, isValidUsername } from '@utils/auth/username';
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') return GET(req, res);
@@ -74,8 +75,12 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       return res.status(400).json({ error: 'Invalid Request' });
     }
 
-    if (!neopetsUser.match(/^[a-zA-Z0-9_]+$/) || !username.match(/^[a-zA-Z0-9_]+$/)) {
+    if (!isValidUsername(neopetsUser) || !isValidUsername(username)) {
       return res.status(400).json({ error: 'Invalid username or neopetsUser' });
+    }
+
+    if (!user.username && isReservedUsername(username)) {
+      return res.status(400).json({ error: 'Username not available' });
     }
 
     let colorHexVar = profileColor;
@@ -122,7 +127,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     return res.json(updatedUser);
   } catch (e: any) {
     console.error(e);
-    return res.status(400).json({ error: e?.message ?? 'Something went wrong' });
+    return res.status(400).json({ error: 'Something went wrong' });
   }
 };
 

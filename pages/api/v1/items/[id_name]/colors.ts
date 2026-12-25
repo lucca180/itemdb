@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getItem } from '.';
 import { getItemColor } from '../colors';
 import prisma from '../../../../../utils/prisma';
+import { CheckAuth } from '@utils/googleCloud';
 import { getColorThiefSwatchRows } from '@utils/item/itemColorThief';
 import { ItemRevalidateTags, revalidateItem } from '@utils/item/revalidateItem';
 import { ItemData } from '../../../../../types';
@@ -20,6 +21,13 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   if (!id_name) return res.status(400).json({ error: 'Invalid Request' });
 
   const isForce = force === 'true';
+
+  // force deletes and regenerates the stored swatches
+  if (isForce) {
+    const { user } = await CheckAuth(req);
+    if (!user) return res.status(401).json({ error: 'Unauthorized' });
+    if (!user.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+  }
 
   const internal_id = Number(id_name);
   const name = isNaN(internal_id) ? (id_name as string) : undefined;
