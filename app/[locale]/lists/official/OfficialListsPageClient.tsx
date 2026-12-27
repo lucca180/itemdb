@@ -18,6 +18,7 @@ import {
   useDisclosure,
 } from '@chakra-ui/react';
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ViewportList } from 'react-viewport-list';
 import {
@@ -53,20 +54,23 @@ import {
   filterListsForCategory,
   filterPool,
   findMatchingGuides,
+  formatHubParams,
   getDefaultSort,
   getGuideColors,
   getSecondaryActiveEvents,
   isInCategory,
   matchesLabel,
   NO_FILTER,
-  parseCatParam,
+  parseHubParams,
   resolveFeaturedEventFromLists,
   searchOfficialLists,
   sortByListDateDesc,
   sortOfficialLists,
   type NameCount,
   type OfficialFilter,
+  type OfficialHubState,
   type OfficialSortKey,
+  type OfficialTab,
 } from './_components/officialListsData';
 import {
   OfficialListsFilterBar,
@@ -81,8 +85,6 @@ const ApplyListModal = dynamic<ApplyListModalProps>(
   () => import('@components/Modal/OfficialListApply'),
   { ssr: false }
 );
-
-type MainTab = 'featured' | 'all' | 'categories';
 
 const PAGE_SIZE = 48;
 const CATEGORY_LABELS_SHOWN = 5;
@@ -100,7 +102,6 @@ type OfficialListsPageClientProps = {
   trendingListsPromise: Promise<UserList[]>;
   todayYmd: string;
   canEdit: boolean;
-  initialCat?: string;
   initialApplyOpen?: boolean;
 };
 
@@ -109,7 +110,6 @@ export function OfficialListsPageClient({
   trendingListsPromise,
   todayYmd,
   canEdit,
-  initialCat,
   initialApplyOpen,
 }: OfficialListsPageClientProps) {
   const t = useTranslations();
@@ -125,9 +125,15 @@ export function OfficialListsPageClient({
     defaultOpen: initialApplyOpen,
   });
 
-  const [filter, setFilter] = useState(() => parseCatParam(initialCat, allLists));
-  const [tab, setTab] = useState<MainTab>(filter === NO_FILTER ? 'featured' : 'all');
-  const [query, setQuery] = useState('');
+  // The URL holds the filter and the tab, so the back button undoes them.
+  const searchParams = useSearchParams();
+  const hubParams = searchParams?.toString() ?? '';
+  const { filter, tab } = parseHubParams(new URLSearchParams(hubParams), allLists);
+
+  // The search covers the tabs: it only holds for the URL where it was typed, or going back would
+  // change a tab the user can't see.
+  const [search, setSearch] = useState({ text: '', hubParams: '' });
+  const query = search.hubParams === hubParams ? search.text : '';
   const deferredQuery = useDeferredValue(query);
   const [searchLimit, setSearchLimit] = useState(PAGE_SIZE);
 
@@ -163,7 +169,7 @@ export function OfficialListsPageClient({
         const isFocused = document.activeElement === searchInputRef.current;
         if (isFocused) {
           e.preventDefault();
-          setQuery('');
+          setSearch({ text: '', hubParams: '' });
           setSearchLimit(PAGE_SIZE);
           searchInputRef.current?.blur();
         }
@@ -226,18 +232,25 @@ export function OfficialListsPageClient({
 
   // Handlers
   const handleQueryChange = (next: string) => {
-    setQuery(next);
+    setSearch({ text: next, hubParams });
     setSearchLimit(PAGE_SIZE);
   };
 
-  const switchTab = (next: MainTab) => {
+  /** Each change of filter or tab is a step of the back button. */
+  const goTo = (next: OfficialHubState) => {
+    const params = formatHubParams(next);
+    if (params === formatHubParams({ filter, tab })) return;
+    window.history.pushState(null, '', params ? `?${params}` : window.location.pathname);
+  };
+
+  const switchTab = (next: OfficialTab) => {
     handleQueryChange('');
-    setTab(next);
+    goTo({ filter, tab: next });
     window.umami?.track('official-lists-tab', { tab: next });
   };
 
   const resetAllFilters = () => {
-    setFilter(NO_FILTER);
+    goTo({ filter: NO_FILTER, tab: 'all' });
     setLimit(PAGE_SIZE);
   };
 
@@ -248,9 +261,8 @@ export function OfficialListsPageClient({
     apply: (requested: OfficialFilter, source: OfficialFilterSource) => {
       const pool = filterPool(allLists, requested, allCurrentActiveIds);
       const next = dropUselessLabel(requested, pool);
-      setFilter(next);
+      goTo({ filter: next, tab: 'all' });
       setLimit(PAGE_SIZE);
-      setTab('all');
 
       // Only dropping the label is not a new choice, and a label kept from before isn't either.
       const samePool = next.category === category && next.onlyCurrent === onlyCurrent;

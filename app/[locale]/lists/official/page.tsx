@@ -17,7 +17,8 @@ const ogImage = {
 
 type OfficialListsPageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ cat?: string | string[]; apply?: string | string[] }>;
+  /** `cat`, `tag` and `tab` are read on the client (`parseHubParams`). */
+  searchParams: Promise<{ apply?: string | string[] }>;
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -47,8 +48,7 @@ export default function OfficialListsPage({ params, searchParams }: OfficialList
 
 async function OfficialListsPageContent({ params, searchParams }: OfficialListsPageProps) {
   const { locale } = await params;
-  const { cat, apply } = await searchParams;
-  const initialCat = Array.isArray(cat) ? cat[0] : cat;
+  const { apply } = await searchParams;
   const { user } = await getServerCurrentUser();
   const canEdit = user?.isAdmin ?? false;
 
@@ -57,7 +57,6 @@ async function OfficialListsPageContent({ params, searchParams }: OfficialListsP
       <SetMainColor color={mainColor} />
       <OfficialListsPageBody
         locale={locale}
-        initialCat={initialCat}
         canEdit={canEdit}
         initialApplyOpen={apply !== undefined}
       />

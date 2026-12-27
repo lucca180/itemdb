@@ -44,7 +44,9 @@ that makes `/lists/official` hit `official/page.tsx`).
 - Before adding a category, check the database (read-only) for an official list already using
   that slug and rename it.
 - `/lists/official/cat/<slug>` 308-redirects to the new URL. `/lists/official?cat=<name>` opens
-  the hub filtered by a category or label (`parseCatParam` also knows the renamed tags).
+  the hub filtered by a category or label (`parseCatParam` also knows the renamed tags). The hub
+  itself writes `?cat=` (category), `?tag=` (label) and `?tab=` (`formatHubParams`), one history
+  entry per change.
 
 ## Config
 

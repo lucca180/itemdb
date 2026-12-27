@@ -125,6 +125,49 @@ export function parseCatParam(cat: string | undefined, lists: UserList[]): Offic
   return { ...NO_FILTER, label: wanted };
 }
 
+const OFFICIAL_TABS = ['featured', 'all', 'categories'] as const;
+export type OfficialTab = (typeof OFFICIAL_TABS)[number];
+
+/** Hub state kept in the URL, so links, reloads and the back button restore it. */
+export type OfficialHubState = { filter: OfficialFilter; tab: OfficialTab };
+
+/** `?cat=` value of the happening now filter. */
+const HAPPENING_NOW = 'happening-now';
+
+const isFiltered = ({ category, label, onlyCurrent }: OfficialFilter) =>
+  !!category || !!label || onlyCurrent;
+
+/** Tab of a URL without `?tab=`. */
+const getDefaultTab = (filter: OfficialFilter): OfficialTab =>
+  isFiltered(filter) ? 'all' : 'featured';
+
+/** Reads `?cat=`, `?tag=` and `?tab=`. */
+export function parseHubParams(
+  params: Pick<URLSearchParams, 'get'>,
+  lists: UserList[]
+): OfficialHubState {
+  const cat = params.get('cat') ?? undefined;
+  const tag = params.get('tag')?.trim();
+  let filter =
+    cat === HAPPENING_NOW ? { ...NO_FILTER, onlyCurrent: true } : parseCatParam(cat, lists);
+  if (tag) {
+    const known = countLabels(lists).find(({ name }) => name.toLowerCase() === tag.toLowerCase());
+    filter = { ...filter, label: known?.name ?? tag };
+  }
+  const tab = OFFICIAL_TABS.find((name) => name === params.get('tab')) ?? getDefaultTab(filter);
+  return { filter, tab };
+}
+
+/** Query string of a hub state (without `?`), empty for the initial one. */
+export function formatHubParams({ filter, tab }: OfficialHubState): string {
+  const params = new URLSearchParams();
+  const cat = filter.onlyCurrent ? HAPPENING_NOW : filter.category;
+  if (cat) params.set('cat', cat);
+  if (filter.label) params.set('tag', filter.label);
+  if (tab !== getDefaultTab(filter)) params.set('tab', tab);
+  return params.toString();
+}
+
 /** Series dates when set, otherwise `createdAt` (same rule as legacy `/lists/official`). */
 export function getListDate(list: UserList): Date {
   return new Date(list.seriesStart ?? list.seriesEnd ?? list.createdAt);
@@ -135,8 +178,8 @@ export function sortByListDateDesc(a: UserList, b: UserList): number {
 }
 
 /** Sort used until the user picks one: filtered lists start from the last updated. */
-export function getDefaultSort({ category, label, onlyCurrent }: OfficialFilter): OfficialSortKey {
-  return category || label || onlyCurrent ? 'updated' : 'newest';
+export function getDefaultSort(filter: OfficialFilter): OfficialSortKey {
+  return isFiltered(filter) ? 'updated' : 'newest';
 }
 
 export function sortOfficialLists(lists: UserList[], sort: OfficialSortKey): UserList[] {

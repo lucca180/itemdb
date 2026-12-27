@@ -84,16 +84,11 @@ export function OfficialListsHubSkeleton() {
 }
 
 type OfficialListsContentProps = {
-  initialCat?: string;
   canEdit: boolean;
   initialApplyOpen?: boolean;
 };
 
-async function OfficialListsContent({
-  initialCat,
-  canEdit,
-  initialApplyOpen,
-}: OfficialListsContentProps) {
+async function OfficialListsContent({ canEdit, initialApplyOpen }: OfficialListsContentProps) {
   // Only await fast DB/cache data so tabs, search, featured event, guides and all 815 lists
   // render immediately even on a cold Umami cache. Trending streams in via its own Suspense.
   const [todayNST, { allLists }] = await Promise.all([getCachedTodayNST(), loadOfficialAllLists()]);
@@ -102,12 +97,10 @@ async function OfficialListsContent({
 
   return (
     <OfficialListsPageClient
-      key={initialCat ?? 'all'}
       allLists={allLists}
       trendingListsPromise={trendingListsPromise}
       todayYmd={todayYmd}
       canEdit={canEdit}
-      initialCat={initialCat}
       initialApplyOpen={initialApplyOpen}
     />
   );
@@ -115,7 +108,6 @@ async function OfficialListsContent({
 
 type OfficialListsPageBodyProps = {
   locale: string;
-  initialCat?: string;
   canEdit: boolean;
   /** `?apply` opens the apply modal on load (linked from the "make your list official" CTAs). */
   initialApplyOpen?: boolean;
@@ -123,7 +115,6 @@ type OfficialListsPageBodyProps = {
 
 export async function OfficialListsPageBody({
   locale,
-  initialCat,
   canEdit,
   initialApplyOpen,
 }: OfficialListsPageBodyProps) {
@@ -132,11 +123,7 @@ export async function OfficialListsPageBody({
       <OfficialListsHeader locale={locale} />
       <Separator mb={4} />
       <Suspense fallback={<OfficialListsHubSkeleton />}>
-        <OfficialListsContent
-          initialCat={initialCat}
-          canEdit={canEdit}
-          initialApplyOpen={initialApplyOpen}
-        />
+        <OfficialListsContent canEdit={canEdit} initialApplyOpen={initialApplyOpen} />
       </Suspense>
     </>
   );

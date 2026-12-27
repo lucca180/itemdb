@@ -14,12 +14,14 @@ import {
   EVENT_GUIDES,
   filterListsForCategory,
   filterPool,
+  formatHubParams,
   getDefaultSort,
   getSecondaryActiveEvents,
   isInCategory,
   matchesLabel,
   NO_FILTER,
   parseCatParam,
+  parseHubParams,
   POPULAR_FILTERS,
   resolveFeaturedEventFromLists,
   searchOfficialLists,
@@ -176,6 +178,39 @@ describe('category and label filters', () => {
     expect(parseCatParam('Altador Cup 2026', before).label).toBe('Altador Cup 2026');
     expect(parseCatParam('Altador Cup 2026', after).label).toBe('Altador Cup');
     expect(parseCatParam('Other Events', after).category).toBe('Events');
+  });
+
+  describe('hub state in the URL', () => {
+    const parse = (search: string) => parseHubParams(new URLSearchParams(search), lists);
+
+    it('reads back every filter and tab it writes', () => {
+      const filters = [
+        NO_FILTER,
+        withCategory('NC Mall'),
+        { ...NO_FILTER, label: 'Quest Log' },
+        { ...NO_FILTER, category: 'Quests', label: 'Dailies' },
+        { ...NO_FILTER, onlyCurrent: true },
+        { ...NO_FILTER, onlyCurrent: true, label: 'Wonderclaw' },
+      ];
+      for (const filter of filters) {
+        for (const tab of ['featured', 'all', 'categories'] as const) {
+          expect(parse(formatHubParams({ filter, tab }))).toEqual({ filter, tab });
+        }
+      }
+    });
+
+    it('leaves the default tab out of the URL', () => {
+      expect(formatHubParams({ filter: NO_FILTER, tab: 'featured' })).toBe('');
+      expect(formatHubParams({ filter: NO_FILTER, tab: 'all' })).toBe('tab=all');
+      expect(formatHubParams({ filter: withCategory('NC Mall'), tab: 'all' })).toBe('cat=NC+Mall');
+    });
+
+    it('keeps the older ?cat= links and ignores unknown tabs', () => {
+      const label = { ...NO_FILTER, label: 'Quest Log' };
+      expect(parse('cat=quest%20log')).toEqual({ filter: label, tab: 'all' });
+      expect(parse('tag=quest%20log&tab=nope')).toEqual({ filter: label, tab: 'all' });
+      expect(parse('groupBy=year')).toEqual({ filter: NO_FILTER, tab: 'featured' });
+    });
   });
 
   it('has popular filters whose category exists', () => {
