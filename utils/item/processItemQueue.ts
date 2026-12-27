@@ -88,24 +88,21 @@ export async function processItemProcessQueue(
   );
 
   const deleteIds: number[] = [];
-  const groupsToProcess: { merged: ItemProcess; rows: ItemProcess[] }[] = [];
+  const groupsToProcess: ItemProcess[][][] = [];
 
   for (const item of uniqueNames) {
     const allItemData = processList.filter((x) => genItemKey(x, true) === genItemKey(item, true));
+    const variants = splitRowsByItemId(allItemData);
 
-    deleteIds.push(...allItemData.map((x) => x.internal_id));
-
-    groupsToProcess.push({
-      merged: decodeItemTextFields(mergeItemProcessRows(item, allItemData)),
-      rows: allItemData,
-    });
+    deleteIds.push(...variants.flat().map((x) => x.internal_id));
+    groupsToProcess.push(variants);
   }
 
   let itemAddList = (
-    await pMap(groupsToProcess, ({ merged, rows }) => processItemGroup(merged, rows, ctx), {
+    await pMap(groupsToProcess, (variants) => processItemVariants(variants, ctx), {
       concurrency: ITEM_PROCESS_DB_CONCURRENCY,
     })
-  ).filter((x) => !!x) as Item[];
+  ).flat() as Item[];
 
   const itemColorAddList = (
     await pMap(itemAddList, getColorThiefItemColors, {
@@ -163,6 +160,37 @@ export async function processItemProcessQueue(
     processed: result[2].count,
     manualChecks: ctx.manualChecks,
   };
+}
+
+/**
+ * Splits rows of the same name and image into one group per item_id: different ids are different
+ * items. Rows without an item_id join the only id of the batch; with several ids there is no way to
+ * tell which item they belong to, so they are left out and stay in the queue for the next run.
+ */
+function splitRowsByItemId(rows: ItemProcess[]): ItemProcess[][] {
+  const itemIds = [...new Set(rows.map((row) => row.item_id).filter((id) => !!id))];
+  if (itemIds.length < 2) return [rows];
+
+  return itemIds.map((id) => rows.filter((row) => row.item_id === id));
+}
+
+/**
+ * Processes the variants of one name in order, never in parallel: each one has to see the slug and
+ * the item_id the previous one took.
+ */
+async function processItemVariants(
+  variants: ItemProcess[][],
+  ctx: ProcessContext
+): Promise<Partial<Item>[]> {
+  const created: Partial<Item>[] = [];
+
+  for (const rows of variants) {
+    const merged = decodeItemTextFields(mergeItemProcessRows(rows[0], rows));
+    const item = await processItemGroup(merged, rows, ctx);
+    if (item) created.push(item);
+  }
+
+  return created;
 }
 
 /**
