@@ -9,11 +9,14 @@ import {
   buildOfficialSearchIndex,
   countCategories,
   countLabels,
+  dropUselessLabel,
   EVERGREEN_GUIDES,
   EVENT_GUIDES,
   filterListsForCategory,
+  filterPool,
   getSecondaryActiveEvents,
-  matchesOfficialName,
+  isInCategory,
+  matchesLabel,
   NO_FILTER,
   parseCatParam,
   POPULAR_FILTERS,
@@ -94,21 +97,64 @@ describe('category and label filters', () => {
     makeList({ officialCategory: 'Dailies' }),
     makeList(),
   ];
+  const withCategory = (category: string) => ({ ...NO_FILTER, category });
 
-  it('counts categories in their fixed order, labels included, and skips the empty ones', () => {
+  it('counts only the lists of each category, in the fixed order, and skips the empty ones', () => {
     expect(countCategories(lists).map(({ name, count }) => [name, count])).toEqual([
       ['Quests', 1],
-      ['Dailies', 2],
+      ['Dailies', 1],
       ['Games', 1],
-      ['NC Mall', 2],
+      ['NC Mall', 1],
       [UNCATEGORIZED, 1],
     ]);
   });
 
-  it('counts labels from the most used, without the open category', () => {
+  it('counts labels from the most used', () => {
     expect(countLabels(lists)[0]).toEqual({ name: 'Wonderclaw', count: 2 });
-    const mall = lists.filter((list) => matchesOfficialName(list, 'NC Mall'));
-    expect(countLabels(mall, 'NC Mall')).toEqual([{ name: 'Wonderclaw', count: 2 }]);
+    const mall = lists.filter((list) => isInCategory(list, 'NC Mall'));
+    expect(countLabels(mall)).toEqual([{ name: 'Wonderclaw', count: 1 }]);
+  });
+
+  it('shows only the lists of the selected category, not the ones with it as a label', () => {
+    const inCategory = (name: string) => filterPool(lists, withCategory(name), new Set());
+    expect(inCategory('NC Mall')).toEqual([lists[0]]);
+    expect(inCategory('Dailies')).toEqual([lists[3]]);
+    expect(inCategory(UNCATEGORIZED)).toEqual([lists[4]]);
+  });
+
+  it('shows as many lists as the count next to each label, in every category', () => {
+    // "Plots" and "Games" are both a category and a label.
+    const mixed = [
+      ...lists,
+      makeList({ officialCategory: 'NC Mall', officialTag: ['Games', 'Plots'] }),
+      makeList({ officialCategory: 'Plots', officialTag: ['Games'] }),
+    ];
+    const filters = [NO_FILTER, ...countCategories(mixed).map(({ name }) => withCategory(name))];
+
+    for (const filter of filters) {
+      const pool = filterPool(mixed, filter, new Set());
+      for (const { name, count } of countLabels(pool)) {
+        expect(pool.filter((list) => matchesLabel(list, name))).toHaveLength(count);
+      }
+    }
+    expect(mixed.filter((list) => matchesLabel(list, 'plots'))).toEqual([mixed[5]]);
+  });
+
+  it('keeps the label in a new category, unless no list there has it', () => {
+    const change = (category: string | null, label: string) => {
+      const filter = { ...NO_FILTER, category, label };
+      return dropUselessLabel(filter, filterPool(lists, filter, new Set())).label;
+    };
+
+    expect(change('NC Mall', 'Wonderclaw')).toBe('Wonderclaw');
+    expect(change(null, 'Wonderclaw')).toBe('Wonderclaw');
+    expect(change('Quests', 'Wonderclaw')).toBeNull();
+    expect(change('Dailies', 'Dailies')).toBeNull();
+  });
+
+  it('takes the current events as the pool of happening now', () => {
+    const current = { ...NO_FILTER, onlyCurrent: true };
+    expect(filterPool(lists, current, new Set([lists[0].internal_id]))).toEqual([lists[0]]);
   });
 
   it('reads ?cat= as a category or a label, in any casing', () => {
@@ -258,13 +304,21 @@ describe('getSecondaryActiveEvents', () => {
       seriesEnd: '2027-01-15T00:00:00.000Z',
     });
 
+    const ncDates = {
+      officialCategory: 'NC Mall',
+      seriesStart: '2026-10-16T00:00:00.000Z',
+      seriesEnd: '2026-12-31T00:00:00.000Z',
+    };
+    const ncEvent = makeList({ internal_id: 106, officialTag: ['NC Event', 'Events'], ...ncDates });
+    const ncGame = makeList({ internal_id: 107, officialTag: ['Wonderclaw', 'Games'], ...ncDates });
+
     const active = getSecondaryActiveEvents(
-      [flagship, dacardia, noEnd, endedYesterday, prizeShopYearLong, questLogPool],
+      [flagship, dacardia, noEnd, endedYesterday, prizeShopYearLong, questLogPool, ncEvent, ncGame],
       '2026-12-25',
       new Set([100])
     );
 
-    expect(active.map((l) => l.internal_id)).toEqual([101]);
+    expect(active.map((l) => l.internal_id)).toEqual([101, 106]);
   });
 });
 

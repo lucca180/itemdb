@@ -47,19 +47,23 @@ import {
   buildOfficialSearchIndex,
   countCategories,
   countLabels,
+  dropUselessLabel,
   EVERGREEN_GUIDES,
   EVENT_GUIDES,
   filterListsForCategory,
+  filterPool,
   findMatchingGuides,
   getGuideColors,
   getSecondaryActiveEvents,
-  matchesOfficialName,
+  isInCategory,
+  matchesLabel,
   NO_FILTER,
   parseCatParam,
   resolveFeaturedEventFromLists,
   searchOfficialLists,
   sortByListDateDesc,
   sortOfficialLists,
+  type NameCount,
   type OfficialFilter,
   type OfficialSortKey,
 } from './_components/officialListsData';
@@ -80,6 +84,7 @@ const ApplyListModal = dynamic<ApplyListModalProps>(
 type MainTab = 'featured' | 'all' | 'categories';
 
 const PAGE_SIZE = 48;
+const CATEGORY_LABELS_SHOWN = 5;
 
 function chunkLists<T>(items: T[], size: number): T[][] {
   const rows: T[][] = [];
@@ -188,20 +193,13 @@ export function OfficialListsPageClient({
 
   // `All` tab: the category sets the pool, and the label narrows it down.
   const { category, label, onlyCurrent } = filter;
-  const poolLists = allLists.filter((l) => {
-    if (onlyCurrent) return allCurrentActiveIds.has(l.internal_id);
-    return !category || matchesOfficialName(l, category);
-  });
-  const poolLabels = countLabels(poolLists, category);
+  const poolLists = filterPool(allLists, filter, allCurrentActiveIds);
+  const poolLabels = countLabels(poolLists);
   const directoryLists = sortOfficialLists(
-    label ? poolLists.filter((l) => matchesOfficialName(l, label)) : poolLists,
+    label ? poolLists.filter((l) => matchesLabel(l, label)) : poolLists,
     sort
   );
   const visibleDirectory = directoryLists.slice(0, limit);
-
-  // A category also shows lists of other categories that have it as a label: say how many.
-  const ownCount = directoryLists.filter((l) => l.officialCategory === category).length;
-  const labeledCount = category && ownCount > 0 ? directoryLists.length - ownCount : 0;
 
   // Instant deferred search across all lists
   const trimmedDeferred = deferredQuery.trim();
@@ -244,15 +242,18 @@ export function OfficialListsPageClient({
   const contextualGuide = guideOf(label) ?? guideOf(category);
 
   const filterActions = {
-    apply: (next: OfficialFilter, source: OfficialFilterSource) => {
+    apply: (requested: OfficialFilter, source: OfficialFilterSource) => {
+      const pool = filterPool(allLists, requested, allCurrentActiveIds);
+      const next = dropUselessLabel(requested, pool);
       setFilter(next);
       setLimit(PAGE_SIZE);
       setTab('all');
 
-      // Only dropping the label is not a new choice.
+      // Only dropping the label is not a new choice, and a label kept from before isn't either.
       const samePool = next.category === category && next.onlyCurrent === onlyCurrent;
-      if (samePool && !next.label) return;
-      let event = next.label ? 'official-lists-label' : 'official-lists-category';
+      const pickedLabel = !!next.label && next.label !== label;
+      if (samePool && !pickedLabel) return;
+      let event = pickedLabel ? 'official-lists-label' : 'official-lists-category';
       if (source === 'chip') event = 'official-lists-chip';
       window.umami?.track(event, {
         source,
@@ -707,18 +708,10 @@ export function OfficialListsPageClient({
             )}
 
             <Text fontSize="xs" color="whiteAlpha.600" fontVariantNumeric="tabular-nums">
-              {labeledCount > 0 && category
-                ? t('Lists.officialHub-showing-split', {
-                    shown: formatter.number(visibleDirectory.length),
-                    total: formatter.number(directoryLists.length),
-                    own: formatter.number(ownCount),
-                    labeled: formatter.number(labeledCount),
-                    category,
-                  })
-                : t('Lists.officialHub-showing', {
-                    shown: formatter.number(visibleDirectory.length),
-                    total: formatter.number(directoryLists.length),
-                  })}
+              {t('Lists.officialHub-showing', {
+                shown: formatter.number(visibleDirectory.length),
+                total: formatter.number(directoryLists.length),
+              })}
             </Text>
 
             {directoryLists.length === 0 ? (
@@ -839,24 +832,16 @@ export function OfficialListsPageClient({
                         {t('Lists.officialHub-see-all', { count: formatter.number(count) })}
                       </Button>
                     </Flex>
-                    <Flex direction="column" gap={1}>
-                      {countLabels(
-                        allLists.filter((l) => matchesOfficialName(l, name)),
-                        name
-                      ).map((entry) => (
-                        <OfficialNameOption
-                          key={entry.name}
-                          name={entry.name}
-                          count={entry.count}
-                          onClick={() =>
-                            filterActions.apply(
-                              { ...NO_FILTER, category: name, label: entry.name },
-                              'categories-tab'
-                            )
-                          }
-                        />
-                      ))}
-                    </Flex>
+                    <CategoryLabels
+                      category={name}
+                      labels={countLabels(allLists.filter((l) => isInCategory(l, name)))}
+                      onSelect={(selected) =>
+                        filterActions.apply(
+                          { ...NO_FILTER, category: name, label: selected },
+                          'categories-tab'
+                        )
+                      }
+                    />
                   </Box>
                 ))}
               </SimpleGrid>
@@ -865,6 +850,55 @@ export function OfficialListsPageClient({
         )}
       </Box>
     </>
+  );
+}
+
+/** Labels of a category in the `Categories & Guides` tab: the most used ones, the rest on demand. */
+function CategoryLabels({
+  category,
+  labels,
+  onSelect,
+}: {
+  category: string;
+  labels: NameCount[];
+  onSelect: (label: string) => void;
+}) {
+  const t = useTranslations();
+  const formatter = useFormatter();
+  const [expanded, setExpanded] = useState(false);
+  const hiddenCount = labels.length - CATEGORY_LABELS_SHOWN;
+  const shown = expanded ? labels : labels.slice(0, CATEGORY_LABELS_SHOWN);
+
+  const toggle = () => {
+    if (!expanded) window.umami?.track('official-lists-more-labels', { category });
+    setExpanded(!expanded);
+  };
+
+  return (
+    <Flex direction="column" gap={1}>
+      {shown.map((entry) => (
+        <OfficialNameOption
+          key={entry.name}
+          name={entry.name}
+          count={entry.count}
+          onClick={() => onSelect(entry.name)}
+        />
+      ))}
+      {hiddenCount > 0 && (
+        <Button
+          size="2xs"
+          variant="ghost"
+          color="blue.300"
+          alignSelf="flex-start"
+          aria-expanded={expanded}
+          onClick={toggle}
+        >
+          {expanded
+            ? t('Lists.officialHub-see-less')
+            : t('Lists.officialHub-see-more', { count: formatter.number(hiddenCount) })}
+        </Button>
+      )}
+    </Flex>
   );
 }
 

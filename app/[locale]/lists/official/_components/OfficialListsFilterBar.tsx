@@ -41,6 +41,7 @@ export type OfficialViewMode = 'cards' | 'compact';
 export type OfficialFilterSource = 'popover' | 'chip' | 'categories-tab';
 
 export type OfficialFilterActions = {
+  /** Drops the label when the new category has no list with it. */
   apply: (filter: OfficialFilter, source: OfficialFilterSource) => void;
   setSort: (sort: OfficialSortKey) => void;
   setView: (view: OfficialViewMode) => void;
@@ -407,11 +408,12 @@ export function OfficialListsFilterBar({
                 ? {
                     name: happeningNow,
                     count: currentCount,
-                    onSelect: () => actions.apply({ ...NO_FILTER, onlyCurrent: true }, 'popover'),
+                    onSelect: () =>
+                      actions.apply({ ...NO_FILTER, onlyCurrent: true, label }, 'popover'),
                   }
                 : undefined
             }
-            onSelect={(name) => actions.apply({ ...NO_FILTER, category: name }, 'popover')}
+            onSelect={(name) => actions.apply({ ...NO_FILTER, category: name, label }, 'popover')}
           />
           <OptionPicker
             icon={LuTag}

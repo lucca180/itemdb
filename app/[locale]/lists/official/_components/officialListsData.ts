@@ -17,7 +17,7 @@ import {
 } from '@app/[locale]/lists/official/_categories/featuredEvent';
 import { matches, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
 
-/** Lists with neither a category nor labels. */
+/** Lists without a category. */
 export const UNCATEGORIZED = 'Uncategorized';
 
 export type OfficialSortKey = 'newest' | 'oldest' | 'az' | 'za';
@@ -41,10 +41,31 @@ export const POPULAR_FILTERS: { name: string; filter: OfficialFilter }[] = [
 
 const FILTER_CATEGORIES: string[] = [...OFFICIAL_LIST_CATEGORIES, UNCATEGORIZED];
 
-/** A category filter also takes the lists of other categories that have it as a label. */
-export function matchesOfficialName(list: UserList, name: string): boolean {
-  if (name === UNCATEGORIZED) return officialNamesOf(list).length === 0;
-  return hasOfficialName(list, name);
+/** Only the list's own category counts, never its labels. */
+export function isInCategory(list: UserList, category: string): boolean {
+  return (list.officialCategory || UNCATEGORIZED) === category;
+}
+
+/** Only the labels count, never the category. */
+export function matchesLabel(list: UserList, label: string): boolean {
+  return (list.officialTag ?? []).some((name) => name.toLowerCase() === label.toLowerCase());
+}
+
+/** Lists of the selected category (or happening now), before the label narrows them down. */
+export function filterPool(
+  lists: UserList[],
+  { category, onlyCurrent }: OfficialFilter,
+  currentIds: ReadonlySet<number>
+): UserList[] {
+  if (onlyCurrent) return lists.filter((list) => currentIds.has(list.internal_id));
+  return category ? lists.filter((list) => isInCategory(list, category)) : lists;
+}
+
+/** Drops a label that no list of the pool has. */
+export function dropUselessLabel(filter: OfficialFilter, pool: UserList[]): OfficialFilter {
+  const { label } = filter;
+  if (!label || pool.some((list) => matchesLabel(list, label))) return filter;
+  return { ...filter, label: null };
 }
 
 export type NameCount = { name: string; count: number };
@@ -53,17 +74,16 @@ export type NameCount = { name: string; count: number };
 export function countCategories(lists: UserList[]): NameCount[] {
   return FILTER_CATEGORIES.map((name) => ({
     name,
-    count: lists.filter((list) => matchesOfficialName(list, name)).length,
+    count: lists.filter((list) => isInCategory(list, name)).length,
   })).filter((entry) => entry.count > 0);
 }
 
-/** Labels in use, most used first. `except`: the open category, which would only repeat itself. */
-export function countLabels(lists: UserList[], except?: string | null): NameCount[] {
+/** Labels in use, most used first. */
+export function countLabels(lists: UserList[]): NameCount[] {
   const counts = new Map<string, NameCount>();
   for (const list of lists) {
     for (const name of list.officialTag ?? []) {
       const key = name.toLowerCase();
-      if (key === except?.toLowerCase()) continue;
       const entry = counts.get(key) ?? { name, count: 0 };
       entry.count += 1;
       counts.set(key, entry);
@@ -186,7 +206,7 @@ export function resolveFeaturedEventFromLists(
 const DAY_MS = 86_400_000;
 const MAX_SECONDARY_EVENT_DAYS = 90;
 
-/** Categories whose dated lists count as happening now. */
+/** Categories whose dated lists count as happening now, besides the NC events (in NC Mall). */
 const EVENT_CATEGORIES = ['Events', 'Games', 'Plots'];
 
 function toYmd(value: string | null | undefined): string | null {
@@ -202,7 +222,7 @@ function ymdDiffDays(startYmd: string, endYmd: string): number {
 /**
  * Secondary ongoing events (strictly no grace period — grace applies only to the flagship event):
  * must have BOTH `seriesStart` and `seriesEnd`, active on `todayYmd`, duration <= 90 days,
- * category in `EVENT_CATEGORIES`, and not already included in `excludeIds`.
+ * category in `EVENT_CATEGORIES` or labeled `NC Event`, and not already included in `excludeIds`.
  */
 export function getSecondaryActiveEvents(
   allLists: UserList[],
@@ -217,7 +237,9 @@ export function getSecondaryActiveEvents(
       if (!start || !end) return false;
       if (start > todayYmd || end < todayYmd) return false;
       if (ymdDiffDays(start, end) > MAX_SECONDARY_EVENT_DAYS) return false;
-      return EVENT_CATEGORIES.includes(list.officialCategory ?? '');
+      return (
+        EVENT_CATEGORIES.includes(list.officialCategory ?? '') || matchesLabel(list, 'NC Event')
+      );
     })
     .sort(sortByListDateDesc);
 }
