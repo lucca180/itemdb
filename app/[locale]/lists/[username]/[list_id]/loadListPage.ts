@@ -307,7 +307,7 @@ async function fetchListQuickFilterData(
       SELECT DISTINCT li2.item_iid
       FROM UserList l2
       INNER JOIN ListItems li2 ON li2.list_id = l2.internal_id
-      WHERE l2.official = 1 AND l2.official_tag = 'stamps'
+      WHERE l2.official = 1 AND FIND_IN_SET('stamps', l2.official_tag)
     ) albumItems ON albumItems.item_iid = i.internal_id
     WHERE li.list_id = ${listId}
       ${includeHidden ? Prisma.empty : Prisma.sql`AND li.isHidden = 0`}

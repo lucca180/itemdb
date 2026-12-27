@@ -93,7 +93,8 @@ export const getTrendingItems = async (limit: number) => {
 const FEATURED_SLUGS = process.env.FEATURED_LISTS?.split(',') ?? [];
 const FEATURED_UNTIL = process.env.FEATURED_UNTIL ? Number(process.env.FEATURED_UNTIL) : null;
 
-export const getTrendingLists = async (limit: number, excludeCats: string[] = []) => {
+/** `excludeIds`: lists to skip, e.g. the ones an event card on the same page already shows. */
+export const getTrendingLists = async (limit: number, excludeIds: number[] = []) => {
   const popularListsStats: any = {};
 
   if (client) {
@@ -104,7 +105,7 @@ export const getTrendingLists = async (limit: number, excludeCats: string[] = []
       // @ts-expect-error missing type
       search: '/lists/official/',
       excludeBounce: true,
-      limit: limit * 10,
+      limit: (limit + excludeIds.length) * 10,
     })) as WebsiteMetrics;
 
     (statsRes.data ?? []).map((pageData) => {
@@ -156,9 +157,7 @@ export const getTrendingLists = async (limit: number, excludeCats: string[] = []
     rawToList(listRaw, listRaw.user)
   );
 
-  return sortedLists
-    .filter((x) => !x.officialTag.some((officialTag) => excludeCats.includes(officialTag)))
-    .slice(0, limit);
+  return sortedLists.filter((x) => !excludeIds.includes(x.internal_id)).slice(0, limit);
 };
 
 export const getTrendingShops = async (limit: number) => {

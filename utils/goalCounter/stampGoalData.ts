@@ -1,4 +1,5 @@
 import prisma from '@utils/prisma';
+import { isStampsList } from '@utils/list/checklistImportPage';
 import { isGoalCollectionSlug } from './collections';
 
 export const STAMPS_PER_PAGE = 25;
@@ -24,12 +25,15 @@ export type StampGoalData = {
 
 const AVATAR_BASE_URL = 'https://images.neopets.com/neoboards/avatars/';
 
-// official_tag casing varies in the DB ("Stamps"/"stamps"); All Collectibles is also tagged
-// "Stamps" but has its own collection counter
+// The album may have other labels too; All Collectibles is also labeled "Stamps" but has its own
+// collection counter
 export const isStampAlbum = (
   l: { official: boolean; official_tag: string | null; slug: string | null } | null
 ) =>
-  !!l && l.official && l.official_tag?.toLowerCase() === 'stamps' && !isGoalCollectionSlug(l.slug);
+  !!l &&
+  l.official &&
+  isStampsList(l.official_tag?.split(',').map((label) => label.trim())) &&
+  !isGoalCollectionSlug(l.slug);
 
 /** "Stamp Album - Haunted Woods" -> "HAUNTED WOODS" */
 export const stampAlbumTitle = (listName: string) =>

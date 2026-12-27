@@ -71,11 +71,23 @@ const BIRTHDAY_YEAR = 2026;
 const WINTER_STARLIGHT_CATEGORY = 'winter-starlight-celebration';
 const WINTER_STARLIGHT_YEAR = 2026;
 
-async function getCachedFeaturedLists() {
+async function getCachedFeaturedLists(excludeIds: number[]) {
   'use cache';
   cacheTag('home-trending-lists');
   cacheLife(HOME_TRENDING_LIFE);
-  return getTrendingLists(3).catch(() => []);
+  return getTrendingLists(3, excludeIds).catch(() => []);
+}
+
+/**
+ * Every list of the event on the home banner, so Featured Lists doesn't repeat them. Sorted: the
+ * ids are a cache key, and the event orders its lists by views.
+ */
+async function getActiveEventListIds(): Promise<number[]> {
+  const todayYmd = nstMsToYmd(await getCachedTodayNST());
+  if (!getActiveFeaturedEvent(todayYmd)?.home) return [];
+
+  const data = await loadActiveFeaturedEvent(todayYmd);
+  return (data?.lists ?? []).map((list) => list.internal_id).sort((a, b) => a - b);
 }
 
 /**
@@ -192,7 +204,7 @@ export async function FeaturedListsHomeCard() {
 
 async function FeaturedListsHomeCardContent() {
   const t = await getTranslations();
-  const lists = await getCachedFeaturedLists();
+  const lists = await getCachedFeaturedLists(await getActiveEventListIds());
 
   return (
     <HorizontalHomeCard

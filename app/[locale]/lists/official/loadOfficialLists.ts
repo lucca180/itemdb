@@ -17,16 +17,9 @@ import { matches, resolveCategory } from '@app/[locale]/lists/official/_categori
 import { stamps, type StampAlbums } from '@app/[locale]/lists/official/_categories/stamps';
 import { isGoalCollectionSlug } from '@utils/goalCounter/collections';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
+import { hasOfficialName } from '@utils/list/officialTaxonomy';
 
 export const OFFICIAL_LISTS_CACHE_TAG = 'official-lists';
-
-export function deriveOfficialListCategories(lists: UserList[]): string[] {
-  const tags = lists
-    .map((list) => list.officialTag[0] || 'Uncategorized')
-    .sort((a, b) => a.localeCompare(b));
-
-  return Array.from(new Set(tags).values());
-}
 
 async function loadOfficialTrendingListsCached() {
   'use cache';
@@ -73,11 +66,7 @@ async function loadActiveFeaturedEventCached(
     const { allLists } = await loadOfficialAllLists();
     const matched = allLists.filter((l) => {
       if (event.slugs?.length && l.slug && event.slugs.includes(l.slug)) return true;
-      if (event.tags?.length) {
-        const lowerTags = event.tags.map((t) => t.toLowerCase());
-        return l.officialTag.some((t) => lowerTags.includes(t.toLowerCase()));
-      }
-      return false;
+      return hasOfficialName(l, ...(event.tags ?? []));
     });
     if (!matched.length) return null;
     const ordered = [...matched].sort((a, b) => views(b) - views(a));
@@ -98,10 +87,7 @@ async function loadOfficialAllListsCached() {
   const listService = ListService.init();
   const allLists = await listService.getUserLists({ username: 'official', limit: -1 });
 
-  return {
-    allLists,
-    categories: deriveOfficialListCategories(allLists),
-  };
+  return { allLists };
 }
 
 export const loadOfficialAllLists = cache(loadOfficialAllListsCached);

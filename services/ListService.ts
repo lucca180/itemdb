@@ -67,6 +67,7 @@ export {
   parseOfficialTagQuery,
   rawToList,
   rawToListItems,
+  splitOfficialTag,
 } from '@services/list/listMappers';
 export type { LinkedListSourceRaw } from '@services/list/listMappers';
 export {

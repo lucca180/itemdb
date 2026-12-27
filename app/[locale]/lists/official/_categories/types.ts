@@ -1,3 +1,5 @@
+import type { OfficialListCategory } from '@utils/list/officialTaxonomy';
+
 /**
  * Per-category config for the official list category pages (`/lists/official/<slug>`).
  * See README.md in this folder.
@@ -7,8 +9,10 @@
 export type ListMatch = {
   slugs?: string[];
   slugPrefix?: string | string[];
-  /** Any of these `official_tag` values (case-insensitive), e.g. the "Arena" in "Battledome, Arena". */
+  /** Any of these as category or label (case-insensitive), e.g. the "Arena" label. */
   tags?: string[];
+  /** The list's own category (`official_category`), ignoring labels with the same name. */
+  listCategory?: OfficialListCategory;
 };
 
 export type TracksLayout = {
@@ -92,11 +96,13 @@ export type OfficialCategoryConfig = {
   /** URL segment = route folder name (`official/<slug>/page.tsx`). Wins over an official list slug. */
   slug: string;
   name: string;
-  /** `official_tag` values (case-insensitive). Also maps list breadcrumbs to this category. */
+  /** Lists with any of these as category or label (case-insensitive) show on the page. */
   tags: string[];
+  /** Breadcrumbs point here only for lists of this category (see `listPage.ts`). */
+  listCategory: OfficialListCategory;
   /**
    * Extra official lists picked by slug, on top of `tags`, for lists whose tag belongs to
-   * something broader (e.g. "Other Events"). Breadcrumbs of these lists still follow their tag.
+   * something broader. Breadcrumbs of these lists still follow their category.
    */
   lists?: ListMatch;
   color: string;

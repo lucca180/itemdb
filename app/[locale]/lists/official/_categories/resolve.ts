@@ -1,4 +1,5 @@
 import type { UserList } from '@types';
+import { hasOfficialName } from '@utils/list/officialTaxonomy';
 import type { ListMatch, OfficialCategoryConfig, SectionId, SectionSlot } from './types';
 
 export const DEFAULT_SECTIONS: SectionSlot[] = [
@@ -85,8 +86,8 @@ export const matches = (list: UserList, m?: ListMatch) => {
   if (m.slugs?.some((s) => s.toLowerCase() === slug)) return true;
   const prefixes = m.slugPrefix ? [m.slugPrefix].flat() : [];
   if (prefixes.some((p) => slug.startsWith(p.toLowerCase()))) return true;
-  const tags = m.tags?.map((t) => t.toLowerCase()) ?? [];
-  return (list.officialTag ?? []).some((t) => tags.includes(t.toLowerCase()));
+  if (m.listCategory && list.officialCategory === m.listCategory) return true;
+  return hasOfficialName(list, ...(m.tags ?? []));
 };
 
 /** Config badges that apply to a list, in config order. */

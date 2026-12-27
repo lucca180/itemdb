@@ -1,14 +1,13 @@
+import { RETIRED_LABELS } from '@utils/list/officialTaxonomy';
 import type { OfficialCategoryConfig } from './types';
 
-/**
- * Categories without curation yet: every list shows under "All lists".
- * Give one a real layout by moving it to its own file.
- */
+/** Lists of the Dailies category plus the Quests and Places that are also dailies. */
 
 export const dailies = {
   slug: 'dailies',
   name: 'Neopets Dailies',
   tags: ['dailies'],
+  listCategory: 'Dailies',
   color: '#D663A6',
   image: 'https://images.neopets.com/images/frontpage/y7_day.gif',
   seoTitle: 'Neopets Dailies & Freebies: All Prize Lists | itemdb',
@@ -20,6 +19,11 @@ export const dailies = {
   layout: {
     type: 'groups',
     featured: { popular: 3 },
-    groups: [],
+    groups: [
+      { id: 'dailies', title: 'Dailies', match: { listCategory: 'Dailies' } },
+      { id: 'quests', title: 'Quests', match: { listCategory: 'Quests' } },
+      { id: 'places', title: 'Places', match: { listCategory: 'Places' } },
+    ],
   },
+  archive: { tags: RETIRED_LABELS },
 } satisfies OfficialCategoryConfig;

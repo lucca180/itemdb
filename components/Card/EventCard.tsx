@@ -18,7 +18,7 @@ export async function NeggsCard(props: EventCardProps) {
       h={50}
       w={50}
       image="https://images.neopets.com/neggfest/2011/hunt/byn7hd/blue.png"
-      viewAllLink="/lists/official?cat=Festival%20of%20Neggs%202026"
+      viewAllLink="/lists/official?cat=Festival%20of%20Neggs"
       title={'Festival of Neggs 2026'}
       isSmall
       utm_content="event-lists"
@@ -118,7 +118,7 @@ export async function CupCard(props: EventCardProps) {
       h={50}
       w={50}
       image="https://images.neopets.com/themes/h5/basic/images/altadorcup-icon.png"
-      viewAllLink="/lists/official?cat=Altador%20Cup%202026"
+      viewAllLink="/lists/official?cat=Altador%20Cup"
       title={'Altador Cup 2026'}
       isSmall
       utm_content="cup-lists"

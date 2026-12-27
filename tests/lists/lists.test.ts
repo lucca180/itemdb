@@ -35,6 +35,7 @@ const db = vi.hoisted(() => {
     order: null,
     dynamicType: null,
     official_tag: null,
+    official_category: null,
     slug: `list-${internal_id}`,
     visibleItemCount: 0,
     seo_title: 'SEO title',
@@ -42,8 +43,12 @@ const db = vi.hoisted(() => {
     ...overrides,
   });
 
-  const makeOfficial = (internal_id: number, official_tag: string | null) =>
-    makeList(internal_id, { user_id: 'other-id', official: true, official_tag });
+  const makeOfficial = (
+    internal_id: number,
+    official_tag: string | null,
+    official_category: string | null = null
+  ) =>
+    makeList(internal_id, { user_id: 'other-id', official: true, official_tag, official_category });
 
   const lists = [
     makeList(1, { visibleItemCount: 6 }),
@@ -57,6 +62,8 @@ const db = vi.hoisted(() => {
     makeOfficial(14, 'Stamps, Festival of Neggs'),
     makeOfficial(15, null),
     makeOfficial(16, ''),
+    makeOfficial(17, null, 'Dailies'),
+    makeOfficial(18, 'Dailies', 'Quests'),
   ];
 
   const makeItem = (list_id: number, item_iid: number, isHidden = false) => ({
@@ -90,9 +97,10 @@ const db = vi.hoisted(() => {
           users.find((user) => user.id === row.user_id),
           cond
         );
+      // the database collation is case-insensitive
+      if (typeof cond === 'string') return row[key]?.toLowerCase() === cond.toLowerCase();
       if (cond === null || typeof cond !== 'object') return row[key] === cond;
       if (cond.in) return cond.in.includes(row[key]);
-      // the database collation is case-insensitive
       if (cond.contains) return !!row[key]?.toLowerCase().includes(cond.contains.toLowerCase());
       throw new Error(`Unsupported filter on "${key}": ${JSON.stringify(cond)}`);
     });
@@ -268,18 +276,16 @@ describe.concurrent('List Service tests', () => {
       expect(both.map((list) => list.internal_id).sort()).toEqual([...expectedIds].sort());
     });
 
-    test('Uncategorized returns only lists without a tag', async () => {
-      const [lists, allLists] = await Promise.all([
-        listService.getOfficialListsCat('uncategorized', 3000),
-        listService.getUserLists({ username: 'official', limit: -1 }),
-      ]);
+    test('A category returns its lists and the ones that have it as a label', async () => {
+      const lists = await listService.getOfficialListsCat('dailies', 3000);
 
-      const untagged = allLists.filter((list) => list.officialTag.length === 0);
+      expect(lists.map((list) => list.internal_id)).toEqual([17, 18]);
+    });
 
-      expect(lists.length).toBe(untagged.length);
-      for (const list of lists) {
-        expect(list.officialTag).toEqual([]);
-      }
+    test('Uncategorized returns only lists without category and labels', async () => {
+      const lists = await listService.getOfficialListsCat('uncategorized', 3000);
+
+      expect(lists.map((list) => list.internal_id)).toEqual([15, 16]);
     });
   });
 

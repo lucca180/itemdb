@@ -510,8 +510,9 @@ model UserList {
 
   canBeLinked Boolean @default(false)
 
-  official_tag String?
-  listUserTag  String?
+  official_tag      String?
+  official_category String? @db.VarChar(100)
+  listUserTag       String?
 
   slug String?
 
@@ -536,6 +537,7 @@ model UserList {
 
   @@unique([slug, user_id])
   @@index([official_tag, official])
+  @@index([official_category, official])
   @@index([official, createdAt])
   @@index([user_id, visibility, createdAt])
   @@fulltext([name])

@@ -208,6 +208,7 @@ describe('POST /api/v1/lists/[username]/[list_id]', () => {
           name: 'My list',
           official: true,
           officialTag: 'events',
+          officialCategory: 'Events',
           seriesType: 'listDates',
           seriesStart: '2026-01-01',
         }
@@ -220,6 +221,7 @@ describe('POST /api/v1/lists/[username]/[list_id]', () => {
     expect(data.name).toBe('My list');
     expect(data.official).toBeUndefined();
     expect(data.official_tag).toBeUndefined();
+    expect(data.official_category).toBeUndefined();
     expect(data).not.toHaveProperty('seriesType');
     expect(data).not.toHaveProperty('seriesStart');
     // `official: true` from the body is ignored, so the slug is not moved to the official namespace
@@ -245,6 +247,44 @@ describe('POST /api/v1/lists/[username]/[list_id]', () => {
     const { data } = prismaMock.userList.update.mock.calls[0][0];
     expect(data.description).toBe('new');
     expect(data.official_tag).toBe('events');
+  });
+
+  test('admins set the category, and the labels are cleaned up', async () => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findUnique.mockResolvedValue(officialList);
+    const res = mockRes();
+
+    await listHandle(
+      req(
+        'POST',
+        { username: 'official', list_id: '10' },
+        { officialCategory: 'Quests', officialTag: ' Quest Log, quests,Dailies , quest log,' }
+      ),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    const { data } = prismaMock.userList.update.mock.calls[0][0];
+    expect(data.official_category).toBe('Quests');
+    expect(data.official_tag).toBe('Quest Log,Dailies');
+  });
+
+  test.each([
+    ['an unknown category', officialList, { officialCategory: 'Mall' }],
+    ['no category on an official list', officialList, { officialCategory: null }],
+    ['a list made official without a category', personalList, { official: true }],
+  ])('rejects %s', async (_, list, body) => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findUnique.mockResolvedValue(list);
+    const res = mockRes();
+
+    await listHandle(
+      req('POST', { username: 'official', list_id: String(list.internal_id) }, body),
+      res
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(prismaMock.userList.update).not.toHaveBeenCalled();
   });
 });
 
@@ -355,6 +395,27 @@ describe('POST /api/v1/lists/[username]', () => {
         }),
       })
     );
+  });
+
+  test('official lists need a valid category', async () => {
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findMany.mockResolvedValue([]);
+    prismaMock.userList.create.mockResolvedValue(officialList);
+    const create = async (extra: Record<string, unknown>) => {
+      const res = mockRes();
+      const body = { name: 'Event Prizes', purpose: 'none', visibility: 'public', official: true };
+      await listsHandle(req('POST', { username: 'admin' }, { ...body, ...extra }), res);
+      return res.statusCode;
+    };
+
+    expect(await create({})).toBe(400);
+    expect(await create({ officialCategory: 'Mall' })).toBe(400);
+    expect(prismaMock.userList.create).not.toHaveBeenCalled();
+
+    expect(await create({ officialCategory: 'Events', officialTag: 'Neopies,events' })).toBe(200);
+    const { data } = prismaMock.userList.create.mock.calls[0][0];
+    expect(data.official_category).toBe('Events');
+    expect(data.official_tag).toBe('Neopies');
   });
 });
 

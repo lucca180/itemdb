@@ -357,7 +357,7 @@ export async function NeopiesCard({ children }: { children: ReactNode }) {
       h={50}
       w={50}
       image="https://images.neopets.com/faq/neopie_80x80.png"
-      viewAllLink="/lists/official?cat=Neopies%202026"
+      viewAllLink="/lists/official?cat=Neopies"
       title={'Neopies 2026'}
       isSmall
       utm_content="neopies-lists"

@@ -16,6 +16,7 @@ import {
   resolveCategory,
   resolveSections,
 } from '@app/[locale]/lists/official/_categories/resolve';
+import { getOfficialListPage } from '@app/[locale]/lists/official/_categories/listPage';
 import type { OfficialCategoryConfig } from '@app/[locale]/lists/official/_categories/types';
 
 const findMany = vi.hoisted(() => vi.fn());
@@ -39,6 +40,7 @@ const baseConfig: Omit<OfficialCategoryConfig, 'layout'> = {
   slug: 'test',
   name: 'Test',
   tags: ['test'],
+  listCategory: 'Other',
   color: '#000000',
   image: 'https://example.com/x.png',
   description: 'Test',
@@ -80,8 +82,8 @@ describe('official category registry', () => {
     expect(getOfficialCategory('Quest-Log')?.slug).toBe('quest-log');
     expect(getOfficialCategory('weekly-quest-prize')).toBeNull();
     expect(getOfficialCategoryByTag('Quest Log')?.slug).toBe('quest-log');
-    expect(getOfficialCategoryByTag('Festival of Neggs 2026')?.slug).toBe('festival-of-neggs');
-    expect(getOfficialCategoryByTag('Neopies 2026')).toBeNull();
+    expect(getOfficialCategoryByTag('festival of neggs')?.slug).toBe('festival-of-neggs');
+    expect(getOfficialCategoryByTag('Neopies')).toBeNull();
   });
 });
 
@@ -310,6 +312,49 @@ describe('resolveCategory — groups fallback', () => {
     if (resolved.type !== 'groups') throw new Error('expected groups');
     expect(slugsOf(resolved.groups[0].lists)).toEqual(['a', 'c']);
     expect(slugsOf(resolved.other)).toEqual(['b', 'd']);
+  });
+
+  it('splits the Dailies page by the category of each list, with retired pools archived', () => {
+    const resolved = resolveCategory(getOfficialCategory('dailies')!, [
+      list('daily', { officialCategory: 'Dailies' }),
+      list('quest', { officialCategory: 'Quests', officialTag: ['Dailies'] }),
+      list('place', { officialCategory: 'Places', officialTag: ['Dailies'] }),
+      list('nc-daily', { officialCategory: 'NC Mall', officialTag: ['Dailies'] }),
+      list('old-pool', { officialCategory: 'Dailies', officialTag: ['Retired Pools'] }),
+      list('old-label', { officialCategory: 'Quests', officialTag: ['Dailies', 'Retired'] }),
+    ]);
+    if (resolved.type !== 'groups') throw new Error('expected groups');
+
+    expect(resolved.groups.map((group) => [group.title, slugsOf(group.lists)])).toEqual([
+      ['Dailies', ['daily']],
+      ['Quests', ['quest']],
+      ['Places', ['place']],
+    ]);
+    expect(slugsOf(resolved.other)).toEqual(['nc-daily']);
+    expect(slugsOf(resolved.archive)).toEqual(['old-pool', 'old-label']);
+  });
+});
+
+describe('getOfficialListPage', () => {
+  const page = (officialCategory: string | null, ...officialTag: string[]) =>
+    getOfficialListPage({ officialCategory, officialTag })?.href ?? null;
+
+  it('uses the only guide page or hub of the list category', () => {
+    expect(page('Dailies')).toBe('/lists/official/dailies');
+    expect(page('Quests', 'Dailies', 'Quest Log')).toBe('/lists/official/quest-log');
+    expect(page('Events', 'NC Event', 'Altador Cup')).toBe('/lists/official/altador-cup');
+    expect(page('Plots', 'The Void Within')).toBe('/hub/the-void-within');
+  });
+
+  it('falls back to the category when no page, or more than one, fits', () => {
+    expect(page('NC Mall', 'Altador Cup')).toBe('/lists/official?cat=NC%20Mall');
+    expect(page('Events', 'Altador Cup', 'Faerie Festival')).toBe('/lists/official?cat=Events');
+  });
+
+  it('follows the first label while the list has no category', () => {
+    expect(page(null, 'Stamps')).toBe('/lists/official/stamps');
+    expect(page(null, 'Contests')).toBe('/lists/official?cat=Contests');
+    expect(page(null)).toBeNull();
   });
 });
 

@@ -1,4 +1,8 @@
-# Official list categories
+# Official list guide pages
+
+Not the same as the list **category**. Every official list has one category (`official_category`,
+from the closed list in `utils/list/officialTaxonomy.ts`) and any number of labels (`official_tag`,
+created by admins, in no particular order). The pages here gather lists by category or label.
 
 Config-driven category pages at `/lists/official/<slug>`. Each category is a TS config in this folder;
 content rarely changes, so there is no CMS. Copy (kicker, tagline, intro, FAQ, titles, labels) is
@@ -11,11 +15,12 @@ _categories/
   types.ts      # OfficialCategoryConfig, ListMatch, layouts, sections
   resolve.ts    # resolveCategory(config, lists), resolveSections(config), listLabels
   index.ts      # registry, getOfficialCategory(slug), getOfficialCategoryByTag(tag), reserved slugs
+  listPage.ts   # getOfficialListPage(list): parent page of a list, for its breadcrumb
   quest-log.ts  # layout 'tracks'
   events.ts     # Festival of Neggs, Altador Cup, Birthday, Winter Starlight Celebration — layout 'editions'
-  fallback.ts   # Dailies — no curation yet ("All lists")
+  fallback.ts   # Dailies — layout 'groups', one per list category (Dailies, Quests, Places)
   stamps.ts     # Stamp Album — layout 'groups' + album split (see below)
-  battledome.ts # Battledome — layout 'groups' (arenas by tag "Arena" + Premium featured)
+  battledome.ts # Battledome — layout 'groups' (arenas by label "Arena" + Premium featured)
 ../_components/
   OfficialCategoryPage.tsx    # server: route helpers, data, metadata, FAQPage JSON-LD
   OfficialCategoryClient.tsx  # UI
@@ -38,18 +43,22 @@ that makes `/lists/official` hit `official/page.tsx`).
   official list a category slug or a `RESERVED_OFFICIAL_SLUGS` entry (it appends `-2`).
 - Before adding a category, check the database (read-only) for an official list already using
   that slug and rename it.
-- `/lists/official/cat/<slug>` 308-redirects to the new URL. `/lists/official?cat=<tag>` is unchanged
-  and still used for loose tags (event cards, tools).
+- `/lists/official/cat/<slug>` 308-redirects to the new URL. `/lists/official?cat=<name>` opens
+  the hub filtered by a category or label (`parseCatParam` also knows the renamed tags).
 
 ## Config
 
-- `tags`: `official_tag` values (case-insensitive) loaded for the page. A tag belongs to one category.
-- `lists?: ListMatch`: extra official lists by slug, for lists that don't have the category tag
-  yet (e.g. Birthday Map on Birthday Celebration). Their breadcrumbs still follow their first tag.
-- `ListMatch`: exact `slugs`, `slugPrefix` (string or array) and/or `tags` (any `official_tag`, so a
-  secondary tag like the "Arena" in "Battledome, Arena" works), all case-insensitive. Keep the
-  category tag first: list breadcrumbs follow the first tag.
-- `archive?: ListMatch`: forced into the collapsed archive regardless of layout.
+- `tags`: lists with any of these as category or label (case-insensitive) load on the page. A name
+  belongs to one page.
+- `listCategory`: list category this page belongs to. A list's breadcrumb points to a page only when
+  it is the only one that belongs to the list's category; otherwise it goes to
+  `/lists/official?cat=<category>`.
+- `lists?: ListMatch`: extra official lists by slug, for lists without the page's label (e.g. older
+  Stocking Stufftacular lists on Winter Starlight Celebration).
+- `ListMatch`: exact `slugs`, `slugPrefix` (string or array), `tags` (category or any label) and/or
+  `listCategory` (the list's own category only), all case-insensitive except the last.
+- `archive?: ListMatch`: forced into the collapsed archive regardless of layout (e.g. the
+  "Retired Pools" label: a prize pool that was replaced by another one).
 - `layout`:
   - **`tracks`**: current list(s) + history per track (e.g. Quest Log weekly / daily / NeoPass).
     `history.title` / `.description` are used as written (fallback `"<title> · past pools"`);
@@ -94,5 +103,4 @@ same as the list page (NC left out). Album chips show the avatar as cover, the c
 ## Not done yet
 
 - `/lists/official/<category>/<year>` edition pages.
-- Curated layout for Dailies.
 - Dates on past edition rows.

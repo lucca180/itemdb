@@ -23,6 +23,7 @@ import {
 import {
   UNFINISHED_ALBUM_IMAGE,
   getStampGoalData,
+  isStampAlbum,
   stampAlbumTitle,
   type StampGoalData,
 } from '@utils/goalCounter/stampGoalData';
@@ -216,6 +217,13 @@ describe('getStampGoalData', () => {
     expect(data!.ownedMask).toBe(0);
     expect(data!.avatarImage).toBe('https://x.test/a.gif');
     expect(prismaMock.listItems.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['Premium, stamps', true],
+    ['Stamps Guide', false],
+  ])('album labeled "%s": %s', (official_tag, expected) => {
+    expect(isStampAlbum({ official: true, official_tag, slug: 'album' })).toBe(expected);
   });
 
   test('returns null when the list is not linked to a stamp album', async () => {

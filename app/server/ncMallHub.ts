@@ -10,6 +10,7 @@ import { getWearableData } from '@pages/api/v1/items/[id_name]/wearable';
 import { listItemsTag } from '@utils/appCacheTags';
 import { DYEWORKS_CURRENT_LIST_ID } from '@utils/dyeworks/sync';
 import { getListLink } from '@utils/list/listLink';
+import { isNcOfficialList } from '@utils/list/officialTaxonomy';
 import type { ItemV2For, UserList, WearableData } from '@types';
 
 /** Official list: NC Collectible (`nc-collectible`). */
@@ -64,27 +65,13 @@ function hasMallSaleBegin(item: ItemV2For<'card'>): boolean {
   return item.price?.type === 'ncMall' && !!item.price.saleBegin;
 }
 
-export function hasNcMallOfficialTag(list: Pick<UserList, 'officialTag'>): boolean {
-  return list.officialTag.some((tag) => tag.toLowerCase() === 'nc mall');
-}
-
-export function hasRetiredOfficialTag(list: Pick<UserList, 'officialTag'>): boolean {
-  return list.officialTag.some((tag) => tag.toLowerCase() === 'retired');
-}
-
-/** Third official tag after comma-split (e.g. "NC Mall, Event, Wonderclaw" → "Wonderclaw"). */
-export function mallEventCategoryTag(list: Pick<UserList, 'officialTag'>): string | null {
-  const tag = list.officialTag[2]?.trim();
-  return tag || null;
-}
-
 function pickOfficialList(lists: UserList[]): UserList | null {
   const official = filterOfficialLists(lists).filter(
     (list) => list.visibility === 'public' && !list.officialTag.includes('Avatar')
   );
   if (official.length === 0) return null;
 
-  const ncMall = official.find(hasNcMallOfficialTag);
+  const ncMall = official.find(isNcOfficialList);
   if (ncMall) return ncMall;
 
   return official.find((list) => list.coverURL) ?? official[0];
@@ -554,9 +541,7 @@ export function getMallLeaving() {
 }
 
 export function filterActiveMallEvents(lists: UserList[], now: number): UserList[] {
-  return lists.filter(
-    (list) => hasNcMallOfficialTag(list) && !hasRetiredOfficialTag(list) && isEventActive(list, now)
-  );
+  return lists.filter((list) => isNcOfficialList(list) && isEventActive(list, now));
 }
 
 function listDateMs(value: string | null | undefined, empty: number): number {
@@ -592,7 +577,7 @@ async function loadMallEvents(): Promise<UserList[] | null> {
 
   const now = await getCachedNow();
   const listService = ListService.init();
-  const tagged = await listService.getOfficialListsCat('nc mall', EVENTS_FETCH_LIMIT);
+  const tagged = await listService.getOfficialListsCat('nc mall,nc event', EVENTS_FETCH_LIMIT);
   const active = sortMallEvents(filterActiveMallEvents(tagged, now)).slice(0, EVENTS_LIMIT);
   return active.length > 0 ? active : null;
 }

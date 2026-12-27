@@ -191,7 +191,9 @@ const CreateListModalDialog = ({
     !!initialList &&
     list.seriesType === 'listDates' &&
     (!isSeriesDateInputValid(list.seriesStart) || !isSeriesDateInputValid(list.seriesEnd));
-  const canSave = !!(list.name ?? '').trim() && !nameInvalid && !colorInvalid && !hasInvalidDates;
+  const missingCategory = !!user?.isAdmin && !!list.official && !list.officialCategory;
+  const officialInvalid = hasInvalidDates || missingCategory;
+  const canSave = !!(list.name ?? '').trim() && !nameInvalid && !colorInvalid && !officialInvalid;
 
   const saveChanges = async () => {
     if (!user || isLocked) return;
@@ -213,11 +215,8 @@ const CreateListModalDialog = ({
       purpose: list.purpose,
       colorHex,
       official: user.isAdmin ? list.official : undefined,
-      officialTag: user.isAdmin
-        ? Array.isArray(list.officialTag)
-          ? list.officialTag.join(',')
-          : list.officialTag
-        : undefined,
+      officialCategory: user.isAdmin ? list.officialCategory : undefined,
+      officialTag: user.isAdmin ? list.officialTag?.join(',') : undefined,
       sortInfo: {
         sortBy: list.sortBy,
         sortDir: list.sortDir,
@@ -383,12 +382,12 @@ const CreateListModalDialog = ({
                       {user?.isAdmin && (
                         <Tabs.Trigger value="official">
                           <LuShield size={13} /> {t('Lists.edit-modal-tab-official')}
-                          {(list.official || hasInvalidDates) && (
+                          {(list.official || officialInvalid) && (
                             <Box
                               w="6px"
                               h="6px"
                               borderRadius="full"
-                              bg={hasInvalidDates ? 'red.400' : 'blue.400'}
+                              bg={officialInvalid ? 'red.400' : 'blue.400'}
                               ml={0.5}
                             />
                           )}

@@ -664,6 +664,7 @@ async function exportDevSeed(): Promise<DevSeedFixture> {
               lastSync: true,
               canBeLinked: true,
               official_tag: true,
+              official_category: true,
               listUserTag: true,
               slug: true,
               seriesType: true,

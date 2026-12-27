@@ -293,6 +293,9 @@ export type UserList = {
   itemInfo?: ListItemInfo[];
   itemCount: number | null;
 
+  /** One of `OFFICIAL_LIST_CATEGORIES`; null on personal lists and official lists not classified yet. */
+  officialCategory: string | null;
+  /** Labels, in no particular order. */
   officialTag: string[];
   userTag: string | null;
 

@@ -8,6 +8,7 @@ import { slugify } from '../../../../../utils/utils';
 import { ListService } from '@services/ListService';
 import { userListsTag } from '@utils/appCacheTags';
 import { isListColorValid } from '@utils/list/listContexts';
+import { formatOfficialLabels, isOfficialListCategory } from '@utils/list/officialTaxonomy';
 import { getRandomName } from '@utils/randomName';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { logOfficialListAction } from '@services/OfficialListLogService';
@@ -70,6 +71,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     colorHex,
     official,
     officialTag,
+    officialCategory,
     sortInfo,
     canBeLinked,
     listUserTag,
@@ -112,6 +114,13 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
     // official-only fields are admin-only
     const isOfficial = !!user.isAdmin && !!official;
+
+    if (user.isAdmin && officialCategory && !isOfficialListCategory(officialCategory))
+      return res.status(400).json({ error: 'Invalid officialCategory' });
+
+    if (isOfficial && !officialCategory)
+      return res.status(400).json({ error: 'Official lists need an officialCategory' });
+
     const slug = await createListSlug(listName, user.id, isOfficial);
 
     const list = await prisma.userList.create({
@@ -121,7 +130,10 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
         cover_url: coverURL,
         colorHex: colorHexVar,
         official: user.isAdmin ? official : undefined,
-        official_tag: user.isAdmin ? officialTag : undefined,
+        official_category: (user.isAdmin && officialCategory) || undefined,
+        official_tag: user.isAdmin
+          ? formatOfficialLabels(officialTag, officialCategory)
+          : undefined,
         sortBy: sortInfo?.sortBy || undefined,
         sortDir: sortInfo?.sortDir || undefined,
         canBeLinked: canBeLinked ?? true, // create as true by default

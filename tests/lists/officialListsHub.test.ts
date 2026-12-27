@@ -6,19 +6,23 @@ import {
   type FeaturedEventConfig,
 } from '@app/[locale]/lists/official/_categories/featuredEvent';
 import {
-  buildFamilyTagGroups,
   buildOfficialSearchIndex,
-  countListsInCategory,
+  countCategories,
+  countLabels,
   EVERGREEN_GUIDES,
   EVENT_GUIDES,
+  filterListsForCategory,
   getSecondaryActiveEvents,
-  matchesOfficialTag,
-  primaryTagOf,
+  matchesOfficialName,
+  NO_FILTER,
+  parseCatParam,
+  POPULAR_FILTERS,
   resolveFeaturedEventFromLists,
   searchOfficialLists,
   sortOfficialLists,
-  UNCATEGORIZED_TAG,
+  UNCATEGORIZED,
 } from '@app/[locale]/lists/official/_components/officialListsData';
+import { OFFICIAL_LIST_CATEGORIES } from '@utils/list/officialTaxonomy';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
 
 let nextId = 1;
@@ -29,6 +33,7 @@ const makeList = (overrides: Partial<UserList> = {}): UserList =>
     description: null,
     slug: `list-${nextId}`,
     official: true,
+    officialCategory: null,
     officialTag: [],
     colorHex: '#4A5568',
     coverURL: null,
@@ -81,47 +86,55 @@ describe('featuredEvent', () => {
   });
 });
 
-describe('primaryTagOf, matchesOfficialTag & buildFamilyTagGroups', () => {
-  it('uses strictly officialTag[0] for primaryTagOf and matches any tag in matchesOfficialTag', () => {
-    const battledome = makeList({ officialTag: ['Battledome', 'Arena'] });
-    const uncategorized = makeList({ officialTag: [] });
+describe('category and label filters', () => {
+  const lists = [
+    makeList({ officialCategory: 'NC Mall', officialTag: ['Wonderclaw'] }),
+    makeList({ officialCategory: 'Games', officialTag: ['NC Mall', 'Wonderclaw'] }),
+    makeList({ officialCategory: 'Quests', officialTag: ['Dailies', 'Quest Log'] }),
+    makeList({ officialCategory: 'Dailies' }),
+    makeList(),
+  ];
 
-    expect(primaryTagOf(battledome)).toBe('Battledome');
-    expect(primaryTagOf(uncategorized)).toBe(UNCATEGORIZED_TAG);
-
-    expect(matchesOfficialTag(battledome, 'battledome')).toBe(true);
-    expect(matchesOfficialTag(battledome, 'Arena')).toBe(true);
-    expect(matchesOfficialTag(battledome, 'Stamps')).toBe(false);
-    expect(matchesOfficialTag(uncategorized, UNCATEGORIZED_TAG)).toBe(true);
-    expect(matchesOfficialTag(battledome, UNCATEGORIZED_TAG)).toBe(false);
+  it('counts categories in their fixed order, labels included, and skips the empty ones', () => {
+    expect(countCategories(lists).map(({ name, count }) => [name, count])).toEqual([
+      ['Quests', 1],
+      ['Dailies', 2],
+      ['Games', 1],
+      ['NC Mall', 2],
+      [UNCATEGORIZED, 1],
+    ]);
   });
 
-  it('lists only primary tags as menu options while counting all lists matching each tag', () => {
-    const lists = [
-      makeList({ officialTag: ['Battledome', 'Arena'] }),
-      makeList({ officialTag: ['NC Mall'] }),
-      makeList({ officialTag: ['Wonderclaw', 'NC Mall'] }),
-      makeList({ officialTag: ['Dailies', 'Winter Starlight Celebration'] }),
-      makeList({ officialTag: ['Brand New Tag'] }),
-      makeList({ officialTag: [] }),
-    ];
+  it('counts labels from the most used, without the open category', () => {
+    expect(countLabels(lists)[0]).toEqual({ name: 'Wonderclaw', count: 2 });
+    const mall = lists.filter((list) => matchesOfficialName(list, 'NC Mall'));
+    expect(countLabels(mall, 'NC Mall')).toEqual([{ name: 'Wonderclaw', count: 2 }]);
+  });
 
-    const groups = buildFamilyTagGroups(lists);
-    const allTags = Object.values(groups)
-      .flat()
-      .map((g) => g.tag);
+  it('reads ?cat= as a category or a label, in any casing', () => {
+    expect(parseCatParam('nc mall', lists)).toEqual({ ...NO_FILTER, category: 'NC Mall' });
+    expect(parseCatParam('quest log', lists)).toEqual({ ...NO_FILTER, label: 'Quest Log' });
+    expect(parseCatParam('Unknown', lists)).toEqual({ ...NO_FILTER, label: 'Unknown' });
+    expect(parseCatParam('uncategorized', lists)).toEqual({
+      ...NO_FILTER,
+      category: UNCATEGORIZED,
+    });
+    for (const empty of [undefined, '', 'All']) expect(parseCatParam(empty, lists)).toBe(NO_FILTER);
+  });
 
-    // Secondary-only tags (`Arena`, `Winter Starlight Celebration`) stay out of the menu.
-    expect(allTags).not.toContain('Arena');
-    expect(allTags).not.toContain('Winter Starlight Celebration');
+  it('keeps links to renamed tags working, before and after the lists change', () => {
+    const before = [makeList({ officialTag: ['Altador Cup 2026'] })];
+    const after = [makeList({ officialCategory: 'Events', officialTag: ['Altador Cup'] })];
 
-    expect(groups.daily.map((g) => g.tag)).toEqual(['Dailies', 'Battledome']);
-    expect(groups.events).toEqual([]);
-    expect(groups.nc.map((g) => [g.tag, g.count])).toEqual([
-      ['NC Mall', 2],
-      ['Wonderclaw', 1],
-    ]);
-    expect(groups.other.map((g) => g.tag)).toEqual([UNCATEGORIZED_TAG, 'Brand New Tag']);
+    expect(parseCatParam('Altador Cup 2026', before).label).toBe('Altador Cup 2026');
+    expect(parseCatParam('Altador Cup 2026', after).label).toBe('Altador Cup');
+    expect(parseCatParam('Other Events', after).category).toBe('Events');
+  });
+
+  it('has popular filters whose category exists', () => {
+    for (const { filter } of POPULAR_FILTERS) {
+      expect(OFFICIAL_LIST_CATEGORIES).toContain(filter.category);
+    }
   });
 });
 
@@ -199,6 +212,7 @@ describe('getSecondaryActiveEvents', () => {
     const flagship = makeList({
       internal_id: 100,
       name: 'Flagship List',
+      officialCategory: 'Events',
       officialTag: ['Advent Calendar'],
       seriesStart: '2026-12-01T00:00:00.000Z',
       seriesEnd: '2026-12-31T00:00:00.000Z',
@@ -206,6 +220,7 @@ describe('getSecondaryActiveEvents', () => {
     const dacardia = makeList({
       internal_id: 101,
       name: 'Tales of Dacardia Dec',
+      officialCategory: 'Games',
       officialTag: ['Tales of Dacardia'],
       seriesStart: '2026-12-16T00:00:00.000Z',
       seriesEnd: '2027-01-03T00:00:00.000Z',
@@ -213,6 +228,7 @@ describe('getSecondaryActiveEvents', () => {
     const noEnd = makeList({
       internal_id: 102,
       name: 'No End Event',
+      officialCategory: 'Plots',
       officialTag: ['Faerie Fragments'],
       seriesStart: '2026-12-17T00:00:00.000Z',
       seriesEnd: null,
@@ -220,6 +236,7 @@ describe('getSecondaryActiveEvents', () => {
     const endedYesterday = makeList({
       internal_id: 103,
       name: 'Ended Yesterday',
+      officialCategory: 'Games',
       officialTag: ['Tales of Dacardia'],
       seriesStart: '2026-12-01T00:00:00.000Z',
       seriesEnd: '2026-12-24T00:00:00.000Z',
@@ -227,6 +244,7 @@ describe('getSecondaryActiveEvents', () => {
     const prizeShopYearLong = makeList({
       internal_id: 104,
       name: 'Year-long Prize Shop',
+      officialCategory: 'Events',
       officialTag: ['Faerie Festival'],
       seriesStart: '2026-09-20T00:00:00.000Z',
       seriesEnd: '2027-09-20T00:00:00.000Z',
@@ -234,6 +252,7 @@ describe('getSecondaryActiveEvents', () => {
     const questLogPool = makeList({
       internal_id: 105,
       name: 'Weekly Pool',
+      officialCategory: 'Quests',
       officialTag: ['Quest Log'],
       seriesStart: '2026-12-01T00:00:00.000Z',
       seriesEnd: '2027-01-15T00:00:00.000Z',
@@ -301,6 +320,6 @@ describe('guide splits', () => {
       makeList({ slug: 'unrelated', officialTag: ['Stamps'] }),
     ];
 
-    expect(countListsInCategory(lists, winter!)).toBe(3);
+    expect(filterListsForCategory(lists, winter!)).toHaveLength(3);
   });
 });

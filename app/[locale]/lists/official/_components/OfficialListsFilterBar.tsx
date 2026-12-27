@@ -19,6 +19,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import {
   LuCheck,
   LuChevronDown,
+  LuLayers,
   LuLayoutGrid,
   LuList,
   LuRotateCcw,
@@ -27,38 +28,27 @@ import {
   LuX,
 } from 'react-icons/lu';
 import {
-  familyOfTag,
-  OFFICIAL_FAMILIES,
-  POPULAR_CATEGORY_CHIPS,
-  UNCATEGORIZED_TAG,
-  type OfficialFamilyId,
+  NO_FILTER,
+  POPULAR_FILTERS,
+  UNCATEGORIZED,
+  type NameCount,
+  type OfficialFilter,
   type OfficialSortKey,
-  type PrimaryTagGroup,
 } from './officialListsData';
 
 export type OfficialViewMode = 'cards' | 'compact';
 
-export type OfficialFilterState = {
-  familyId: OfficialFamilyId | 'all';
-  selectedTag: string | null;
-  onlyCurrent: boolean;
-  sort: OfficialSortKey;
-  view: OfficialViewMode;
-};
+export type OfficialFilterSource = 'popover' | 'chip' | 'categories-tab';
 
 export type OfficialFilterActions = {
-  selectAll: () => void;
-  selectCurrent: () => void;
-  selectFamily: (id: OfficialFamilyId, source: 'popover' | 'categories-tab') => void;
-  selectTag: (
-    familyId: OfficialFamilyId,
-    tag: string | null,
-    source: 'popover' | 'chip' | 'categories-tab'
-  ) => void;
+  apply: (filter: OfficialFilter, source: OfficialFilterSource) => void;
   setSort: (sort: OfficialSortKey) => void;
   setView: (view: OfficialViewMode) => void;
-  resetAll: () => void;
+  reset: () => void;
 };
+
+/** Most used labels of the current lists shown as chips. */
+const LABEL_CHIPS = 6;
 
 const triggerStyles = {
   size: 'sm' as const,
@@ -66,63 +56,51 @@ const triggerStyles = {
   borderColor: 'whiteAlpha.200',
   bg: 'whiteAlpha.50',
   _hover: { bg: 'whiteAlpha.200' },
+  justifyContent: 'space-between',
   minW: 0,
+  px: { base: 2.5, sm: 3 },
 };
 
-/** Explicit static translation map for `itemdb-intl` tree-shaking. */
-export function useFamilyLabel() {
+/** Categories and labels are Neopets names, so only "Uncategorized" is translated. */
+export function useOfficialNameLabel() {
   const t = useTranslations();
-  const labels: Record<OfficialFamilyId, string> = {
-    events: t('Lists.officialHub-family-events'),
-    daily: t('Lists.officialHub-family-daily'),
-    collections: t('Lists.officialHub-family-collections'),
-    games: t('Lists.officialHub-family-games'),
-    nc: t('Lists.officialHub-family-nc'),
-    other: t('Lists.officialHub-family-other'),
-  };
-  return (id: OfficialFamilyId) => labels[id];
+  const uncategorized = t('Lists.officialHub-uncategorized');
+  return (name: string) => (name === UNCATEGORIZED ? uncategorized : name);
 }
 
-export function useTagDisplayLabel() {
-  const t = useTranslations();
-  const uncat = t('Lists.officialHub-uncategorized');
-  return (tag: string) => (tag === UNCATEGORIZED_TAG ? uncat : tag);
-}
-
-/** Searchable Popover category picker (grouped by 6 families, no dots, no guide badges). */
-function SearchableCategoryPopover({
-  state,
-  actions,
-  familyGroups,
-  totalLists,
-  currentActiveCount,
+/** Searchable popover for one flat list of options (categories or labels). */
+function OptionPicker({
+  icon,
+  title,
+  searchLabel,
+  value,
+  total,
+  options,
+  extra,
+  onSelect,
 }: {
-  state: OfficialFilterState;
-  actions: OfficialFilterActions;
-  familyGroups: Record<OfficialFamilyId, PrimaryTagGroup[]>;
-  totalLists: number;
-  currentActiveCount: number;
+  icon: React.ElementType;
+  title: string;
+  searchLabel: string;
+  value: string | null;
+  total: number;
+  options: NameCount[];
+  /** Option outside the list, right below "All". */
+  extra?: NameCount & { onSelect: () => void };
+  onSelect: (name: string | null) => void;
 }) {
   const t = useTranslations();
-  const familyLabel = useFamilyLabel();
-  const tagLabel = useTagDisplayLabel();
+  const nameLabel = useOfficialNameLabel();
   const [open, setOpen] = useState(false);
-  const [catQuery, setCatQuery] = useState('');
-  const q = catQuery.trim().toLowerCase();
-
-  const currentActive = state.onlyCurrent || state.selectedTag !== null || state.familyId !== 'all';
-  const currentLabel = state.onlyCurrent
-    ? t('Lists.officialHub-happening-now')
-    : state.selectedTag
-      ? tagLabel(state.selectedTag)
-      : state.familyId !== 'all'
-        ? familyLabel(state.familyId)
-        : t('Lists.officialHub-category-all');
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = options.filter((o) => nameLabel(o.name).toLowerCase().includes(q));
+  const all = t('Lists.officialHub-category-all');
 
   const closeAnd = (fn: () => void) => {
     fn();
     setOpen(false);
-    setCatQuery('');
+    setQuery('');
   };
 
   return (
@@ -130,37 +108,30 @@ function SearchableCategoryPopover({
       open={open}
       onOpenChange={(e) => {
         setOpen(e.open);
-        if (!e.open) setCatQuery('');
+        if (!e.open) setQuery('');
       }}
       positioning={{ placement: 'bottom-start' }}
     >
       <Popover.Trigger asChild>
         <Button
           {...triggerStyles}
-          flex={{ base: '1', sm: '0 0 auto' }}
-          justifyContent="space-between"
-          borderColor={currentActive ? 'blue.400' : 'whiteAlpha.200'}
-          bg={currentActive ? 'rgba(66, 153, 225, 0.14)' : 'whiteAlpha.50'}
-          px={{ base: 2.5, sm: 3 }}
-          maxW={{ sm: '250px' }}
+          flex={{ base: '1', md: '0 1 auto' }}
+          maxW={{ md: '270px' }}
+          borderColor={value ? 'blue.400' : 'whiteAlpha.200'}
+          bg={value ? 'rgba(66, 153, 225, 0.14)' : 'whiteAlpha.50'}
         >
           <HStack gap={1.5} minW={0}>
-            <Icon
-              as={LuTag}
-              boxSize={3.5}
-              color={currentActive ? 'blue.300' : 'gray.400'}
-              flexShrink={0}
-            />
+            <Icon as={icon} boxSize={3.5} color={value ? 'blue.300' : 'gray.400'} flexShrink={0} />
             <Text
               as="span"
               color="gray.400"
               fontWeight="normal"
-              display={{ base: 'none', sm: 'inline' }}
+              display={{ base: value ? 'none' : 'inline', sm: 'inline' }}
             >
-              {t('Lists.officialHub-category-label')}
+              {title}
             </Text>
-            <Text as="span" truncate>
-              {currentLabel}
+            <Text as="span" truncate display={{ base: value ? 'inline' : 'none', sm: 'inline' }}>
+              {value ? nameLabel(value) : all}
             </Text>
           </HStack>
           <Icon as={LuChevronDown} boxSize={3.5} color="whiteAlpha.700" flexShrink={0} />
@@ -171,20 +142,20 @@ function SearchableCategoryPopover({
           <Popover.Content
             bg="gray.800"
             borderColor="whiteAlpha.200"
-            w={{ base: 'calc(100vw - 32px)', sm: '310px' }}
-            maxW="310px"
+            w={{ base: 'calc(100vw - 32px)', sm: '290px' }}
+            maxW="290px"
             p={0}
           >
             <Box p={2.5} borderBottomWidth="1px" borderColor="whiteAlpha.150">
               <InputGroup
                 startElement={<LuSearch size={13} />}
                 endElement={
-                  catQuery ? (
+                  query ? (
                     <Button
                       size="2xs"
                       variant="ghost"
                       aria-label={t('Lists.officialHub-clear')}
-                      onClick={() => setCatQuery('')}
+                      onClick={() => setQuery('')}
                     >
                       <LuX size={12} />
                     </Button>
@@ -193,93 +164,54 @@ function SearchableCategoryPopover({
               >
                 <Input
                   size="xs"
-                  value={catQuery}
-                  onChange={(e) => setCatQuery(e.target.value)}
-                  placeholder={t('Lists.officialHub-filter-categories')}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchLabel}
+                  aria-label={searchLabel}
                   bg="blackAlpha.400"
                   borderColor="whiteAlpha.200"
                 />
               </InputGroup>
             </Box>
-
-            <Box
+            <VStack
+              align="stretch"
+              gap={0.5}
               maxH={{ base: '240px', md: '340px' }}
               overflowY="auto"
               p={1.5}
               css={{ scrollbarWidth: 'thin', scrollbarColor: '#4A5568 transparent' }}
             >
               {!q && (
-                <VStack align="stretch" gap={0.5} mb={1.5}>
-                  <PopoverOption
-                    active={!currentActive}
-                    count={totalLists}
-                    onClick={() => closeAnd(() => actions.selectAll())}
-                  >
-                    {t('Lists.officialHub-category-all-full')}
-                  </PopoverOption>
-                  {currentActiveCount > 0 && (
-                    <PopoverOption
-                      active={state.onlyCurrent}
-                      count={currentActiveCount}
-                      onClick={() => closeAnd(() => actions.selectCurrent())}
-                    >
-                      {t('Lists.officialHub-happening-now')}
-                    </PopoverOption>
-                  )}
-                </VStack>
+                <OfficialNameOption
+                  name={all}
+                  count={total}
+                  active={!value}
+                  onClick={() => closeAnd(() => onSelect(null))}
+                />
               )}
-
-              {OFFICIAL_FAMILIES.map((f) => {
-                const title = familyLabel(f.id);
-                const familyMatch = !q || title.toLowerCase().includes(q);
-                const tags = (familyGroups[f.id] ?? []).filter(
-                  (entry) => familyMatch || tagLabel(entry.tag).toLowerCase().includes(q)
-                );
-                if (!tags.length) return null;
-
-                return (
-                  <Box key={f.id} mt={2}>
-                    <Flex justify="space-between" align="center" px={2} mb={1}>
-                      <Text
-                        fontSize="2xs"
-                        fontWeight="bold"
-                        textTransform="uppercase"
-                        letterSpacing="0.08em"
-                        color="whiteAlpha.500"
-                      >
-                        {title}
-                      </Text>
-                      {!q && (
-                        <Button
-                          size="2xs"
-                          variant="ghost"
-                          color="blue.300"
-                          h="20px"
-                          px={1.5}
-                          onClick={() => closeAnd(() => actions.selectFamily(f.id, 'popover'))}
-                        >
-                          {t('Lists.officialHub-all-in-family')}
-                        </Button>
-                      )}
-                    </Flex>
-                    <VStack align="stretch" gap={0.5}>
-                      {tags.map((entry) => (
-                        <PopoverOption
-                          key={entry.tag}
-                          active={state.selectedTag === entry.tag}
-                          count={entry.count}
-                          onClick={() =>
-                            closeAnd(() => actions.selectTag(f.id, entry.tag, 'popover'))
-                          }
-                        >
-                          {tagLabel(entry.tag)}
-                        </PopoverOption>
-                      ))}
-                    </VStack>
-                  </Box>
-                );
-              })}
-            </Box>
+              {!q && extra && (
+                <OfficialNameOption
+                  name={extra.name}
+                  count={extra.count}
+                  active={value === extra.name}
+                  onClick={() => closeAnd(extra.onSelect)}
+                />
+              )}
+              {shown.map((o) => (
+                <OfficialNameOption
+                  key={o.name}
+                  name={nameLabel(o.name)}
+                  count={o.count}
+                  active={value === o.name}
+                  onClick={() => closeAnd(() => onSelect(o.name))}
+                />
+              ))}
+              {!shown.length && (
+                <Text fontSize="xs" color="whiteAlpha.600" p={2}>
+                  {t('Lists.officialHub-no-options')}
+                </Text>
+              )}
+            </VStack>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>
@@ -287,17 +219,13 @@ function SearchableCategoryPopover({
   );
 }
 
-function PopoverOption({
-  active,
+/** Row with a category or label and its list count. */
+export function OfficialNameOption({
+  name,
   count,
+  active = false,
   onClick,
-  children,
-}: {
-  active: boolean;
-  count?: number;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+}: NameCount & { active?: boolean; onClick: () => void }) {
   const formatter = useFormatter();
   return (
     <Button
@@ -305,21 +233,20 @@ function PopoverOption({
       variant="ghost"
       justifyContent="space-between"
       px={2}
+      flexShrink={0}
       bg={active ? 'whiteAlpha.150' : undefined}
       _hover={{ bg: 'blackAlpha.300' }}
       onClick={onClick}
     >
       <HStack gap={2} minW={0}>
         <Text truncate fontWeight={active ? 'bold' : 'normal'}>
-          {children}
+          {name}
         </Text>
         {active && <Icon as={LuCheck} boxSize={3.5} color="blue.300" flexShrink={0} />}
       </HStack>
-      {count !== undefined && (
-        <Text fontSize="2xs" color="whiteAlpha.500" fontVariantNumeric="tabular-nums">
-          {formatter.number(count)}
-        </Text>
-      )}
+      <Text fontSize="2xs" color="whiteAlpha.500" fontVariantNumeric="tabular-nums">
+        {formatter.number(count)}
+      </Text>
     </Button>
   );
 }
@@ -343,12 +270,7 @@ function SortMenu({
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <Button
-          {...triggerStyles}
-          flex={{ base: '1', sm: '0 0 auto' }}
-          justifyContent="space-between"
-          px={{ base: 2.5, sm: 3 }}
-        >
+        <Button {...triggerStyles}>
           <HStack gap={1.5} minW={0}>
             <Text
               as="span"
@@ -431,119 +353,120 @@ export function OfficialViewModeToggle({
 }
 
 /**
- * Filter bar for the `All` tab:
- * - Desktop (`lg+`): 1 row — Searchable Category Popover + 4 popular chips + Sort + View toggle.
- * - Mobile (`base`): Row 1 = Category + Sort (50/50), Row 2 = single-line scrollable chips.
+ * Filter bar for the `All` tab: Category and Label pickers, sort and view, then a row of chips
+ * (popular filters while nothing is selected, else the most used labels of the current lists).
  */
 export function OfficialListsFilterBar({
-  state,
+  filter,
+  sort,
+  view,
   actions,
-  familyGroups,
+  categories,
+  labels,
   totalLists,
-  currentActiveCount,
+  poolCount,
+  currentCount,
 }: {
-  state: OfficialFilterState;
+  filter: OfficialFilter;
+  sort: OfficialSortKey;
+  view: OfficialViewMode;
   actions: OfficialFilterActions;
-  familyGroups: Record<OfficialFamilyId, PrimaryTagGroup[]>;
+  categories: NameCount[];
+  /** Labels among the lists of the selected category. */
+  labels: NameCount[];
   totalLists: number;
-  currentActiveCount: number;
+  /** Lists of the selected category, before the label filter. */
+  poolCount: number;
+  currentCount: number;
 }) {
   const t = useTranslations();
-  const hasFilter = state.onlyCurrent || state.selectedTag !== null || state.familyId !== 'all';
+  const formatter = useFormatter();
+  const { category, label, onlyCurrent } = filter;
+  const hasFilter = onlyCurrent || !!category || !!label;
+  const happeningNow = t('Lists.officialHub-happening-now');
 
-  // Lookup color/presence for the 4 popular chips from actual data.
-  const allGroups = Object.values(familyGroups).flat();
-  const findChip = (tag: string) =>
-    allGroups.find((g) => g.tag.toLowerCase() === tag.toLowerCase()) ?? null;
-
-  const togglePopularTag = (tag: string) => {
-    if (state.selectedTag?.toLowerCase() === tag.toLowerCase()) {
-      actions.resetAll();
-      return;
-    }
-    const famId = familyOfTag(tag);
-    actions.selectTag(famId, tag, 'chip');
-  };
-
-  const chips = (
-    <>
-      {POPULAR_CATEGORY_CHIPS.map((tag) => {
-        const entry = findChip(tag);
-        if (!entry) return null;
-        const active = state.selectedTag?.toLowerCase() === entry.tag.toLowerCase();
-        return (
-          <Button
-            key={entry.tag}
-            size="xs"
-            px={{ base: 2, sm: 2.5 }}
-            flexShrink={0}
-            variant={active ? 'solid' : 'subtle'}
-            colorPalette={active ? 'blue' : 'gray'}
-            onClick={() => togglePopularTag(entry.tag)}
-          >
-            <Box w="6px" h="6px" borderRadius="full" bg={entry.color} flexShrink={0} />
-            {entry.tag}
-          </Button>
-        );
-      })}
-      {hasFilter && (
-        <Button
-          size="xs"
-          px={2}
-          flexShrink={0}
-          variant="ghost"
-          color="blue.300"
-          onClick={actions.resetAll}
-        >
-          <LuRotateCcw /> {t('Lists.officialHub-clear')}
-        </Button>
-      )}
-    </>
-  );
+  // The selected label stays as a chip even when it is not among the most used ones.
+  const topLabels = labels.slice(0, LABEL_CHIPS);
+  const selected = labels.find((entry) => entry.name === label);
+  const labelChips =
+    selected && !topLabels.includes(selected) ? [selected, ...topLabels] : topLabels;
 
   return (
     <Flex direction="column" gap={2} minW={0} w="full">
-      <Flex justify="space-between" align="center" gap={2} minW={0} w="full">
-        <Flex align="center" gap={2} flex="1" minW={0}>
-          <SearchableCategoryPopover
-            state={state}
-            actions={actions}
-            familyGroups={familyGroups}
-            totalLists={totalLists}
-            currentActiveCount={currentActiveCount}
+      <Flex justify="space-between" gap={2} flexWrap="wrap" minW={0}>
+        <Flex gap={2} flex={{ base: '1 1 100%', md: '0 1 auto' }} minW={0}>
+          <OptionPicker
+            icon={LuLayers}
+            title={t('Lists.officialHub-category-label')}
+            searchLabel={t('Lists.officialHub-filter-categories')}
+            value={onlyCurrent ? happeningNow : category}
+            total={totalLists}
+            options={categories}
+            extra={
+              currentCount > 0
+                ? {
+                    name: happeningNow,
+                    count: currentCount,
+                    onSelect: () => actions.apply({ ...NO_FILTER, onlyCurrent: true }, 'popover'),
+                  }
+                : undefined
+            }
+            onSelect={(name) => actions.apply({ ...NO_FILTER, category: name }, 'popover')}
           />
-
-          <Box
-            display={{ base: 'none', lg: 'block' }}
-            w="1px"
-            h="20px"
-            bg="whiteAlpha.200"
-            flexShrink={0}
+          <OptionPicker
+            icon={LuTag}
+            title={t('Lists.officialHub-label-label')}
+            searchLabel={t('Lists.officialHub-filter-labels')}
+            value={label}
+            total={poolCount}
+            options={labels}
+            onSelect={(name) => actions.apply({ ...filter, label: name }, 'popover')}
           />
-
-          <HStack gap={1.5} display={{ base: 'none', lg: 'flex' }} flexWrap="wrap" minW={0}>
-            {chips}
-          </HStack>
         </Flex>
-
-        <Flex gap={1.5} flex={{ base: '1', sm: '0 0 auto' }} justify="flex-end" minW={0}>
-          <SortMenu sort={state.sort} onChange={actions.setSort} />
-          <Box display={{ base: 'none', sm: 'block' }}>
-            <OfficialViewModeToggle view={state.view} onChange={actions.setView} />
-          </Box>
-        </Flex>
+        <HStack gap={1.5} ml="auto">
+          <SortMenu sort={sort} onChange={actions.setSort} />
+          <OfficialViewModeToggle view={view} onChange={actions.setView} />
+        </HStack>
       </Flex>
 
-      <Flex
-        display={{ base: 'flex', lg: 'none' }}
-        gap={1}
-        align="center"
-        overflowX="auto"
-        w="full"
-        minW={0}
-        css={{ scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}
-      >
-        {chips}
+      <Flex gap={1.5} align="center" flexWrap="wrap">
+        {!hasFilter &&
+          POPULAR_FILTERS.map((popular) => (
+            <Button
+              key={popular.name}
+              size="xs"
+              variant="subtle"
+              onClick={() => actions.apply(popular.filter, 'chip')}
+            >
+              {popular.name}
+            </Button>
+          ))}
+        {hasFilter &&
+          labelChips.map((entry) => {
+            const active = label === entry.name;
+            return (
+              <Button
+                key={entry.name}
+                size="xs"
+                variant={active ? 'solid' : 'subtle'}
+                colorPalette={active ? 'blue' : 'gray'}
+                aria-pressed={active}
+                onClick={() =>
+                  actions.apply({ ...filter, label: active ? null : entry.name }, 'chip')
+                }
+              >
+                {entry.name}
+                <Text as="span" opacity={0.6} fontVariantNumeric="tabular-nums">
+                  {formatter.number(entry.count)}
+                </Text>
+              </Button>
+            );
+          })}
+        {hasFilter && (
+          <Button size="xs" variant="ghost" color="blue.300" onClick={actions.reset}>
+            <LuRotateCcw /> {t('Lists.officialHub-clear')}
+          </Button>
+        )}
       </Flex>
     </Flex>
   );

@@ -7,6 +7,7 @@ import { tz } from '@date-fns/tz';
 import type { DynamicListSource, ListItemInfo, User, UserList, UserListLite } from '@types';
 import type { ListItems, UserList as RawList, User as RawUser } from '@prisma/generated/client';
 import { getChecklistImportPage, isStampsList } from '@utils/list/checklistImportPage';
+import { hasOfficialName, officialNamesOf } from '@utils/list/officialTaxonomy';
 
 export type ListOwnerRef = RawUser | User | RequiredUserFields;
 
@@ -118,6 +119,7 @@ export const rawToList = (
     linkedListId: listRaw.linkedListId ?? null,
     canBeLinked: !!(listRaw.official || listRaw.canBeLinked),
 
+    officialCategory: listRaw.official_category ?? null,
     officialTag: splitOfficialTag(listRaw.official_tag),
     userTag: listRaw.listUserTag ?? null,
 
@@ -175,7 +177,13 @@ export const splitOfficialTag = (officialTag: string | null) =>
 export const parseOfficialTagQuery = (query: string) =>
   splitOfficialTag(query).map((tag) => tag.toLowerCase());
 
-/** True when the list has any of `tags` (from parseOfficialTagQuery); `'uncategorized'` matches untagged lists. */
-export const hasAnyOfficialTag = (list: Pick<UserList, 'officialTag'>, tags: string[]) =>
-  (tags.includes('uncategorized') && list.officialTag.length === 0) ||
-  list.officialTag.some((tag) => tags.includes(tag.toLowerCase()));
+/**
+ * True when any of `tags` (from parseOfficialTagQuery) is the category or a label of the list;
+ * `'uncategorized'` matches lists with neither.
+ */
+export const hasAnyOfficialTag = (
+  list: Pick<UserList, 'officialCategory' | 'officialTag'>,
+  tags: string[]
+) =>
+  (tags.includes('uncategorized') && officialNamesOf(list).length === 0) ||
+  hasOfficialName(list, ...tags);

@@ -1,4 +1,5 @@
 import type { InsightsResponse, NCMallData, PetStyleAvailabilityData, UserList } from '@types';
+import { isRetiredPool } from '@utils/list/officialTaxonomy';
 
 export type TradeInsightRelease = NCMallData | UserList | PetStyleAvailabilityData;
 
@@ -42,7 +43,9 @@ function getEventWindow(release: UserList) {
   };
 }
 
+/** A retired pool is never active, even without an end date. */
 export function isEventActive(release: UserList, now: number) {
+  if (isRetiredPool(release)) return false;
   const { seriesStart, seriesEnd } = getEventWindow(release);
 
   return (

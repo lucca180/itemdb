@@ -38,7 +38,7 @@ export function getOfficialCategory(slug: string): OfficialCategoryConfig | null
   return officialCategories[slug.toLowerCase()] ?? null;
 }
 
-/** Category whose `tags` include this `official_tag` (case-insensitive). */
+/** Guide page whose `tags` include this category or label name (case-insensitive). */
 export function getOfficialCategoryByTag(tag: string): OfficialCategoryConfig | null {
   const lower = tag.trim().toLowerCase();
   return categories.find((c) => c.tags.some((t) => t.toLowerCase() === lower)) ?? null;

@@ -3,6 +3,10 @@ import NextImage from 'next/image';
 import Banner from '@assets/hub/tvw-banner.png';
 import UserListCard from '@components/UserLists/ListCard';
 import type { UserList } from '@types';
+import { hasOfficialName } from '@utils/list/officialTaxonomy';
+
+/** Labels that split the page into groups; any other label leaves the list where it is. */
+const GROUP_LABELS = ['Battle Pass', 'Games', 'Activities'];
 
 type TheVoidWithinPageContentProps = {
   lists: UserList[];
@@ -10,7 +14,7 @@ type TheVoidWithinPageContentProps = {
 
 export function TheVoidWithinPageContent({ lists }: TheVoidWithinPageContentProps) {
   const listGroups = lists.reduce((groups: Record<string, UserList[]>, list) => {
-    const groupKey = list.officialTag[1] || '';
+    const groupKey = GROUP_LABELS.find((label) => hasOfficialName(list, label)) ?? '';
     if (!groups[groupKey]) groups[groupKey] = [];
     groups[groupKey].push(list);
     return groups;

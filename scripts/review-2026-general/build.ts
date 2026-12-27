@@ -416,7 +416,7 @@ const listItemIds = async ({ ids, tag }: { ids?: number[]; tag?: string }) => {
     : await query<{ iid: number }>(
         `SELECT DISTINCT li.item_iid iid FROM ListItems li
          JOIN UserList l ON l.internal_id = li.list_id JOIN Items i ON i.internal_id = li.item_iid
-         WHERE l.official = 1 AND l.official_tag = ? AND i.isNC = 0`,
+         WHERE l.official = 1 AND FIND_IN_SET(?, l.official_tag) AND i.isNC = 0`,
         tag
       );
   return rows.map((row) => row.iid);
@@ -544,7 +544,7 @@ const getStampAlbum = async () => {
 const getQuestLog = async () => {
   const pools = await query<{ id: number; seriesStart: Date; seriesEnd: Date }>(
     `SELECT internal_id id, seriesStart, seriesEnd FROM UserList
-     WHERE official = 1 AND official_tag = 'Quest Log' AND name LIKE '%Pool%'
+     WHERE official = 1 AND FIND_IN_SET('Quest Log', official_tag) AND name LIKE '%Pool%'
        AND seriesStart >= ? AND seriesEnd IS NOT NULL AND seriesEnd < ?`,
     START,
     END

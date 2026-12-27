@@ -19,21 +19,32 @@ describe('parseOfficialTagQuery', () => {
 describe('hasAnyOfficialTag', () => {
   const tags = parseOfficialTagQuery('festival of fears, trick-or-treat');
 
-  test('matches any of the tags, ignoring case', () => {
-    expect(hasAnyOfficialTag({ officialTag: ['NC Event', 'Festival of Fears'] }, tags)).toBe(true);
-    expect(hasAnyOfficialTag({ officialTag: ['Trick-or-Treat'] }, tags)).toBe(true);
+  const list = (officialCategory: string | null, ...officialTag: string[]) => ({
+    officialCategory,
+    officialTag,
   });
 
-  test('needs an exact tag, not a substring', () => {
-    expect(hasAnyOfficialTag({ officialTag: ['Festival of Fears 2026'] }, tags)).toBe(false);
-    expect(hasAnyOfficialTag({ officialTag: [] }, tags)).toBe(false);
+  test('matches any of the labels, ignoring case', () => {
+    expect(hasAnyOfficialTag(list(null, 'NC Event', 'Festival of Fears'), tags)).toBe(true);
+    expect(hasAnyOfficialTag(list('Events', 'Trick-or-Treat'), tags)).toBe(true);
   });
 
-  test('uncategorized matches untagged lists alongside other tags', () => {
+  test('matches the category too', () => {
+    expect(hasAnyOfficialTag(list('NC Mall'), parseOfficialTagQuery('nc mall'))).toBe(true);
+    expect(hasAnyOfficialTag(list('Events'), parseOfficialTagQuery('nc mall'))).toBe(false);
+  });
+
+  test('needs an exact name, not a substring', () => {
+    expect(hasAnyOfficialTag(list(null, 'Festival of Fears 2026'), tags)).toBe(false);
+    expect(hasAnyOfficialTag(list(null), tags)).toBe(false);
+  });
+
+  test('uncategorized matches lists with neither category nor labels', () => {
     const withUncategorized = parseOfficialTagQuery('uncategorized, stamps');
 
-    expect(hasAnyOfficialTag({ officialTag: [] }, withUncategorized)).toBe(true);
-    expect(hasAnyOfficialTag({ officialTag: ['Stamps'] }, withUncategorized)).toBe(true);
-    expect(hasAnyOfficialTag({ officialTag: ['Dailies'] }, withUncategorized)).toBe(false);
+    expect(hasAnyOfficialTag(list(null), withUncategorized)).toBe(true);
+    expect(hasAnyOfficialTag(list(null, 'Stamps'), withUncategorized)).toBe(true);
+    expect(hasAnyOfficialTag(list(null, 'Dailies'), withUncategorized)).toBe(false);
+    expect(hasAnyOfficialTag(list('Dailies'), withUncategorized)).toBe(false);
   });
 });

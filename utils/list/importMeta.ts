@@ -18,7 +18,7 @@ async function findOfficialStampAlbumListId(albumId: number): Promise<number | n
   const albums = await prisma.userList.findMany({
     where: {
       official: true,
-      official_tag: 'stamps',
+      official_tag: { contains: 'stamps' },
       description: {
         contains: `&page_id=${albumId}`,
       },

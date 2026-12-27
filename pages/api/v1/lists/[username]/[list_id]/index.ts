@@ -10,6 +10,7 @@ import { listMutationCacheTags, userListsTag } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { isListColorValid } from '@utils/list/listContexts';
 import { canEditListInfo } from '@utils/list/listPermissions';
+import { formatOfficialLabels, isOfficialListCategory } from '@utils/list/officialTaxonomy';
 import { isSeriesDateInputValid, seriesDay, seriesDayToDate } from '@utils/list/seriesDates';
 import { logOfficialListAction } from '@services/OfficialListLogService';
 import { recordSlugChange } from '@utils/slugRedirect';
@@ -25,6 +26,7 @@ const INFO_UPDATE_KEYS = [
   'sortInfo',
   'order',
   'officialTag',
+  'officialCategory',
   'seriesType',
   'seriesStart',
   'seriesEnd',
@@ -221,6 +223,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       sortInfo,
       order,
       officialTag,
+      officialCategory,
       seriesType,
       seriesStart,
       seriesEnd,
@@ -239,6 +242,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       official?: boolean;
       order?: string;
       officialTag?: string;
+      officialCategory?: string | null;
       sortInfo?: { sortBy: string; sortDir: string };
       seriesType?: string;
       seriesStart?: string;
@@ -284,7 +288,20 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       const hasSeriesStart = 'seriesStart' in body && body.seriesStart !== undefined;
       const hasSeriesEnd = 'seriesEnd' in body && body.seriesEnd !== undefined;
 
+      const nextCategory =
+        isAdmin && officialCategory !== undefined
+          ? officialCategory || null
+          : (list.official_category ?? null);
+
       if (isAdmin) {
+        if (officialCategory && !isOfficialListCategory(officialCategory)) {
+          return res.status(400).json({ error: 'Invalid officialCategory' });
+        }
+        // partial updates of a list that has no category yet still go through
+        const setsCategory = officialCategory !== undefined || !list.official;
+        if (nextOfficial && setsCategory && !nextCategory) {
+          return res.status(400).json({ error: 'Official lists need an officialCategory' });
+        }
         if (hasSeriesStart && !isSeriesDateInputValid(seriesStart)) {
           return res.status(400).json({ error: 'Invalid seriesStart date' });
         }
@@ -333,7 +350,11 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
             order: order ? Number(order) : undefined,
             purpose: purpose,
             visibility: visibility,
-            official_tag: isAdmin ? officialTag : undefined,
+            official_category: isAdmin && officialCategory !== undefined ? nextCategory : undefined,
+            official_tag:
+              isAdmin && officialTag !== undefined
+                ? formatOfficialLabels(officialTag, nextCategory)
+                : undefined,
             sortBy: sortInfo?.sortBy,
             sortDir: sortInfo?.sortDir,
             listUserTag: hasListUserTag ? listUserTag?.trim() || null : undefined,

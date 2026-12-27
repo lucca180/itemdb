@@ -245,6 +245,8 @@ export type SeedUserListRow = {
   lastSync: string | null;
   canBeLinked: boolean;
   official_tag: string | null;
+  /** Missing in seeds exported before the column existed. */
+  official_category?: string | null;
   listUserTag: string | null;
   slug: string | null;
   seriesType: 'listCreation' | 'itemAddition' | 'listDates' | null;

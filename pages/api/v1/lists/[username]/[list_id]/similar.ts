@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '../../../../../../utils/prisma';
-import { rawToList } from '@services/ListService';
+import { rawToList, splitOfficialTag } from '@services/ListService';
 import { UserList } from '../../../../../../types';
 import { ListService } from '@services/ListService';
 
@@ -49,7 +49,7 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
 
 export const getSimilarLists = async (list: UserList, limit: number) => {
   const name = list.name;
-  const exactOfficialTag = list.officialTag.join(',');
+  const { officialCategory, officialTag } = list;
 
   const similarIdsRaw = (await prisma.$queryRaw`
     select internal_id from userlist
@@ -66,24 +66,35 @@ export const getSimilarLists = async (list: UserList, limit: number) => {
     .filter((id) => id !== list.internal_id)
     .slice(0, limit);
 
-  // Not enough matches by text: complete with lists of the same category, exact tags first.
-  if (ids.length < limit) {
-    const sameTag = await prisma.userList.findMany({
+  // Not enough matches by text: complete with lists that share labels or the category.
+  if (ids.length < limit && (officialCategory || officialTag.length)) {
+    const related = await prisma.userList.findMany({
       where: {
         official: true,
         OR: [
-          { official_tag: exactOfficialTag },
-          { official_tag: { contains: list.officialTag[0] } },
+          ...(officialCategory ? [{ official_category: officialCategory }] : []),
+          ...officialTag.map((label) => ({ official_tag: { contains: label } })),
         ],
         NOT: { internal_id: { in: [list.internal_id, ...ids] } },
       },
-      select: { internal_id: true, official_tag: true },
+      select: { internal_id: true, official_tag: true, official_category: true },
     });
 
-    const isExact = (x: { official_tag: string | null }) => x.official_tag === exactOfficialTag;
-    sameTag.sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
+    // Most labels in common first; the category breaks ties.
+    const wanted = new Set(officialTag.map((label) => label.toLowerCase()));
+    const score = (x: { official_tag: string | null; official_category: string | null }) => {
+      const labels = splitOfficialTag(x.official_tag);
+      const shared = labels.filter((label) => wanted.has(label.toLowerCase())).length;
+      return shared * 2 + Number(!!officialCategory && x.official_category === officialCategory);
+    };
 
-    ids.push(...sameTag.slice(0, limit - ids.length).map((x) => x.internal_id));
+    // `contains` also matches part of a label ("Games" in "Mobile Games"): those score 0.
+    const ranked = related
+      .map((x) => ({ id: x.internal_id, score: score(x) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    ids.push(...ranked.slice(0, limit - ids.length).map((x) => x.id));
   }
 
   if (!ids.length) return [];

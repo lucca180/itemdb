@@ -22,7 +22,7 @@ export async function getImportItemBadges(
       where: {
         item_iid: { in: ids },
         isHidden: false,
-        list: { official: true, official_tag: 'stamps', visibility: 'public' },
+        list: { official: true, official_tag: { contains: 'stamps' }, visibility: 'public' },
       },
       select: { item_iid: true },
       distinct: ['item_iid'],

@@ -1,3 +1,4 @@
+import { RETIRED_LABELS } from '@utils/list/officialTaxonomy';
 import type { OfficialCategoryConfig } from './types';
 
 /** One prize list per arena (1-Player Challengers) plus Premium Battledome Prizes. */
@@ -5,6 +6,7 @@ export const battledome = {
   slug: 'battledome',
   name: 'Battledome Prizes',
   tags: ['battledome'],
+  listCategory: 'Battledome',
   color: '#D9412F',
   image: 'https://images.neopets.com/battledome/battledome.gif',
   seoTitle: 'Neopets Battledome Prizes: Every Arena & Challenger | itemdb',
@@ -25,9 +27,9 @@ export const battledome = {
         id: 'arenas',
         title: 'Arenas',
         description: 'One list per arena, with the prizes from its 1-Player Challengers.',
-        // Arena lists are tagged "Battledome, Arena" (Battledome first: it drives the breadcrumb).
         match: { tags: ['arena'] },
       },
     ],
   },
+  archive: { tags: RETIRED_LABELS },
 } satisfies OfficialCategoryConfig;

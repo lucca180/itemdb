@@ -3,7 +3,8 @@ import type { OfficialCategoryConfig } from './types';
 export const festivalOfNeggs = {
   slug: 'festival-of-neggs',
   name: 'Festival of Neggs',
-  tags: ['festival of neggs', 'festival of neggs 2026'],
+  tags: ['festival of neggs'],
+  listCategory: 'Events',
   color: '#8FAA37',
   image: 'https://images.neopets.com/neopies/2010/finalists/byd32vcnx73a/03.jpg',
   description:
@@ -18,6 +19,8 @@ export const festivalOfNeggs = {
 
   layout: {
     type: 'editions',
+    // The NC events of each year come after the festival's own lists.
+    editionOrder: ['festival-of-neggs-', 'festival-de-neggs-', 'premium-festival-of-neggs-'],
     // Same as the 2026 list dates; keep in sync if the event is extended.
     editionDates: { 2026: { start: '2026-03-30', end: '2026-04-15' } },
   },
@@ -41,7 +44,7 @@ export const neopetsAnniversary = {
   slug: 'neopets-anniversary',
   name: 'Birthday Celebration',
   tags: ['birthday celebrations'],
-  // Only tagged "Treasure Maps" for now; drop this once it gets the Birthday Celebrations tag.
+  listCategory: 'Events',
   lists: { slugs: ['birthday-map'] },
   // Wheel of Celebration list color.
   color: '#8ED1FC',
@@ -94,7 +97,8 @@ export const neopetsAnniversary = {
 export const altadorCup = {
   slug: 'altador-cup',
   name: 'Altador Cup',
-  tags: ['altador cup', 'altador cup 2026'],
+  tags: ['altador cup'],
+  listCategory: 'Events',
   color: '#FFCC00',
   image: 'https://images.neopets.com/nt/nt_images/548_altadorcup_referee.gif',
   description:
@@ -125,10 +129,18 @@ export const winterStarlightCelebration = {
   slug: 'winter-starlight-celebration',
   name: 'Winter Starlight Celebration',
   tags: ['advent calendar', 'Winter Starlight Celebration'],
-  // Stocking Stufftacular is tagged "NC Event"; the activities are Dailies/Quests (breadcrumbs keep their tag).
+  listCategory: 'Events',
+  // The celebration only exists since 2025, so older Stocking Stufftacular lists don't have its label.
   lists: {
     slugPrefix: 'stocking-stufftacular-',
-    slugs: ['snowager', 'tdmbgpop', 'snow-faerie-quest', 'snow-faerie-prizes'],
+    slugs: [
+      'snowager',
+      'tdmbgpop',
+      'tdmbgpop-random-prizes',
+      'snow-faerie-quest',
+      'snow-faerie-prizes',
+      'snow-faerie-random-prizes',
+    ],
   },
   // Blue from the image's stamp frame.
   color: '#1F54BA',
@@ -142,7 +154,14 @@ export const winterStarlightCelebration = {
   layout: {
     type: 'editions',
     evergreen: {
-      slugs: ['snowager', 'tdmbgpop', 'snow-faerie-quest', 'snow-faerie-prizes'],
+      slugs: [
+        'snowager',
+        'tdmbgpop',
+        'tdmbgpop-random-prizes',
+        'snow-faerie-quest',
+        'snow-faerie-prizes',
+        'snow-faerie-random-prizes',
+      ],
       title: 'Activities',
     },
     // `advent-calendar-` also matches the bonus lists; the name tie-break puts them after the main one.

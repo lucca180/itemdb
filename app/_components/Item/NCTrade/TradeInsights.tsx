@@ -20,6 +20,7 @@ import {
 } from '@app/_components/Item/NCTrade/ncTradeInsightsUtils';
 import { TradeInsightsMore } from '@app/_components/Item/NCTrade/TradeInsightsMore';
 import { getCachedNowUntil } from '@utils/getCachedNow';
+import { getOfficialBadge } from '@utils/list/officialTaxonomy';
 import type {
   InsightsResponse,
   ItemData,
@@ -260,6 +261,7 @@ async function ListReleaseCard({ release, parentData, itemData, item, now }: Lis
   const t = await getTranslations();
   const format = await getFormatter();
   const isActive = isEventActive(release, now);
+  const badge = getOfficialBadge(release);
   const releaseItem = release.itemInfo?.[0];
   // the list item is either this item or one of its parents (e.g. a capsule)
   const parentIid =
@@ -278,9 +280,7 @@ async function ListReleaseCard({ release, parentData, itemData, item, now }: Lis
         {parentIid && (
           <Badge colorPalette={isLE ? 'green' : 'gray'}>{isLE ? 'LE' : 'Cap'} Prize</Badge>
         )}
-        {release.officialTag.length > 0 && (
-          <Badge colorPalette="orange">{release.officialTag[0]}</Badge>
-        )}
+        {badge && <Badge colorPalette="orange">{badge}</Badge>}
       </HStack>
       {capItem && (
         <Text>

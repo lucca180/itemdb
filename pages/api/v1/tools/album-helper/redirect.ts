@@ -24,7 +24,7 @@ const GET = async (req: NextApiRequest, res: NextApiResponse) => {
   const album = await prisma.userList.findFirst({
     where: {
       official: true,
-      official_tag: 'stamps',
+      official_tag: { contains: 'stamps' },
       description: {
         contains: `&page_id=${album_id}`,
       },

@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
 import { Badge, Box, Flex, Image, SimpleGrid, Skeleton, Text } from '@chakra-ui/react';
 import { getTranslations } from 'next-intl/server';
-import { getMallEvents, mallEventCategoryTag } from '@app/server/ncMallHub';
+import { getMallEvents } from '@app/server/ncMallHub';
 import MainLink from '@components/Utils/MainLink';
 import { getListLink } from '@utils/list/listLink';
+import { getOfficialBadge } from '@utils/list/officialTaxonomy';
 import { MALL_HUB_BANNER, MALL_HUB_THEME_COLOR } from '../mallHubTheme';
 import { MallSectionHeader } from './MallSectionHeader';
 
@@ -27,7 +28,6 @@ export function EventsSection() {
   );
 }
 
-const isEvent = (tag: string) => tag.toLowerCase() === 'event';
 async function EventsContent() {
   const [events, t] = await Promise.all([getMallEvents(), getTranslations()]);
 
@@ -51,8 +51,7 @@ async function EventsContent() {
 
       <SimpleGrid columns={{ base: 2, sm: 3, lg: 4 }} gap={3} w="100%" minW={0}>
         {events.map((event) => {
-          const category = mallEventCategoryTag(event);
-          const isEventTag = category && isEvent(category);
+          const badge = getOfficialBadge(event);
           return (
             <MainLink
               key={event.internal_id}
@@ -112,14 +111,14 @@ async function EventsContent() {
                   align={{ base: 'center', sm: 'flex-start' }}
                   textAlign={{ base: 'center', sm: 'left' }}
                 >
-                  {category && (
+                  {badge && (
                     <Badge
-                      colorPalette={isEventTag ? 'orange' : 'teal'}
+                      colorPalette={badge === 'NC Event' ? 'orange' : 'teal'}
                       variant="subtle"
                       size="xs"
                       w="fit-content"
                     >
-                      {category}
+                      {badge}
                     </Badge>
                   )}
                   <Text fontWeight="bold" fontSize="sm" color="white" lineClamp={2}>

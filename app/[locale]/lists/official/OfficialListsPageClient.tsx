@@ -42,31 +42,33 @@ import {
   getOfficialCategoryByTag,
   type OfficialCategoryConfig,
 } from '@app/[locale]/lists/official/_categories';
+import { officialNamesOf } from '@utils/list/officialTaxonomy';
 import {
-  buildFamilyTagGroups,
   buildOfficialSearchIndex,
-  countListsInCategory,
+  countCategories,
+  countLabels,
   EVERGREEN_GUIDES,
   EVENT_GUIDES,
-  familyOfTag,
+  filterListsForCategory,
   findMatchingGuides,
   getGuideColors,
   getSecondaryActiveEvents,
-  matchesOfficialTag,
-  OFFICIAL_FAMILIES,
-  primaryTagOf,
+  matchesOfficialName,
+  NO_FILTER,
+  parseCatParam,
   resolveFeaturedEventFromLists,
   searchOfficialLists,
   sortByListDateDesc,
   sortOfficialLists,
-  type OfficialFamilyId,
+  type OfficialFilter,
   type OfficialSortKey,
 } from './_components/officialListsData';
 import {
   OfficialListsFilterBar,
+  OfficialNameOption,
   OfficialViewModeToggle,
-  useFamilyLabel,
-  useTagDisplayLabel,
+  useOfficialNameLabel,
+  type OfficialFilterSource,
   type OfficialViewMode,
 } from './_components/OfficialListsFilterBar';
 
@@ -108,8 +110,7 @@ export function OfficialListsPageClient({
   const formatter = useFormatter();
   const router = useRouter();
   const { authLoading } = useAuth();
-  const familyLabel = useFamilyLabel();
-  const tagLabel = useTagDisplayLabel();
+  const nameLabel = useOfficialNameLabel();
   const {
     open: isApplyOpen,
     onOpen: onOpenApply,
@@ -118,36 +119,12 @@ export function OfficialListsPageClient({
     defaultOpen: initialApplyOpen,
   });
 
-  const normalizedInitialCat =
-    initialCat && initialCat.toLowerCase() !== 'all' ? initialCat.trim() : null;
-
-  // Match initial `?cat=` case-insensitively to canonical tag casing (primary first, then any tag).
-  const resolvedInitialTag = (() => {
-    if (!normalizedInitialCat) return null;
-    const lower = normalizedInitialCat.toLowerCase();
-    for (const l of allLists) {
-      const p = primaryTagOf(l);
-      if (p.toLowerCase() === lower) return p;
-    }
-    for (const l of allLists) {
-      for (const raw of l.officialTag ?? []) {
-        const trimmed = raw.trim();
-        if (trimmed.toLowerCase() === lower) return trimmed;
-      }
-    }
-    return normalizedInitialCat;
-  })();
-
-  const [tab, setTab] = useState<MainTab>(resolvedInitialTag ? 'all' : 'featured');
+  const [filter, setFilter] = useState(() => parseCatParam(initialCat, allLists));
+  const [tab, setTab] = useState<MainTab>(filter === NO_FILTER ? 'featured' : 'all');
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [searchLimit, setSearchLimit] = useState(PAGE_SIZE);
 
-  const [familyId, setFamilyId] = useState<OfficialFamilyId | 'all'>(
-    resolvedInitialTag ? familyOfTag(resolvedInitialTag) : 'all'
-  );
-  const [selectedTag, setSelectedTag] = useState<string | null>(resolvedInitialTag);
-  const [onlyCurrent, setOnlyCurrent] = useState(false);
   const [sort, setSort] = useState<OfficialSortKey>('newest');
   const [view, setView] = useState<OfficialViewMode>('cards');
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -189,7 +166,7 @@ export function OfficialListsPageClient({
   }, []);
 
   // Derived data (auto-memoized by React Compiler)
-  const familyGroups = buildFamilyTagGroups(allLists);
+  const categories = countCategories(allLists);
   const searchIndex = buildOfficialSearchIndex(allLists);
   const featuredEvent = resolveFeaturedEventFromLists(allLists, todayYmd);
 
@@ -206,23 +183,25 @@ export function OfficialListsPageClient({
   const recentlyAdded = [...allLists].sort(sortByListDateDesc).slice(0, 9);
 
   // Count how many lists belong to each official guide (`tags` + `lists`, matching the guide page).
-  const guideListCount = (guide: OfficialCategoryConfig) => countListsInCategory(allLists, guide);
+  const guideListCount = (guide: OfficialCategoryConfig) =>
+    filterListsForCategory(allLists, guide).length;
 
-  // Filtered & sorted lists for the `All` tab (`selectedTag` matches any tag in `officialTag`).
-  const directoryLists = (() => {
-    let pool = allLists;
-    if (onlyCurrent) {
-      pool = pool.filter((l) => allCurrentActiveIds.has(l.internal_id));
-    }
-    if (selectedTag) {
-      pool = pool.filter((l) => matchesOfficialTag(l, selectedTag));
-    } else if (familyId !== 'all') {
-      pool = pool.filter((l) => familyOfTag(primaryTagOf(l)) === familyId);
-    }
-    return sortOfficialLists(pool, sort);
-  })();
-
+  // `All` tab: the category sets the pool, and the label narrows it down.
+  const { category, label, onlyCurrent } = filter;
+  const poolLists = allLists.filter((l) => {
+    if (onlyCurrent) return allCurrentActiveIds.has(l.internal_id);
+    return !category || matchesOfficialName(l, category);
+  });
+  const poolLabels = countLabels(poolLists, category);
+  const directoryLists = sortOfficialLists(
+    label ? poolLists.filter((l) => matchesOfficialName(l, label)) : poolLists,
+    sort
+  );
   const visibleDirectory = directoryLists.slice(0, limit);
+
+  // A category also shows lists of other categories that have it as a label: say how many.
+  const ownCount = directoryLists.filter((l) => l.officialCategory === category).length;
+  const labeledCount = category && ownCount > 0 ? directoryLists.length - ownCount : 0;
 
   // Instant deferred search across all lists
   const trimmedDeferred = deferredQuery.trim();
@@ -257,71 +236,29 @@ export function OfficialListsPageClient({
   };
 
   const resetAllFilters = () => {
-    setFamilyId('all');
-    setSelectedTag(null);
-    setOnlyCurrent(false);
+    setFilter(NO_FILTER);
     setLimit(PAGE_SIZE);
   };
 
-  const jumpToCategory = (famId: OfficialFamilyId, tag?: string) => {
-    setFamilyId(famId);
-    setSelectedTag(tag ?? null);
-    setOnlyCurrent(false);
-    setLimit(PAGE_SIZE);
-    setTab('all');
-    window.umami?.track('official-lists-category', {
-      source: 'categories-tab',
-      category: tag ?? `family:${famId}`,
-    });
-  };
-
-  const contextualGuide = selectedTag ? getOfficialCategoryByTag(selectedTag) : null;
-
-  const filterState = {
-    familyId,
-    selectedTag,
-    onlyCurrent,
-    sort,
-    view,
-  };
+  const guideOf = (name: string | null) => (name ? getOfficialCategoryByTag(name) : null);
+  const contextualGuide = guideOf(label) ?? guideOf(category);
 
   const filterActions = {
-    selectAll: () => {
-      resetAllFilters();
-      window.umami?.track('official-lists-category', { source: 'popover', category: 'all' });
-    },
-    selectCurrent: () => {
-      setFamilyId('all');
-      setSelectedTag(null);
-      setOnlyCurrent(true);
+    apply: (next: OfficialFilter, source: OfficialFilterSource) => {
+      setFilter(next);
       setLimit(PAGE_SIZE);
-      window.umami?.track('official-lists-category', {
-        source: 'popover',
-        category: 'happening-now',
+      setTab('all');
+
+      // Only dropping the label is not a new choice.
+      const samePool = next.category === category && next.onlyCurrent === onlyCurrent;
+      if (samePool && !next.label) return;
+      let event = next.label ? 'official-lists-label' : 'official-lists-category';
+      if (source === 'chip') event = 'official-lists-chip';
+      window.umami?.track(event, {
+        source,
+        category: next.onlyCurrent ? 'happening-now' : (next.category ?? 'all'),
+        ...(next.label && { label: next.label }),
       });
-    },
-    selectFamily: (id: OfficialFamilyId, source: 'popover' | 'categories-tab') => {
-      setOnlyCurrent(false);
-      setFamilyId(id);
-      setSelectedTag(null);
-      setLimit(PAGE_SIZE);
-      window.umami?.track('official-lists-category', { source, category: `family:${id}` });
-    },
-    selectTag: (
-      famId: OfficialFamilyId,
-      tag: string | null,
-      source: 'popover' | 'chip' | 'categories-tab'
-    ) => {
-      setOnlyCurrent(false);
-      setFamilyId(famId);
-      setSelectedTag(tag);
-      setLimit(PAGE_SIZE);
-      if (!tag) return;
-      if (source === 'chip') {
-        window.umami?.track('official-lists-chip', { category: tag });
-      } else {
-        window.umami?.track('official-lists-category', { source, category: tag });
-      }
     },
     setSort: (nextSort: OfficialSortKey) => {
       setSort(nextSort);
@@ -331,7 +268,7 @@ export function OfficialListsPageClient({
       setView(nextView);
       window.umami?.track('official-lists-view', { view: nextView });
     },
-    resetAll: resetAllFilters,
+    reset: resetAllFilters,
   };
 
   const hasFlagship = flagshipLists.length > 0 && !!featuredEvent;
@@ -728,7 +665,7 @@ export function OfficialListsPageClient({
             )}
           </Flex>
         ) : tab === 'all' ? (
-          /* TAB 2: ALL LISTS (virtualized + 48-step pagination + searchable Popover + 4 chips) */
+          /* TAB 2: ALL LISTS (virtualized + 48-step pagination + category and label filters) */
           <Flex
             direction="column"
             gap={3}
@@ -738,11 +675,15 @@ export function OfficialListsPageClient({
             minW={0}
           >
             <OfficialListsFilterBar
-              state={filterState}
+              filter={filter}
+              sort={sort}
+              view={view}
               actions={filterActions}
-              familyGroups={familyGroups}
+              categories={categories}
+              labels={poolLabels}
               totalLists={allLists.length}
-              currentActiveCount={currentActiveCount}
+              poolCount={poolLists.length}
+              currentCount={currentActiveCount}
             />
 
             {contextualGuide && (
@@ -752,7 +693,7 @@ export function OfficialListsPageClient({
                 source="contextual"
               />
             )}
-            {familyId === 'events' && !selectedTag && (
+            {category === 'Events' && !label && (
               <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={2}>
                 {EVENT_GUIDES.map((guide) => (
                   <GuideBanner
@@ -765,17 +706,20 @@ export function OfficialListsPageClient({
               </SimpleGrid>
             )}
 
-            <Flex justify="space-between" align="center" gap={2}>
-              <Text fontSize="xs" color="whiteAlpha.600" fontVariantNumeric="tabular-nums">
-                {t('Lists.officialHub-showing', {
-                  shown: formatter.number(visibleDirectory.length),
-                  total: formatter.number(directoryLists.length),
-                })}
-              </Text>
-              <Box display={{ base: 'block', sm: 'none' }}>
-                <OfficialViewModeToggle view={view} onChange={filterActions.setView} />
-              </Box>
-            </Flex>
+            <Text fontSize="xs" color="whiteAlpha.600" fontVariantNumeric="tabular-nums">
+              {labeledCount > 0 && category
+                ? t('Lists.officialHub-showing-split', {
+                    shown: formatter.number(visibleDirectory.length),
+                    total: formatter.number(directoryLists.length),
+                    own: formatter.number(ownCount),
+                    labeled: formatter.number(labeledCount),
+                    category,
+                  })
+                : t('Lists.officialHub-showing', {
+                    shown: formatter.number(visibleDirectory.length),
+                    total: formatter.number(directoryLists.length),
+                  })}
+            </Text>
 
             {directoryLists.length === 0 ? (
               <Box textAlign="center" py={10}>
@@ -790,7 +734,7 @@ export function OfficialListsPageClient({
               <VirtualizedOfficialGrid
                 lists={visibleDirectory}
                 view={view}
-                showTag={!selectedTag}
+                showTag
                 canEdit={canEdit}
                 refresh={refresh}
                 trackSection="all"
@@ -878,50 +822,43 @@ export function OfficialListsPageClient({
                 {t('Lists.officialHub-all-categories')}
               </Heading>
               <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={5}>
-                {OFFICIAL_FAMILIES.map((f) => {
-                  const tags = familyGroups[f.id] ?? [];
-                  if (!tags.length) return null;
-                  return (
-                    <Box key={f.id} minW={0}>
-                      <Flex justify="space-between" align="center" mb={2}>
-                        <Heading as="h3" size="xs" color="whiteAlpha.800">
-                          {familyLabel(f.id)}
-                        </Heading>
-                        <Button
-                          size="2xs"
-                          variant="ghost"
-                          color="blue.300"
-                          onClick={() => jumpToCategory(f.id)}
-                        >
-                          {t('Lists.officialHub-see-all')}
-                        </Button>
-                      </Flex>
-                      <Flex direction="column" gap={1}>
-                        {tags.map((entry) => (
-                          <Button
-                            key={entry.tag}
-                            size="xs"
-                            variant="ghost"
-                            justifyContent="space-between"
-                            px={2}
-                            onClick={() => jumpToCategory(f.id, entry.tag)}
-                          >
-                            <Text truncate fontWeight="normal">
-                              {tagLabel(entry.tag)}
-                            </Text>
-                            <Text
-                              fontSize="xs"
-                              color="whiteAlpha.500"
-                              fontVariantNumeric="tabular-nums"
-                            >
-                              {formatter.number(entry.count)}
-                            </Text>
-                          </Button>
-                        ))}
-                      </Flex>
-                    </Box>
-                  );
-                })}
+                {categories.map(({ name, count }) => (
+                  <Box key={name} minW={0}>
+                    <Flex justify="space-between" align="center" mb={1}>
+                      <Heading as="h3" size="xs" color="whiteAlpha.800">
+                        {nameLabel(name)}
+                      </Heading>
+                      <Button
+                        size="2xs"
+                        variant="ghost"
+                        color="blue.300"
+                        onClick={() =>
+                          filterActions.apply({ ...NO_FILTER, category: name }, 'categories-tab')
+                        }
+                      >
+                        {t('Lists.officialHub-see-all', { count: formatter.number(count) })}
+                      </Button>
+                    </Flex>
+                    <Flex direction="column" gap={1}>
+                      {countLabels(
+                        allLists.filter((l) => matchesOfficialName(l, name)),
+                        name
+                      ).map((entry) => (
+                        <OfficialNameOption
+                          key={entry.name}
+                          name={entry.name}
+                          count={entry.count}
+                          onClick={() =>
+                            filterActions.apply(
+                              { ...NO_FILTER, category: name, label: entry.name },
+                              'categories-tab'
+                            )
+                          }
+                        />
+                      ))}
+                    </Flex>
+                  </Box>
+                ))}
               </SimpleGrid>
             </Flex>
           </Flex>
@@ -1100,8 +1037,9 @@ function OfficialCompactChip({
 }) {
   const t = useTranslations();
   const formatter = useFormatter();
-  const tagLabel = useTagDisplayLabel();
   const colors = getGuideColors(list.colorHex || '#4A5568');
+  const names = showTag ? officialNamesOf(list) : [];
+  const details = [`${formatter.number(list.itemCount ?? 0)} ${t('General.items')}`, ...names];
 
   return (
     <Link asChild display="block" h="100%" minW={0} _hover={{ textDecoration: 'none' }}>
@@ -1158,8 +1096,7 @@ function OfficialCompactChip({
               lineClamp={1}
               fontVariantNumeric="tabular-nums"
             >
-              {formatter.number(list.itemCount ?? 0)} {t('General.items')}
-              {showTag ? ` · ${tagLabel(primaryTagOf(list))}` : ''}
+              {details.join(' · ')}
             </Text>
           </Box>
         </Flex>

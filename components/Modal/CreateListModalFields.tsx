@@ -44,15 +44,10 @@ import {
 } from '@utils/list/seriesDates';
 import { contextTextColor } from '@components/UserLists/Contexts/ListContextPopover';
 import { CustomColorPopover } from '@components/Input/CustomColorPopover';
+import { OfficialListFields } from '@components/Modal/OfficialListFields';
 import UserListCard from '@components/UserLists/ListCard';
 
-export type EditableList = Partial<
-  Omit<UserList, 'officialTag'> & {
-    officialTag: string | string[];
-    seoTitle: string;
-    seoDescription: string;
-  }
->;
+export type EditableList = Partial<UserList & { seoTitle: string; seoDescription: string }>;
 
 export const DEFAULT_LIST_COLORS = [
   '#FF6900',
@@ -107,7 +102,8 @@ function buildPreviewUserList(list: EditableList, fallbackName: string): UserLis
     linkedListId: list.linkedListId ?? null,
     canBeLinked: list.canBeLinked ?? true,
     groupByContext: list.groupByContext ?? false,
-    officialTag: Array.isArray(list.officialTag) ? list.officialTag : [],
+    officialCategory: list.officialCategory ?? null,
+    officialTag: list.officialTag ?? [],
     userTag: list.userTag ?? null,
     slug: list.slug ?? null,
     seriesType: list.seriesType ?? null,
@@ -730,7 +726,7 @@ export function ListOrganizationTab({
   );
 }
 
-/** Tab 4 (Admins only) — Official checkbox, Official Tag, Series Type/Dates (edit only), and SEO. */
+/** Tab 4 (Admins only) — Official checkbox, Category and Labels, Series Type/Dates (edit only), and SEO. */
 export function ListOfficialTab({
   list,
   isEditing,
@@ -759,22 +755,11 @@ export function ListOfficialTab({
 
       {list.official && (
         <Stack gap={3.5}>
-          <Field.Root>
-            <Field.Label fontSize="sm" color="gray.200">
-              {t('Lists.official-tag')}
-            </Field.Label>
-            <Input
-              size="sm"
-              variant="subtle"
-              name="officialTag"
-              value={
-                Array.isArray(list.officialTag)
-                  ? list.officialTag.join(', ')
-                  : (list.officialTag ?? '')
-              }
-              onChange={(e) => onChange((prev) => ({ ...prev, officialTag: e.target.value }))}
-            />
-          </Field.Root>
+          <OfficialListFields
+            category={list.officialCategory ?? null}
+            labels={list.officialTag ?? []}
+            onChange={(value) => onChange((prev) => ({ ...prev, ...value }))}
+          />
 
           {isEditing && (
             <>

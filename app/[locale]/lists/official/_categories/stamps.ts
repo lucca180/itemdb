@@ -11,6 +11,7 @@ export const stamps = {
   slug: 'stamps',
   name: 'Stamp Album',
   tags: ['stamps'],
+  listCategory: 'Collections',
   color: '#FFCC00',
   image: 'https://images.neopets.com/caption/caption_421.gif',
   seoTitle: 'Neopets Stamps: Stamp Album Checklists & Prices | itemdb',

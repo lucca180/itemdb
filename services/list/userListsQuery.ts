@@ -26,7 +26,7 @@ export type GetUserListsOptions = {
   /** Profile username or the literal `'official'`. */
   username: string;
   limit?: number;
-  /** Official path only: lists matching any of these tags; `'uncategorized'` matches untagged lists. */
+  /** Official path only: lists with any of these as category or label; `'uncategorized'` = neither. */
   officialTags?: string[];
   /** When true, loads full list items inline instead of item counts. */
   includeItems?: boolean;
@@ -131,8 +131,8 @@ async function queryOfficialLists(options: GetUserListsOptions) {
       OR: officialTags?.length
         ? officialTags.flatMap<Prisma.UserListWhereInput>((tag) =>
             tag === 'uncategorized'
-              ? [{ official_tag: null }, { official_tag: '' }]
-              : [{ official_tag: { contains: tag } }]
+              ? [{ official_category: null, OR: [{ official_tag: null }, { official_tag: '' }] }]
+              : [{ official_category: tag }, { official_tag: { contains: tag } }]
           )
         : undefined,
     },

@@ -1,8 +1,12 @@
 import Color from 'color';
 import type { UserList } from '@types';
 import {
+  hasOfficialName,
+  OFFICIAL_LIST_CATEGORIES,
+  officialNamesOf,
+} from '@utils/list/officialTaxonomy';
+import {
   getOfficialCategory,
-  getOfficialCategoryByTag,
   officialCategories,
   type OfficialCategoryConfig,
 } from '@app/[locale]/lists/official/_categories';
@@ -13,95 +17,86 @@ import {
 } from '@app/[locale]/lists/official/_categories/featuredEvent';
 import { matches, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
 
-export const UNCATEGORIZED_TAG = 'Uncategorized';
-
-export type OfficialFamilyId = 'events' | 'daily' | 'collections' | 'games' | 'nc' | 'other';
-
-export type OfficialFamilyDef = {
-  id: OfficialFamilyId;
-  tags: readonly string[];
-};
-
-/**
- * Static grouping of primary `officialTag[0]` values into 6 browsable families.
- * Any new/unmapped primary tag automatically falls into `other`.
- */
-export const OFFICIAL_FAMILIES: readonly OfficialFamilyDef[] = [
-  {
-    id: 'events',
-    tags: [
-      'Winter Starlight Celebration',
-      'Advent Calendar',
-      'Altador Cup',
-      'Altador Cup 2026',
-      'Festival of Neggs',
-      'Faerie Festival',
-      'Festival of Fears',
-      'Birthday Celebrations',
-      'Trick-or-Treat',
-      'Daily Dare',
-      'Charity Corner',
-      'Neopies',
-      'Other Events',
-    ],
-  },
-  {
-    id: 'daily',
-    tags: ['Dailies', 'Quest Log', 'Quests', 'Places', 'Battledome', 'Random Events'],
-  },
-  {
-    id: 'collections',
-    tags: ['Stamps', 'Avatar', 'Treasure Maps', 'Contests', 'Archived Bookshelf'],
-  },
-  {
-    id: 'games',
-    tags: ['Tales of Dacardia', 'Faerie Fragments', 'The Void Within', 'Plot'],
-  },
-  {
-    id: 'nc',
-    tags: ['NC Mall', 'NC Event', 'Wonderclaw', 'Shenanigifts', 'Dyeworks', 'Premium'],
-  },
-  {
-    id: 'other',
-    tags: ['Retired', UNCATEGORIZED_TAG],
-  },
-];
-
-/** Exact order of the 4 1-click popular category chips in the `All` tab. */
-export const POPULAR_CATEGORY_CHIPS = ['Quest Log', 'Stamps', 'Battledome', 'Dailies'] as const;
+/** Lists with neither a category nor labels. */
+export const UNCATEGORIZED = 'Uncategorized';
 
 export type OfficialSortKey = 'newest' | 'oldest' | 'az' | 'za';
 
-const FAMILY_LOOKUP = new Map<string, OfficialFamilyId>();
-for (const family of OFFICIAL_FAMILIES) {
-  for (const tag of family.tags) {
-    FAMILY_LOOKUP.set(tag.toLowerCase(), family.id);
+/** `category` and `label` combine; `onlyCurrent` (happening now) replaces the category. */
+export type OfficialFilter = {
+  category: string | null;
+  label: string | null;
+  onlyCurrent: boolean;
+};
+
+export const NO_FILTER: OfficialFilter = { category: null, label: null, onlyCurrent: false };
+
+/** One-click filters of the `All` tab, shown while nothing is selected. */
+export const POPULAR_FILTERS: { name: string; filter: OfficialFilter }[] = [
+  { name: 'Quest Log', filter: { ...NO_FILTER, category: 'Quests', label: 'Quest Log' } },
+  { name: 'Stamps', filter: { ...NO_FILTER, category: 'Collections', label: 'Stamps' } },
+  { name: 'Battledome', filter: { ...NO_FILTER, category: 'Battledome' } },
+  { name: 'Dailies', filter: { ...NO_FILTER, category: 'Dailies' } },
+];
+
+const FILTER_CATEGORIES: string[] = [...OFFICIAL_LIST_CATEGORIES, UNCATEGORIZED];
+
+/** A category filter also takes the lists of other categories that have it as a label. */
+export function matchesOfficialName(list: UserList, name: string): boolean {
+  if (name === UNCATEGORIZED) return officialNamesOf(list).length === 0;
+  return hasOfficialName(list, name);
+}
+
+export type NameCount = { name: string; count: number };
+
+/** Categories in their fixed order, without the empty ones. */
+export function countCategories(lists: UserList[]): NameCount[] {
+  return FILTER_CATEGORIES.map((name) => ({
+    name,
+    count: lists.filter((list) => matchesOfficialName(list, name)).length,
+  })).filter((entry) => entry.count > 0);
+}
+
+/** Labels in use, most used first. `except`: the open category, which would only repeat itself. */
+export function countLabels(lists: UserList[], except?: string | null): NameCount[] {
+  const counts = new Map<string, NameCount>();
+  for (const list of lists) {
+    for (const name of list.officialTag ?? []) {
+      const key = name.toLowerCase();
+      if (key === except?.toLowerCase()) continue;
+      const entry = counts.get(key) ?? { name, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
   }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-/** Primary category of an official list: strictly `officialTag[0]`, ignoring secondary tags. */
-export function primaryTagOf(list: UserList): string {
-  const first = list.officialTag?.[0]?.trim();
-  return first || UNCATEGORIZED_TAG;
-}
+/** Old tags that shared links may still use in `?cat=`. */
+const RENAMED_TAGS: Record<string, string> = {
+  retired: 'Retired Pools',
+  plot: 'Plots',
+  'other events': 'Events',
+  'altador cup 2026': 'Altador Cup',
+  'festival of neggs 2026': 'Festival of Neggs',
+  'neopies 2026': 'Neopies',
+};
 
-/**
- * Checks whether a list belongs to `tag` (matching any tag in `officialTag`, case-insensitively,
- * or empty `officialTag` for `Uncategorized`). Matches the legacy `?cat=` filtering semantics.
- */
-export function matchesOfficialTag(list: UserList, tag: string): boolean {
-  const lower = tag.trim().toLowerCase();
-  if (!lower) return false;
-  const tags = list.officialTag ?? [];
-  if (lower === UNCATEGORIZED_TAG.toLowerCase()) {
-    return tags.length === 0 || !tags.some((t) => t.trim().length > 0);
+/** `?cat=` takes a category or a label, in any casing. */
+export function parseCatParam(cat: string | undefined, lists: UserList[]): OfficialFilter {
+  const wanted = cat?.trim();
+  if (!wanted || wanted.toLowerCase() === 'all') return NO_FILTER;
+
+  const names = [wanted, RENAMED_TAGS[wanted.toLowerCase()]].filter(Boolean);
+  const labels = countLabels(lists);
+  for (const name of names) {
+    const same = (other: string) => other.toLowerCase() === name.toLowerCase();
+    const category = FILTER_CATEGORIES.find(same);
+    if (category) return { ...NO_FILTER, category };
+    const label = labels.find((entry) => same(entry.name))?.name;
+    if (label) return { ...NO_FILTER, label };
   }
-  return tags.some((t) => t.trim().toLowerCase() === lower);
-}
-
-/** Maps any primary tag to its family; unknown tags fall back to `other`. */
-export function familyOfTag(tag: string): OfficialFamilyId {
-  return FAMILY_LOOKUP.get(tag.trim().toLowerCase()) ?? 'other';
+  return { ...NO_FILTER, label: wanted };
 }
 
 /** Series dates when set, otherwise `createdAt` (same rule as legacy `/lists/official`). */
@@ -121,92 +116,6 @@ export function sortOfficialLists(lists: UserList[], sort: OfficialSortKey): Use
   return copy.sort((a, b) => b.name.trim().localeCompare(a.name.trim()));
 }
 
-export type PrimaryTagGroup = {
-  tag: string;
-  familyId: OfficialFamilyId;
-  count: number;
-  color: string;
-};
-
-/**
- * Builds the browsable family -> tag menu using strictly primary tags (`officialTag[0]`) as the
- * options (keeping secondary noise tags out of the menu), while counting every list that matches
- * each tag via `matchesOfficialTag` so counts match what selecting that category returns.
- */
-export function buildFamilyTagGroups(
-  allLists: UserList[]
-): Record<OfficialFamilyId, PrimaryTagGroup[]> {
-  const entries = new Map<string, { tag: string; count: number; color: string }>();
-
-  // Pass 1: discover menu options strictly from primary tags (`officialTag[0]`).
-  for (const list of allLists) {
-    const tag = primaryTagOf(list);
-    const key = tag.toLowerCase();
-    if (!entries.has(key)) {
-      const guide = getOfficialCategoryByTag(tag);
-      entries.set(key, {
-        tag,
-        count: 0,
-        color: guide?.color ?? list.colorHex ?? '#4A5568',
-      });
-    }
-  }
-
-  // Pass 2: count every list that matches each discovered tag (primary or secondary, deduped per list).
-  const uncategorizedKey = UNCATEGORIZED_TAG.toLowerCase();
-  for (const list of allLists) {
-    const tags = list.officialTag ?? [];
-    const seenKeys = new Set<string>();
-    for (const raw of tags) {
-      const key = raw.trim().toLowerCase();
-      if (key) seenKeys.add(key);
-    }
-    if (seenKeys.size === 0) {
-      const entry = entries.get(uncategorizedKey);
-      if (entry) entry.count += 1;
-      continue;
-    }
-    for (const key of seenKeys) {
-      const entry = entries.get(key);
-      if (entry) entry.count += 1;
-    }
-  }
-
-  const byFamily: Record<OfficialFamilyId, PrimaryTagGroup[]> = {
-    events: [],
-    daily: [],
-    collections: [],
-    games: [],
-    nc: [],
-    other: [],
-  };
-
-  for (const entry of entries.values()) {
-    const familyId = familyOfTag(entry.tag);
-    byFamily[familyId].push({
-      tag: entry.tag,
-      familyId,
-      count: entry.count,
-      color: entry.color,
-    });
-  }
-
-  // Keep configured order inside each family; unknown tags in `other` sort by count desc then name.
-  for (const fam of OFFICIAL_FAMILIES) {
-    const order = new Map(fam.tags.map((t, i) => [t.toLowerCase(), i]));
-    byFamily[fam.id].sort((a, b) => {
-      const ia = order.get(a.tag.toLowerCase());
-      const ib = order.get(b.tag.toLowerCase());
-      if (ia !== undefined && ib !== undefined) return ia - ib;
-      if (ia !== undefined) return -1;
-      if (ib !== undefined) return 1;
-      return b.count - a.count || a.tag.localeCompare(b.tag);
-    });
-  }
-
-  return byFamily;
-}
-
 /**
  * Returns every list that belongs to an official category guide (matching either `category.tags`
  * or `category.lists`, mirroring `loadOfficialCategoryLists`).
@@ -215,30 +124,7 @@ export function filterListsForCategory(
   allLists: UserList[],
   category: OfficialCategoryConfig
 ): UserList[] {
-  const lowerTags = new Set(category.tags.map((t) => t.toLowerCase()));
-  return allLists.filter(
-    (l) =>
-      (l.officialTag ?? []).some((t) => lowerTags.has(t.trim().toLowerCase())) ||
-      (category.lists ? matches(l, category.lists) : false)
-  );
-}
-
-/** Counts every list that belongs to an official category guide (`category.tags` or `category.lists`). */
-export function countListsInCategory(
-  allLists: UserList[],
-  category: OfficialCategoryConfig
-): number {
-  const lowerTags = new Set(category.tags.map((t) => t.toLowerCase()));
-  let count = 0;
-  for (const l of allLists) {
-    if (
-      (l.officialTag ?? []).some((t) => lowerTags.has(t.trim().toLowerCase())) ||
-      (category.lists ? matches(l, category.lists) : false)
-    ) {
-      count += 1;
-    }
-  }
-  return count;
+  return allLists.filter((l) => hasOfficialName(l, ...category.tags) || matches(l, category.lists));
 }
 
 export type ResolvedFeaturedEvent = {
@@ -274,17 +160,10 @@ export function resolveFeaturedEventFromLists(
   }
 
   const lowerSlugs = event.slugs?.map((s) => s.toLowerCase()) ?? [];
-  const lowerTags = new Set(event.tags?.map((t) => t.toLowerCase()) ?? []);
   const matched = allLists.filter((l) => {
     const slug = (l.slug ?? '').toLowerCase();
     if (lowerSlugs.length && slug && lowerSlugs.includes(slug)) return true;
-    if (
-      lowerTags.size &&
-      (l.officialTag ?? []).some((t) => lowerTags.has(t.trim().toLowerCase()))
-    ) {
-      return true;
-    }
-    return false;
+    return hasOfficialName(l, ...(event.tags ?? []));
   });
   if (!matched.length) return null;
 
@@ -307,17 +186,8 @@ export function resolveFeaturedEventFromLists(
 const DAY_MS = 86_400_000;
 const MAX_SECONDARY_EVENT_DAYS = 90;
 
-const NON_EVENT_PRIMARY_TAGS = new Set([
-  'retired',
-  'quest log',
-  'quests',
-  'dailies',
-  'places',
-  'stamps',
-  'battledome',
-  'wonderclaw',
-  'shenanigifts',
-]);
+/** Categories whose dated lists count as happening now. */
+const EVENT_CATEGORIES = ['Events', 'Games', 'Plots'];
 
 function toYmd(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -332,7 +202,7 @@ function ymdDiffDays(startYmd: string, endYmd: string): number {
 /**
  * Secondary ongoing events (strictly no grace period — grace applies only to the flagship event):
  * must have BOTH `seriesStart` and `seriesEnd`, active on `todayYmd`, duration <= 90 days,
- * primary tag not in non-event categories, and not already included in `excludeIds`.
+ * category in `EVENT_CATEGORIES`, and not already included in `excludeIds`.
  */
 export function getSecondaryActiveEvents(
   allLists: UserList[],
@@ -347,7 +217,7 @@ export function getSecondaryActiveEvents(
       if (!start || !end) return false;
       if (start > todayYmd || end < todayYmd) return false;
       if (ymdDiffDays(start, end) > MAX_SECONDARY_EVENT_DAYS) return false;
-      return !NON_EVENT_PRIMARY_TAGS.has(primaryTagOf(list).toLowerCase());
+      return EVENT_CATEGORIES.includes(list.officialCategory ?? '');
     })
     .sort(sortByListDateDesc);
 }
@@ -372,7 +242,9 @@ export function buildOfficialSearchIndex(allLists: UserList[]): OfficialSearchEn
   return [...allLists].sort(sortByListDateDesc).map((list) => ({
     list,
     normName: normalizeSearchText(list.name),
-    normText: normalizeSearchText(`${list.name} ${primaryTagOf(list)} ${list.description ?? ''}`),
+    normText: normalizeSearchText(
+      `${list.name} ${officialNamesOf(list).join(' ')} ${list.description ?? ''}`
+    ),
   }));
 }
 

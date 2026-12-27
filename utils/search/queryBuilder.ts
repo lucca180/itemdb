@@ -227,7 +227,7 @@ export function buildSearchQueryParts(options: BuildSearchQueryOptions): SearchQ
 
       if (typeNeg.includes('collectible')) {
         typeFiltersSQL.push(
-          Prisma.sql`not exists (select 1 from listitems li left join userlist l on l.internal_id = li.list_id where li.item_iid = temp.internal_id and l.official = 1 and l.official_tag = 'stamps')`
+          Prisma.sql`not exists (select 1 from listitems li left join userlist l on l.internal_id = li.list_id where li.item_iid = temp.internal_id and l.official = 1 and find_in_set('stamps', l.official_tag))`
         );
       }
 
@@ -267,7 +267,7 @@ export function buildSearchQueryParts(options: BuildSearchQueryOptions): SearchQ
 
       if (typeTrue.includes('collectible')) {
         typeFiltersSQL.push(
-          Prisma.sql`exists (select 1 from listitems li left join userlist l on l.internal_id = li.list_id where li.item_iid = temp.internal_id and l.official = 1 and l.official_tag = 'stamps')`
+          Prisma.sql`exists (select 1 from listitems li left join userlist l on l.internal_id = li.list_id where li.item_iid = temp.internal_id and l.official = 1 and find_in_set('stamps', l.official_tag))`
         );
       }
 
