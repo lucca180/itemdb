@@ -105,6 +105,8 @@ export type OfficialCategoryConfig = {
    * something broader. Breadcrumbs of these lists still follow their category.
    */
   lists?: ListMatch;
+  /** Lists that have ALL of these names (category or label) stay out of the page. */
+  exclude?: string[];
   color: string;
   image: string;
   seoTitle?: string;

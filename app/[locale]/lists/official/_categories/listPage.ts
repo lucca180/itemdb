@@ -29,21 +29,29 @@ const filterPage = (name: string): ListPage => ({
 
 /**
  * Parent page of an official list, for its breadcrumb. The category decides: a guide page or hub
- * is used only when it belongs to the list's category and is the only one that does.
+ * is used only when it belongs to the list's category. The page of a label (Quest Log) wins over
+ * the page of the category itself (Dailies); with more than one label page, none is used.
  */
 export function getOfficialListPage(
   list: Pick<UserList, 'officialCategory' | 'officialTag'>
 ): ListPage | null {
   const names = officialNamesOf(list);
   if (!names.length) return null;
+  const category = list.officialCategory;
   // Not classified yet: follow the first label.
-  if (!list.officialCategory) return getPage(names[0]) ?? filterPage(names[0]);
+  if (!category) return getPage(names[0]) ?? filterPage(names[0]);
 
-  const pages = new Map<string, ListPage>();
-  for (const name of names) {
+  const pageInCategory = (name: string) => {
     const page = getPage(name);
-    if (page?.listCategory === list.officialCategory) pages.set(page.href, page);
+    return page?.listCategory === category ? page : null;
+  };
+
+  const labelPages = new Map<string, ListPage>();
+  for (const label of names.slice(1)) {
+    const page = pageInCategory(label);
+    if (page) labelPages.set(page.href, page);
   }
-  const [first] = pages.values();
-  return first && pages.size === 1 ? first : filterPage(list.officialCategory);
+  if (labelPages.size > 1) return filterPage(category);
+  const [labelPage] = labelPages.values();
+  return labelPage ?? pageInCategory(category) ?? filterPage(category);
 }

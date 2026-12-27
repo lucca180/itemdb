@@ -13,7 +13,11 @@ import {
   getActiveFeaturedEvent,
   type FeaturedEventConfig,
 } from '@app/[locale]/lists/official/_categories/featuredEvent';
-import { matches, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
+import {
+  isExcluded,
+  matches,
+  resolveCategory,
+} from '@app/[locale]/lists/official/_categories/resolve';
 import { stamps, type StampAlbums } from '@app/[locale]/lists/official/_categories/stamps';
 import { isGoalCollectionSlug } from '@utils/goalCounter/collections';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
@@ -102,12 +106,15 @@ async function loadOfficialCategoryListsCached(slug: string): Promise<UserList[]
   if (!category) return [];
 
   const listService = ListService.init();
-  const byTag = await listService.getOfficialListsCat(category.tags.join(','), 3000);
+  const tagged = await listService.getOfficialListsCat(category.tags.join(','), 3000);
+  const byTag = tagged.filter((l) => !isExcluded(l, category));
   if (!category.lists) return byTag;
 
   const seen = new Set(byTag.map((l) => l.internal_id));
   const all = await listService.getUserLists({ username: 'official', limit: -1 });
-  const extra = all.filter((l) => !seen.has(l.internal_id) && matches(l, category.lists));
+  const extra = all.filter(
+    (l) => !seen.has(l.internal_id) && matches(l, category.lists) && !isExcluded(l, category)
+  );
   return [...byTag, ...extra].sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -8,6 +8,8 @@ export const dailies = {
   name: 'Neopets Dailies',
   tags: ['dailies'],
   listCategory: 'Dailies',
+  // The past pools of the Quest Log are in the history of its own page.
+  exclude: ['Quest Log', 'Retired Pools'],
   color: '#D663A6',
   image: 'https://images.neopets.com/images/frontpage/y7_day.gif',
   seoTitle: 'Neopets Dailies & Freebies: All Prize Lists | itemdb',

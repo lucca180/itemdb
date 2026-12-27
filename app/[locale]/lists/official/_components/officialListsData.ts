@@ -15,7 +15,11 @@ import {
   getActiveFeaturedEvent,
   type FeaturedEventConfig,
 } from '@app/[locale]/lists/official/_categories/featuredEvent';
-import { matches, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
+import {
+  isExcluded,
+  matches,
+  resolveCategory,
+} from '@app/[locale]/lists/official/_categories/resolve';
 
 /** Lists without a category. */
 export const UNCATEGORIZED = 'Uncategorized';
@@ -35,7 +39,7 @@ export const NO_FILTER: OfficialFilter = { category: null, label: null, onlyCurr
 
 /** One-click filters of the `All` tab, shown while nothing is selected. */
 export const POPULAR_FILTERS: { name: string; filter: OfficialFilter }[] = [
-  { name: 'Quest Log', filter: { ...NO_FILTER, category: 'Quests', label: 'Quest Log' } },
+  { name: 'Quest Log', filter: { ...NO_FILTER, category: 'Dailies', label: 'Quest Log' } },
   { name: 'Stamps', filter: { ...NO_FILTER, category: 'Collections', label: 'Stamps' } },
   { name: 'Battledome', filter: { ...NO_FILTER, category: 'Battledome' } },
   { name: 'Dailies', filter: { ...NO_FILTER, category: 'Dailies' } },
@@ -148,13 +152,17 @@ export function sortOfficialLists(lists: UserList[], sort: OfficialSortKey): Use
 
 /**
  * Returns every list that belongs to an official category guide (matching either `category.tags`
- * or `category.lists`, mirroring `loadOfficialCategoryLists`).
+ * or `category.lists`, minus `category.exclude`, mirroring `loadOfficialCategoryLists`).
  */
 export function filterListsForCategory(
   allLists: UserList[],
   category: OfficialCategoryConfig
 ): UserList[] {
-  return allLists.filter((l) => hasOfficialName(l, ...category.tags) || matches(l, category.lists));
+  return allLists.filter(
+    (l) =>
+      (hasOfficialName(l, ...category.tags) || matches(l, category.lists)) &&
+      !isExcluded(l, category)
+  );
 }
 
 export type ResolvedFeaturedEvent = {

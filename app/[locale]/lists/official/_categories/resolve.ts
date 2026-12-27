@@ -90,6 +90,10 @@ export const matches = (list: UserList, m?: ListMatch) => {
   return hasOfficialName(list, ...(m.tags ?? []));
 };
 
+/** Does the list have every name in the page's `exclude`? */
+export const isExcluded = (list: UserList, { exclude }: OfficialCategoryConfig) =>
+  !!exclude?.length && exclude.every((name) => hasOfficialName(list, name));
+
 /** Config badges that apply to a list, in config order. */
 export const listLabels = (config: OfficialCategoryConfig, list: UserList) =>
   (config.labels ?? []).filter((l) => matches(list, l.match));

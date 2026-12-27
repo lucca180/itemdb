@@ -4,7 +4,7 @@ export const questLog = {
   slug: 'quest-log',
   name: 'Quest Log Prizes',
   tags: ['quest log'],
-  listCategory: 'Quests',
+  listCategory: 'Dailies',
   color: '#F3C242',
   image: 'https://images.neopets.com/neopies/y25/images/nominees/Surprise_2sytnvcmnj/04.png',
   seoTitle: 'Quest Log Prizes Guide: Daily, Weekly & NeoPass | itemdb',

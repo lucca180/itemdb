@@ -391,4 +391,18 @@ describe('guide splits', () => {
 
     expect(filterListsForCategory(lists, winter!)).toHaveLength(3);
   });
+
+  it('leaves the past Quest Log pools out of the Dailies guide, but not out of their own', () => {
+    const inDailies = (...officialTag: string[]) =>
+      makeList({ officialCategory: 'Dailies', officialTag });
+    const current = inDailies('Quest Log', 'Premium');
+    const pastPool = inDailies('Quest Log', 'Retired Pools');
+    const otherPastPool = inDailies('Retired Pools');
+    const lists = [current, pastPool, otherPastPool];
+
+    const dailies = getOfficialCategory('dailies')!;
+    expect(filterListsForCategory(lists, dailies)).toEqual([current, otherPastPool]);
+    const questLog = getOfficialCategory('quest-log')!;
+    expect(filterListsForCategory(lists, questLog)).toEqual([current, pastPool]);
+  });
 });

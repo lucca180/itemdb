@@ -339,9 +339,14 @@ describe('getOfficialListPage', () => {
   const page = (officialCategory: string | null, ...officialTag: string[]) =>
     getOfficialListPage({ officialCategory, officialTag })?.href ?? null;
 
+  it('prefers the page of a label over the page of the category', () => {
+    expect(page('Dailies', 'Quest Log', 'Retired Pools')).toBe('/lists/official/quest-log');
+    expect(page('Dailies', 'Premium')).toBe('/lists/official/dailies');
+  });
+
   it('uses the only guide page or hub of the list category', () => {
     expect(page('Dailies')).toBe('/lists/official/dailies');
-    expect(page('Quests', 'Dailies', 'Quest Log')).toBe('/lists/official/quest-log');
+    expect(page('Quests', 'Dailies')).toBe('/lists/official?cat=Quests');
     expect(page('Events', 'NC Event', 'Altador Cup')).toBe('/lists/official/altador-cup');
     expect(page('Plots', 'The Void Within')).toBe('/hub/the-void-within');
   });

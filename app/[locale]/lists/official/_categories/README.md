@@ -50,11 +50,13 @@ that makes `/lists/official` hit `official/page.tsx`).
 
 - `tags`: lists with any of these as category or label (case-insensitive) load on the page. A name
   belongs to one page.
-- `listCategory`: list category this page belongs to. A list's breadcrumb points to a page only when
-  it is the only one that belongs to the list's category; otherwise it goes to
-  `/lists/official?cat=<category>`.
+- `listCategory`: list category this page belongs to. A list's breadcrumb points only to a page of
+  the list's own category. The page of a label (Quest Log) wins over the page of the category itself
+  (Dailies). With no page, or more than one label page, it goes to `/lists/official?cat=<category>`.
 - `lists?: ListMatch`: extra official lists by slug, for lists without the page's label (e.g. older
   Stocking Stufftacular lists on Winter Starlight Celebration).
+- `exclude?: string[]`: lists that have **all** of these names stay out of the page (e.g. the past
+  Quest Log pools, which Dailies leaves to the Quest Log page).
 - `ListMatch`: exact `slugs`, `slugPrefix` (string or array), `tags` (category or any label) and/or
   `listCategory` (the list's own category only), all case-insensitive except the last.
 - `archive?: ListMatch`: forced into the collapsed archive regardless of layout (e.g. the
