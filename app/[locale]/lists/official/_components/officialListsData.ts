@@ -20,7 +20,9 @@ import { matches, resolveCategory } from '@app/[locale]/lists/official/_categori
 /** Lists without a category. */
 export const UNCATEGORIZED = 'Uncategorized';
 
-export type OfficialSortKey = 'newest' | 'oldest' | 'az' | 'za';
+/** In the order of the sort menu. */
+export const OFFICIAL_SORT_KEYS = ['newest', 'updated', 'oldest', 'az', 'za'] as const;
+export type OfficialSortKey = (typeof OFFICIAL_SORT_KEYS)[number];
 
 /** `category` and `label` combine; `onlyCurrent` (happening now) replaces the category. */
 export type OfficialFilter = {
@@ -128,9 +130,17 @@ export function sortByListDateDesc(a: UserList, b: UserList): number {
   return getListDate(b).getTime() - getListDate(a).getTime();
 }
 
+/** Sort used until the user picks one: filtered lists start from the last updated. */
+export function getDefaultSort({ category, label, onlyCurrent }: OfficialFilter): OfficialSortKey {
+  return category || label || onlyCurrent ? 'updated' : 'newest';
+}
+
 export function sortOfficialLists(lists: UserList[], sort: OfficialSortKey): UserList[] {
   const copy = [...lists];
   if (sort === 'newest') return copy.sort(sortByListDateDesc);
+  if (sort === 'updated') {
+    return copy.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }
   if (sort === 'oldest') return copy.sort((a, b) => -sortByListDateDesc(a, b));
   if (sort === 'az') return copy.sort((a, b) => a.name.trim().localeCompare(b.name.trim()));
   return copy.sort((a, b) => b.name.trim().localeCompare(a.name.trim()));

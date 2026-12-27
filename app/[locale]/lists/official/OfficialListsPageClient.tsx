@@ -53,6 +53,7 @@ import {
   filterListsForCategory,
   filterPool,
   findMatchingGuides,
+  getDefaultSort,
   getGuideColors,
   getSecondaryActiveEvents,
   isInCategory,
@@ -130,7 +131,9 @@ export function OfficialListsPageClient({
   const deferredQuery = useDeferredValue(query);
   const [searchLimit, setSearchLimit] = useState(PAGE_SIZE);
 
-  const [sort, setSort] = useState<OfficialSortKey>('newest');
+  // `null` until the user picks a sort; the default depends on the filter.
+  const [pickedSort, setPickedSort] = useState<OfficialSortKey | null>(null);
+  const sort = pickedSort ?? getDefaultSort(filter);
   const [view, setView] = useState<OfficialViewMode>('cards');
   const [limit, setLimit] = useState(PAGE_SIZE);
 
@@ -262,7 +265,7 @@ export function OfficialListsPageClient({
       });
     },
     setSort: (nextSort: OfficialSortKey) => {
-      setSort(nextSort);
+      setPickedSort(nextSort);
       window.umami?.track('official-lists-sort', { sort: nextSort });
     },
     setView: (nextView: OfficialViewMode) => {

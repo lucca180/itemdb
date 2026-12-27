@@ -33,6 +33,7 @@ import {
   UNCATEGORIZED,
   type NameCount,
   type OfficialFilter,
+  OFFICIAL_SORT_KEYS,
   type OfficialSortKey,
 } from './officialListsData';
 
@@ -252,7 +253,7 @@ export function OfficialNameOption({
   );
 }
 
-/** 4-option Chakra Sort Menu: Newest (default), Oldest, A–Z, Z–A. */
+/** Sort menu; the initial option comes from `getDefaultSort`. */
 function SortMenu({
   sort,
   onChange,
@@ -263,6 +264,7 @@ function SortMenu({
   const t = useTranslations();
   const labels: Record<OfficialSortKey, string> = {
     newest: t('Lists.officialHub-sort-newest'),
+    updated: t('Lists.officialHub-sort-updated'),
     oldest: t('Lists.officialHub-sort-oldest'),
     az: t('Lists.officialHub-sort-az'),
     za: t('Lists.officialHub-sort-za'),
@@ -291,7 +293,7 @@ function SortMenu({
       <Portal>
         <Menu.Positioner>
           <Menu.Content bg="gray.800" borderColor="whiteAlpha.200" minW="175px">
-            {(['newest', 'oldest', 'az', 'za'] as const).map((key) => {
+            {OFFICIAL_SORT_KEYS.map((key) => {
               const isCurrent = sort === key;
               return (
                 <Menu.Item

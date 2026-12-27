@@ -14,6 +14,7 @@ import {
   EVENT_GUIDES,
   filterListsForCategory,
   filterPool,
+  getDefaultSort,
   getSecondaryActiveEvents,
   isInCategory,
   matchesLabel,
@@ -349,6 +350,20 @@ describe('searchOfficialLists & sortOfficialLists', () => {
     expect(sortOfficialLists([older, newer], 'oldest').map((l) => l.internal_id)).toEqual([1, 2]);
     expect(sortOfficialLists([older, newer], 'az').map((l) => l.internal_id)).toEqual([2, 1]);
     expect(sortOfficialLists([older, newer], 'za').map((l) => l.internal_id)).toEqual([1, 2]);
+  });
+
+  it('sorts by the last update, whatever the list date', () => {
+    const edited = { ...older, updatedAt: '2026-12-20T00:00:00.000Z' };
+    const untouched = { ...newer, updatedAt: '2026-12-01T00:00:00.000Z' };
+    const sorted = sortOfficialLists([untouched, edited], 'updated');
+    expect(sorted.map((l) => l.internal_id)).toEqual([1, 2]);
+  });
+
+  it('starts from the last updated only when something is filtered', () => {
+    expect(getDefaultSort(NO_FILTER)).toBe('newest');
+    expect(getDefaultSort({ ...NO_FILTER, category: 'Dailies' })).toBe('updated');
+    expect(getDefaultSort({ ...NO_FILTER, label: 'Stamps' })).toBe('updated');
+    expect(getDefaultSort({ ...NO_FILTER, onlyCurrent: true })).toBe('updated');
   });
 });
 
