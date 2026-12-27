@@ -13,6 +13,8 @@ import {
   itemSectionTag,
   listItemsTag,
   listMutationCacheTags,
+  listPageCacheTags,
+  OFFICIAL_LISTS_CACHE_TAG,
   outfitsSpeciesTag,
   parseItemSectionTag,
   parseItemTagInternalId,
@@ -72,6 +74,20 @@ describe('appCacheTags', () => {
       'list-items-lucca-7-full-owner',
       'user-lists-lucca',
     ]);
+  });
+
+  it('expires the official pages only when an official list changes', () => {
+    // the internal revalidate route drops tags it doesn't know
+    expect(isAppCacheTag(OFFICIAL_LISTS_CACHE_TAG)).toBe(true);
+    expect(requiresImmediateRevalidation(OFFICIAL_LISTS_CACHE_TAG)).toBe(true);
+
+    expect(listMutationCacheTags('official', 7)).toEqual([
+      ...listPageCacheTags('official', 7),
+      'official-lists',
+    ]);
+    expect(listMutationCacheTags('lucca', 7)).not.toContain('official-lists');
+    // used by a server action any visitor can call
+    expect(listPageCacheTags('official', 7)).not.toContain('official-lists');
   });
 
   it('requires immediate revalidation for list mutation tags only', () => {

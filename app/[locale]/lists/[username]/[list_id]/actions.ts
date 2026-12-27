@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { getClientIp } from '@utils/api/clientIp';
 import type { SearchFilters, SearchStats, UserList } from '@types';
 import { defaultFilters, getFiltersDiff } from '@utils/parseFilters';
-import { listMutationCacheTags } from '@utils/appCacheTags';
+import { listPageCacheTags } from '@utils/appCacheTags';
 import {
   submitListSuggestion,
   SuggestionInputError,
@@ -24,9 +24,10 @@ import {
 } from './loadListPage';
 import type { ListCore, ListItemsData } from './listPage';
 
+/** Only the list's own tags: the save already expired the rest, and any visitor can call this. */
 function invalidateListMutationCaches(core: ListCore) {
   const username = core.list.official ? 'official' : (core.list.owner.username ?? '');
-  for (const tag of listMutationCacheTags(username, core.list.internal_id)) {
+  for (const tag of listPageCacheTags(username, core.list.internal_id)) {
     updateTag(tag);
   }
 }

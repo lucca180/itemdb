@@ -87,9 +87,17 @@ export type OutfitsSpeciesCacheTag = `outfits-${string}`;
 /** Item page reached through an old slug (`SlugRedirect`); expires when an item takes the slug. */
 export type ItemSlugRedirectCacheTag = `slug-redirect-item-${string}`;
 
+/**
+ * Data built from the official lists as a whole: `/lists/official`, its category pages, the stamp
+ * albums and the home event cards. Expires on every official list change.
+ */
+export const OFFICIAL_LISTS_CACHE_TAG = 'official-lists' as const;
+export type OfficialListsCacheTag = typeof OFFICIAL_LISTS_CACHE_TAG;
+
 export type AppCacheTag =
   | HomeCacheTag
   | MallHubCacheTag
+  | OfficialListsCacheTag
   | ItemSlugRedirectCacheTag
   | ItemScopedCacheTag
   | UserListsPageCacheTag
@@ -134,8 +142,8 @@ export function outfitsSpeciesTag(species: string): OutfitsSpeciesCacheTag {
   return `outfits-${species.toLowerCase()}`;
 }
 
-/** Tags invalidated together when list items or list metadata change. */
-export function listMutationCacheTags(username: string, listId: number): AppCacheTag[] {
+/** The list's own page and its owner's profile. */
+export function listPageCacheTags(username: string, listId: number): AppCacheTag[] {
   return [
     listItemsTag(username, listId, 'preload'),
     listItemsTag(username, listId, 'full'),
@@ -145,11 +153,24 @@ export function listMutationCacheTags(username: string, listId: number): AppCach
 }
 
 /**
+ * Tags invalidated together when list items or list metadata change. `username` is `'official'`
+ * for official lists, which also expire `OFFICIAL_LISTS_CACHE_TAG`.
+ */
+export function listMutationCacheTags(username: string, listId: number): AppCacheTag[] {
+  const tags = listPageCacheTags(username, listId);
+  return username === 'official' ? [...tags, OFFICIAL_LISTS_CACHE_TAG] : tags;
+}
+
+/**
  * Mutation-driven revalidation must expire immediately — not SWR — so the next read
  * (e.g. refreshListData right after save) does not return stale cached rows.
  */
 export function requiresImmediateRevalidation(tag: AppCacheTag): boolean {
-  return tag.startsWith('list-items-') || tag.startsWith('user-lists-');
+  return (
+    tag === OFFICIAL_LISTS_CACHE_TAG ||
+    tag.startsWith('list-items-') ||
+    tag.startsWith('user-lists-')
+  );
 }
 
 export function itemRootTag(internalId: number): ItemRootCacheTag {
@@ -258,6 +279,7 @@ export function isAppCacheTag(tag: string): tag is AppCacheTag {
 
   if ((HOME_CACHE_TAGS as readonly string[]).includes(tag)) return true;
   if ((MALL_HUB_CACHE_TAGS as readonly string[]).includes(tag)) return true;
+  if (tag === OFFICIAL_LISTS_CACHE_TAG) return true;
 
   if (ITEM_ROOT_TAG_PATTERN.test(tag)) return true;
 

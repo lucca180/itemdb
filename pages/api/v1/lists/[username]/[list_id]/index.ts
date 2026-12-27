@@ -6,7 +6,7 @@ import prisma from '../../../../../../utils/prisma';
 import { SeriesType } from '@prisma/generated/client';
 import { isFullSyncList, slugify } from '@utils/utils';
 import { ListService, type PutListItemInput } from '@services/ListService';
-import { listMutationCacheTags, userListsTag } from '@utils/appCacheTags';
+import { listMutationCacheTags, OFFICIAL_LISTS_CACHE_TAG, userListsTag } from '@utils/appCacheTags';
 import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 import { isListColorValid } from '@utils/list/listContexts';
 import { canEditListInfo } from '@utils/list/listPermissions';
@@ -61,7 +61,12 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
-export async function revalidateListCaches(listId: number, extraListIds: number[] = []) {
+/** `wasOfficial`: the list was official before the change, so it may have to leave the official pages. */
+export async function revalidateListCaches(
+  listId: number,
+  extraListIds: number[] = [],
+  { wasOfficial = false }: { wasOfficial?: boolean } = {}
+) {
   const listIds = [listId, ...extraListIds];
 
   for (const id of listIds) {
@@ -75,10 +80,14 @@ export async function revalidateListCaches(listId: number, extraListIds: number[
     const ownerUsername = list.user.username ?? '';
     const username = list.official ? 'official' : ownerUsername;
 
-    await triggerAppRevalidation({
+    const tags = new Set([
+      ...listMutationCacheTags(username, id),
       // official lists are tagged under 'official', but their owner's profile also shows them
-      tags: [...new Set([...listMutationCacheTags(username, id), userListsTag(ownerUsername)])],
-    });
+      userListsTag(ownerUsername),
+    ]);
+    if (wasOfficial) tags.add(OFFICIAL_LISTS_CACHE_TAG);
+
+    await triggerAppRevalidation({ tags: [...tags] });
   }
 }
 
@@ -399,7 +408,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       );
     }
 
-    await revalidateListCaches(Number(list_id));
+    await revalidateListCaches(Number(list_id), [], { wasOfficial: list.official });
 
     return res.status(200).json({ success: true, message: 'list updated' });
   } catch (e: any) {

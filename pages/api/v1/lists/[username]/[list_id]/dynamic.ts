@@ -9,6 +9,8 @@ import { ListService } from '@services/ListService';
 import { LogService } from '@services/ActionLogService';
 import { canEditListInfo } from '@utils/list/listPermissions';
 import { logOfficialListAction } from '@services/OfficialListLogService';
+import { OFFICIAL_LISTS_CACHE_TAG } from '@utils/appCacheTags';
+import { triggerAppRevalidation } from '@utils/triggerAppRevalidation';
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   // return res.status(405).json({ error: 'Method not allowed' });
@@ -151,6 +153,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     );
 
     await syncDynamicList(parseInt(list_id), true);
+    if (targetList.official) await triggerAppRevalidation({ tags: [OFFICIAL_LISTS_CACHE_TAG] });
     return res.status(200).json(newList);
   }
 
@@ -171,6 +174,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   await logOfficialListAction(targetList, 'setDynamic', { dynamicType }, user);
 
   await syncDynamicList(parseInt(list_id), true);
+  if (targetList.official) await triggerAppRevalidation({ tags: [OFFICIAL_LISTS_CACHE_TAG] });
   return res.status(200).json(newList);
 };
 

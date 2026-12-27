@@ -231,7 +231,15 @@ Loaders: [`app/server/ncMallHub.ts`](../app/server/ncMallHub.ts)
 | `home-latest-items`, `home-latest-wearable-items`, `home-new-item-count`, `home-trending-items` | [`pages/api/v1/items/process.ts`](../pages/api/v1/items/process.ts) |
 | `home-latest-nc-mall` | [`pages/api/v1/mall/sync.ts`](../pages/api/v1/mall/sync.ts) |
 
-Home tags with no documented automatic invalidation: `home-latest-articles`, `home-latest-prices`, `home-event-card-lists`, `home-trending-lists` — rely on TTL.
+Home tags with no documented automatic invalidation: `home-latest-articles`, `home-latest-prices`, `home-event-card-lists`, `home-trending-lists` — rely on TTL. The event cards also inherit `official-lists` (below).
+
+### Official lists tag → APIs
+
+`official-lists` (`OFFICIAL_LISTS_CACHE_TAG`) covers data built from the official lists as a whole: `/lists/official`, its category pages, the stamp albums and the home event cards. It expires immediately when an official list is created, edited, deleted or has its items or contexts changed: `listMutationCacheTags('official', id)` includes it, and the create, delete and set-dynamic APIs send it themselves.
+
+- `loadOfficialTrendingLists` doesn't carry it: it depends on a slow Umami query, so it relies on TTL.
+- `refreshListData` uses `listPageCacheTags` (without it), because any visitor can call that action.
+- The dynamic list sync (`syncDynamicList`) doesn't revalidate any tag — relies on TTL.
 
 ### Item tags → APIs
 

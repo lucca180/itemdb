@@ -419,6 +419,113 @@ describe('POST /api/v1/lists/[username]', () => {
   });
 });
 
+describe('official pages cache (official-lists tag)', () => {
+  const revalidatedTags = () =>
+    vi.mocked(triggerAppRevalidation).mock.calls.flatMap(([payload]) => payload.tags);
+  const newList = {
+    name: 'Event Prizes',
+    purpose: 'none',
+    visibility: 'public',
+    officialCategory: 'Events',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    checkAuthMock.mockResolvedValue({ user: ADMIN });
+    prismaMock.userList.findMany.mockResolvedValue([]);
+    prismaMock.userList.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.userList.update.mockResolvedValue({});
+  });
+
+  test.each([
+    ['an official list', officialList, true],
+    ['a personal list', personalList, false],
+  ])('editing %s', async (_, list, expires) => {
+    prismaMock.userList.findUnique.mockResolvedValue(list);
+    const query = { username: 'curator', list_id: String(list.internal_id) };
+
+    const infoRes = mockRes();
+    await listHandle(req('POST', query, { description: 'new' }), infoRes);
+    expect(infoRes.statusCode).toBe(200);
+    expect(revalidatedTags().includes('official-lists')).toBe(expires);
+
+    vi.mocked(triggerAppRevalidation).mockClear();
+    const itemInfo = [{ internal_id: 1, item_iid: 2, amount: 3 }];
+    const itemsRes = mockRes();
+    await listHandle(req('POST', query, { action: 'update', itemInfo }), itemsRes);
+    expect(itemsRes.statusCode).toBe(200);
+    expect(revalidatedTags().includes('official-lists')).toBe(expires);
+  });
+
+  test('a list that stops being official leaves the official pages', async () => {
+    prismaMock.userList.findUnique
+      .mockResolvedValueOnce(officialList)
+      // read again after the update
+      .mockResolvedValue({ ...officialList, official: false });
+    const res = mockRes();
+
+    await listHandle(
+      req('POST', { username: 'official', list_id: '10' }, { official: false }),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(revalidatedTags()).toContain('official-lists');
+  });
+
+  test.each([
+    ['an official list', officialList, true],
+    ['a personal list', personalList, false],
+  ])('creating %s', async (_, list, expires) => {
+    prismaMock.userList.create.mockResolvedValue(list);
+    const res = mockRes();
+
+    await listsHandle(
+      req('POST', { username: 'admin' }, { ...newList, official: list.official }),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(revalidatedTags().includes('official-lists')).toBe(expires);
+  });
+
+  test.each([
+    ['an official list', [{ internal_id: 10, official: true, name: 'Event Prizes' }], true],
+    ['a personal list', [], false],
+  ])('deleting %s', async (_, officialLists, expires) => {
+    prismaMock.userList.findMany.mockResolvedValue(officialLists);
+    const res = mockRes();
+
+    await listsHandle(req('DELETE', { username: 'curator' }, { listIds: ['10'] }), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(revalidatedTags().includes('official-lists')).toBe(expires);
+  });
+
+  test.each([
+    ['an official list', officialList, true],
+    ['a personal list', personalList, false],
+  ])('turning %s into a dynamic list', async (_, list, expires) => {
+    prismaMock.userList.findFirst
+      .mockResolvedValueOnce(list)
+      // the sync finds nothing to do
+      .mockResolvedValue(null);
+    const res = mockRes();
+
+    await dynamicHandle(
+      req(
+        'POST',
+        { username: 'admin', list_id: String(list.internal_id) },
+        { dynamicType: 'addOnly', queryData: { s: 'test' } }
+      ),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(revalidatedTags().includes('official-lists')).toBe(expires);
+  });
+});
+
 describe('list color validation', () => {
   beforeEach(() => vi.clearAllMocks());
 

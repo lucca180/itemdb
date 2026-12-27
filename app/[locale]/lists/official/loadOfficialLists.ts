@@ -6,7 +6,7 @@ import { ListService } from '@services/ListService';
 import { getTrendingLists } from '@pages/api/v1/beta/trending';
 import { getUmamiPathPageviews } from '@services/item/trendingItems';
 import type { UserList, WP_Article } from '@types';
-import { fitCacheTag } from '@utils/appCacheTags';
+import { fitCacheTag, OFFICIAL_LISTS_CACHE_TAG } from '@utils/appCacheTags';
 import { wp_getBySlug } from '@pages/api/wp/posts/[slug]';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
 import {
@@ -23,11 +23,12 @@ import { isGoalCollectionSlug } from '@utils/goalCounter/collections';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
 import { hasOfficialName } from '@utils/list/officialTaxonomy';
 
-export const OFFICIAL_LISTS_CACHE_TAG = 'official-lists';
-
+/**
+ * Without `OFFICIAL_LISTS_CACHE_TAG` on purpose: list changes expire that tag, and this entry
+ * depends on a slow Umami query.
+ */
 async function loadOfficialTrendingListsCached() {
   'use cache';
-  cacheTag(OFFICIAL_LISTS_CACHE_TAG);
   cacheTag(`${OFFICIAL_LISTS_CACHE_TAG}-trending`);
   cacheLife('homeSection');
 

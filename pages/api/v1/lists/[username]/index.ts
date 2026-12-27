@@ -6,7 +6,7 @@ import { CheckAuth } from '../../../../../utils/googleCloud';
 import prisma from '../../../../../utils/prisma';
 import { slugify } from '../../../../../utils/utils';
 import { ListService } from '@services/ListService';
-import { userListsTag } from '@utils/appCacheTags';
+import { OFFICIAL_LISTS_CACHE_TAG, userListsTag } from '@utils/appCacheTags';
 import { isListColorValid } from '@utils/list/listContexts';
 import { formatOfficialLabels, isOfficialListCategory } from '@utils/list/officialTaxonomy';
 import { getRandomName } from '@utils/randomName';
@@ -151,7 +151,12 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
     await logOfficialListAction(list, 'createList', { name: list.name }, user);
 
-    await triggerAppRevalidation({ tags: [userListsTag(username as string)] });
+    await triggerAppRevalidation({
+      tags: [
+        userListsTag(username as string),
+        ...(list.official ? [OFFICIAL_LISTS_CACHE_TAG] : []),
+      ],
+    });
 
     return res.status(200).json({ success: true, message: list });
   } catch (e: any) {
@@ -207,7 +212,12 @@ const DELETE = async (req: NextApiRequest, res: NextApiResponse) => {
       await logOfficialListAction(list, 'deleteList', { name: list.name }, user);
     }
 
-    await triggerAppRevalidation({ tags: [userListsTag(username as string)] });
+    await triggerAppRevalidation({
+      tags: [
+        userListsTag(username as string),
+        ...(officialLists.length ? [OFFICIAL_LISTS_CACHE_TAG] : []),
+      ],
+    });
 
     return res.status(200).json({ success: true, message: result });
   } catch (e: any) {
