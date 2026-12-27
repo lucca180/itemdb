@@ -168,3 +168,66 @@ describe('updateOrAddDB dedup guard', () => {
     expect(prismaMock.itemProcess.update).not.toHaveBeenCalled();
   });
 });
+
+describe('updateOrAddDB pending manual check', () => {
+  const DUPLICATE_NAME = 'More than one entry exists with the same name.';
+  const variants = [
+    { internal_id: 1, item_id: 89771, name: 'Capsule', image_id: 'capsule' },
+    { internal_id: 2, item_id: 89787, name: 'Capsule', image_id: 'capsule' },
+  ];
+
+  // Applies the `manual_check` filter of the pending-row lookup.
+  function mockPending(...pending: string[]) {
+    prismaMock.itemProcess.findFirst.mockImplementation(
+      async ({ where }: { where: { manual_check: { notIn?: string[] } } }) => {
+        const match = pending.find((x) => !where.manual_check.notIn?.includes(x));
+        return match ? { manual_check: match } : null;
+      }
+    );
+  }
+
+  test('a pending duplicate-name row does not block a report with a new item_id', async () => {
+    mockPending(DUPLICATE_NAME);
+    mockFindMany(variants);
+
+    const result = await updateOrAddDB(
+      itemProcess({ item_id: 91271, name: 'Capsule', image_id: 'capsule' }),
+      newCtx()
+    );
+
+    expect(result?.item_id).toBe(91271);
+    expect(prismaMock.itemProcess.update).not.toHaveBeenCalled();
+  });
+
+  test('a report without item_id is still flagged', async () => {
+    mockPending(DUPLICATE_NAME);
+    mockFindMany(variants);
+
+    const result = await updateOrAddDB(
+      itemProcess({ name: 'Capsule', image_id: 'capsule' }),
+      newCtx()
+    );
+
+    expect(result).toBeUndefined();
+    expect(prismaMock.itemProcess.update).toHaveBeenCalledWith({
+      data: { manual_check: DUPLICATE_NAME },
+      where: { internal_id: 1 },
+    });
+  });
+
+  test('any other pending manual check still blocks a report with an item_id', async () => {
+    mockPending(DUPLICATE_NAME, 'unreleased');
+    mockFindMany(variants);
+
+    const result = await updateOrAddDB(
+      itemProcess({ item_id: 91271, name: 'Capsule', image_id: 'capsule' }),
+      newCtx()
+    );
+
+    expect(result).toBeUndefined();
+    expect(prismaMock.itemProcess.update).toHaveBeenCalledWith({
+      data: { manual_check: 'unreleased' },
+      where: { internal_id: 1 },
+    });
+  });
+});

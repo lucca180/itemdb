@@ -25,6 +25,8 @@ const ITEM_PROCESS_DB_CONCURRENCY = 7;
 const ITEM_PROCESS_PALETTE_CONCURRENCY = 10;
 const ITEM_PROCESS_OPENABLE_CONCURRENCY = 5;
 
+const DUPLICATE_NAME_ERROR = 'More than one entry exists with the same name.';
+
 export type ProcessItemQueueOptions = {
   limit?: number;
   offset?: number;
@@ -278,10 +280,12 @@ export async function updateOrAddDB(
 
     if (!slugify(item.name)) throw 'invalid data';
 
+    // An item_id tells same-name items apart, so a pending duplicate-name row doesn't block it.
     const manualCheck = await prisma.itemProcess.findFirst({
       where: {
         manual_check: {
           not: null,
+          ...(item.item_id ? { notIn: [DUPLICATE_NAME_ERROR] } : {}),
         },
         processed: false,
         OR: [
@@ -363,7 +367,7 @@ export async function updateOrAddDB(
     if (dbItemList.length > 1) {
       const sameItemId = dbItemList.filter((x) => x.item_id === item.item_id);
       if (sameItemId.length === 1) dbItem = sameItemId[0];
-      else throw 'More than one entry exists with the same name.';
+      else throw DUPLICATE_NAME_ERROR;
     }
 
     const changeObj = {} as ItemChangesLog;
