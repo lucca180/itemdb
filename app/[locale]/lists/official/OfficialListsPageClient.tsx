@@ -142,6 +142,8 @@ export function OfficialListsPageClient({
   const sort = pickedSort ?? getDefaultSort(filter);
   const [view, setView] = useState<OfficialViewMode>('cards');
   const [limit, setLimit] = useState(PAGE_SIZE);
+  // Kept here because the categories tab unmounts when another one opens.
+  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -247,6 +249,15 @@ export function OfficialListsPageClient({
     handleQueryChange('');
     goTo({ filter, tab: next });
     window.umami?.track('official-lists-tab', { tab: next });
+  };
+
+  const toggleCategory = (name: string) => {
+    if (expandedCategories.includes(name)) {
+      setExpandedCategories(expandedCategories.filter((other) => other !== name));
+      return;
+    }
+    setExpandedCategories([...expandedCategories, name]);
+    window.umami?.track('official-lists-more-labels', { category: name });
   };
 
   const resetAllFilters = () => {
@@ -793,39 +804,6 @@ export function OfficialListsPageClient({
               borderRadius="md"
               minW={0}
             >
-              <Flex
-                justify="space-between"
-                align={{ base: 'flex-start', md: 'baseline' }}
-                flexFlow={{ base: 'column', md: 'row' }}
-                gap={1}
-              >
-                <Heading as="h2" size="md">
-                  {t('Lists.officialHub-annual-event-guides')}
-                </Heading>
-                <Text fontSize="xs" color="whiteAlpha.600">
-                  {t('Lists.officialHub-annual-event-guides-hint')}
-                </Text>
-              </Flex>
-              <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={2.5}>
-                {EVENT_GUIDES.map((guide) => (
-                  <GuideBanner
-                    key={guide.slug}
-                    guide={guide}
-                    count={guideListCount(guide)}
-                    source="categories"
-                  />
-                ))}
-              </SimpleGrid>
-            </Flex>
-
-            <Flex
-              direction="column"
-              gap={3}
-              bg="blackAlpha.500"
-              p={{ base: 3, md: 4 }}
-              borderRadius="md"
-              minW={0}
-            >
               <Heading as="h2" size="md">
                 {t('Lists.officialHub-all-categories')}
               </Heading>
@@ -848,8 +826,9 @@ export function OfficialListsPageClient({
                       </Button>
                     </Flex>
                     <CategoryLabels
-                      category={name}
                       labels={countLabels(allLists.filter((l) => isInCategory(l, name)))}
+                      expanded={expandedCategories.includes(name)}
+                      onToggle={() => toggleCategory(name)}
                       onSelect={(selected) =>
                         filterActions.apply(
                           { ...NO_FILTER, category: name, label: selected },
@@ -870,24 +849,20 @@ export function OfficialListsPageClient({
 
 /** Labels of a category in the `Categories & Guides` tab: the most used ones, the rest on demand. */
 function CategoryLabels({
-  category,
   labels,
+  expanded,
+  onToggle,
   onSelect,
 }: {
-  category: string;
   labels: NameCount[];
+  expanded: boolean;
+  onToggle: () => void;
   onSelect: (label: string) => void;
 }) {
   const t = useTranslations();
   const formatter = useFormatter();
-  const [expanded, setExpanded] = useState(false);
   const hiddenCount = labels.length - CATEGORY_LABELS_SHOWN;
   const shown = expanded ? labels : labels.slice(0, CATEGORY_LABELS_SHOWN);
-
-  const toggle = () => {
-    if (!expanded) window.umami?.track('official-lists-more-labels', { category });
-    setExpanded(!expanded);
-  };
 
   return (
     <Flex direction="column" gap={1}>
@@ -906,7 +881,7 @@ function CategoryLabels({
           color="blue.300"
           alignSelf="flex-start"
           aria-expanded={expanded}
-          onClick={toggle}
+          onClick={onToggle}
         >
           {expanded
             ? t('Lists.officialHub-see-less')
