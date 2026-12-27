@@ -4,6 +4,7 @@ import NextImage from 'next/image';
 import MainLink from '@components/Utils/MainLink';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import type { FeaturedEventConfig } from '@app/[locale]/lists/official/_categories/featuredEvent';
 
 type NestedCssObject = Record<string, unknown>;
 
@@ -286,6 +287,61 @@ export async function WinterStarlightHomeCard({ children }: { children: ReactNod
       }}
       innerStyle={{
         border: `2px solid ${Color('#fff').alpha(0.1).hexa()}`,
+      }}
+    >
+      {children}
+    </HorizontalHomeCard>
+  );
+}
+
+export async function FeaturedEventHomeBanner({
+  event,
+  children,
+}: {
+  event: FeaturedEventConfig;
+  children: ReactNode;
+}) {
+  const t = await getTranslations();
+  const home = event.home;
+  if (!home) return null;
+
+  return (
+    <HorizontalHomeCard
+      color={home.color}
+      bgOpacity={home.bgOpacity ?? '0.4'}
+      h={50}
+      w={50}
+      image={home.icon}
+      viewAllLink={event.href}
+      title={event.title}
+      isSmall
+      utm_content={home.utmContent}
+      viewAllText={t('General.view-all')}
+      css={{
+        position: 'relative',
+        isolation: 'isolate',
+        overflow: 'hidden',
+        ...(home.iconShadow
+          ? { '& .card-icon': { filter: `drop-shadow(0 0 5px ${home.iconShadow})` } }
+          : {}),
+        ...(home.titleShadow ? { '& h2': { textShadow: `0 0 10px ${home.titleShadow}` } } : {}),
+        '&::before': {
+          content: "''",
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backgroundImage: `url('${home.bgImage}')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          opacity: 0.5,
+          filter: 'blur(10px) brightness(0.5)',
+          zIndex: -1,
+        },
+      }}
+      innerStyle={{
+        border: `2px solid ${home.borderColor ?? Color('#fff').alpha(0.1).hexa()}`,
       }}
     >
       {children}

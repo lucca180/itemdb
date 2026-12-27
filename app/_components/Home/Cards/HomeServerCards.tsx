@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import { HOME_TAG_DRIVEN_LIFE, HOME_TRENDING_LIFE } from '@app/_components/Home/homeCacheLife';
-import { cacheLifeUntil } from '@utils/getCachedNow';
+import { cacheLifeUntil, getCachedTodayNST } from '@utils/getCachedNow';
 import { getNextNSTDayStart } from '@utils/utils';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getTrendingLists } from '@pages/api/v1/beta/trending';
@@ -10,6 +10,7 @@ import { loadRecentlyReleasedCombos } from '@app/server/rainbowPool';
 import { HomeCard } from '@components/Card/HomeCard';
 import {
   BirthdayHomeCard,
+  FeaturedEventHomeBanner,
   HorizontalHomeCard,
   WinterStarlightHomeCard,
 } from '@components/Card/HorizontalHomeCard';
@@ -17,8 +18,13 @@ import { FeaturedListsGrid } from '@components/Home/FeaturedListsGrid';
 import { ComboTile } from '@app/[locale]/rainbow-pool/components/ComboTile';
 import type { UserList } from '@types';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
+import {
+  getActiveFeaturedEvent,
+  nstMsToYmd,
+} from '@app/[locale]/lists/official/_categories/featuredEvent';
 import { resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
 import {
+  loadActiveFeaturedEvent,
   loadOfficialCategoryLists,
   loadOfficialListPageviews,
 } from '@app/[locale]/lists/official/loadOfficialLists';
@@ -218,6 +224,33 @@ async function BirthdayCelebrationHomeCardContent() {
     <BirthdayHomeCard>
       <FeaturedListsGrid lists={lists.slice(0, 3)} utmContent="birthday-lists" isSmall />
     </BirthdayHomeCard>
+  );
+}
+
+export async function ActiveEventHomeCard() {
+  const todayYmd = nstMsToYmd(await getCachedTodayNST());
+  const active = getActiveFeaturedEvent(todayYmd);
+  if (!active?.home) return null;
+
+  return (
+    <Suspense fallback={<FeaturedEventHomeBanner event={active}>{null}</FeaturedEventHomeBanner>}>
+      <ActiveEventHomeCardContent todayYmd={todayYmd} />
+    </Suspense>
+  );
+}
+
+async function ActiveEventHomeCardContent({ todayYmd }: { todayYmd: string }) {
+  const data = await loadActiveFeaturedEvent(todayYmd);
+  if (!data || !data.event.home || !data.lists.length) return null;
+
+  return (
+    <FeaturedEventHomeBanner event={data.event}>
+      <FeaturedListsGrid
+        lists={data.lists.slice(0, 3)}
+        utmContent={data.event.home.utmContent}
+        isSmall
+      />
+    </FeaturedEventHomeBanner>
   );
 }
 

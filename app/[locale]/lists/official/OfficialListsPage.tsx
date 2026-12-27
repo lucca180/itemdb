@@ -1,16 +1,14 @@
 import { Suspense } from 'react';
-import { Flex, Heading, Link, Separator, Skeleton, Text } from '@chakra-ui/react';
-import { Link as I18nLink } from '@i18n/navigation';
+import { Flex, Heading, Link, Separator, SimpleGrid, Skeleton, Text } from '@chakra-ui/react';
 import { OFFICIAL_CRITERIA_URL } from '@utils/list/officialListLinks';
 import HeaderCard from '@components/Card/HeaderCard';
+import MainLink from '@components/Utils/MainLink';
 import { BreadcrumbsView } from '@components/Breadcrumbs/BreadcrumbsView';
 import { getTranslations } from 'next-intl/server';
+import { getCachedTodayNST } from '@utils/getCachedNow';
+import { nstMsToYmd } from '@app/[locale]/lists/official/_categories/featuredEvent';
 import { loadOfficialAllLists, loadOfficialTrendingLists } from './loadOfficialLists';
-import {
-  OfficialAllListsSlot,
-  OfficialListsPageClient,
-  OfficialTrendingListsSlot,
-} from './OfficialListsPageClient';
+import { OfficialListsPageClient } from './OfficialListsPageClient';
 
 type OfficialListsHeaderProps = {
   locale: string;
@@ -54,13 +52,13 @@ async function OfficialListsHeader({ locale }: OfficialListsHeaderProps) {
           br: () => <br />,
           Link: (chunk) => (
             <Link asChild color="whiteAlpha.900" fontWeight="bold">
-              <I18nLink
+              <MainLink
                 href={OFFICIAL_CRITERIA_URL}
-                data-umami-event="official-criteria-cta"
-                data-umami-event-label="official-header"
+                trackEvent="official-criteria-cta"
+                trackEventLabel="official-header"
               >
                 {chunk}
-              </I18nLink>
+              </MainLink>
             </Link>
           ),
         })}
@@ -69,51 +67,48 @@ async function OfficialListsHeader({ locale }: OfficialListsHeaderProps) {
   );
 }
 
-export function OfficialTrendingListsSkeleton() {
+export function OfficialListsHubSkeleton() {
   return (
-    <Flex flexFlow="column" gap={3} bg="blackAlpha.500" p={4} borderRadius="md">
-      <Skeleton h="28px" w="160px" />
-      <Flex gap={3} justifyContent="center" flexWrap="wrap" py={2}>
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={index} h="220px" w="220px" borderRadius="md" />
-        ))}
+    <Flex flexFlow="column" gap={4}>
+      <Skeleton h="54px" borderRadius="xl" />
+      <Flex flexFlow="column" gap={3} bg="blackAlpha.500" p={4} borderRadius="md">
+        <Skeleton h="28px" w="200px" />
+        <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={3}>
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Skeleton key={index} h="120px" borderRadius="md" />
+          ))}
+        </SimpleGrid>
       </Flex>
     </Flex>
   );
 }
 
-export function OfficialAllListsSkeleton() {
-  return (
-    <Flex flexFlow="column" gap={3} bg="blackAlpha.500" p={4} borderRadius="md">
-      <Skeleton h="28px" w="180px" />
-      <Flex gap={3} justifyContent="center" flexWrap="wrap" py={2}>
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} h="220px" w="220px" borderRadius="md" />
-        ))}
-      </Flex>
-    </Flex>
-  );
-}
-
-async function OfficialTrendingLists({ canEdit }: { canEdit: boolean }) {
-  const trendingLists = await loadOfficialTrendingLists();
-  return <OfficialTrendingListsSlot trendingLists={trendingLists} canEdit={canEdit} />;
-}
-
-async function OfficialAllLists({
-  canEdit,
-  groupByYear,
-}: {
+type OfficialListsContentProps = {
+  initialCat?: string;
   canEdit: boolean;
-  groupByYear?: boolean;
-}) {
-  const { allLists, categories } = await loadOfficialAllLists();
+  initialApplyOpen?: boolean;
+};
+
+async function OfficialListsContent({
+  initialCat,
+  canEdit,
+  initialApplyOpen,
+}: OfficialListsContentProps) {
+  // Only await fast DB/cache data so tabs, search, featured event, guides and all 815 lists
+  // render immediately even on a cold Umami cache. Trending streams in via its own Suspense.
+  const [todayNST, { allLists }] = await Promise.all([getCachedTodayNST(), loadOfficialAllLists()]);
+  const todayYmd = nstMsToYmd(todayNST);
+  const trendingListsPromise = loadOfficialTrendingLists().catch(() => []);
+
   return (
-    <OfficialAllListsSlot
+    <OfficialListsPageClient
+      key={initialCat ?? 'all'}
       allLists={allLists}
-      categories={categories}
+      trendingListsPromise={trendingListsPromise}
+      todayYmd={todayYmd}
       canEdit={canEdit}
-      groupByYear={groupByYear}
+      initialCat={initialCat}
+      initialApplyOpen={initialApplyOpen}
     />
   );
 }
@@ -124,8 +119,6 @@ type OfficialListsPageBodyProps = {
   canEdit: boolean;
   /** `?apply` opens the apply modal on load (linked from the "make your list official" CTAs). */
   initialApplyOpen?: boolean;
-  /** `?groupBy=year` groups the lists by year. */
-  groupByYear?: boolean;
 };
 
 export async function OfficialListsPageBody({
@@ -133,25 +126,18 @@ export async function OfficialListsPageBody({
   initialCat,
   canEdit,
   initialApplyOpen,
-  groupByYear,
 }: OfficialListsPageBodyProps) {
   return (
     <>
       <OfficialListsHeader locale={locale} />
-      <Separator />
-      {/* keyed by category so navigating between ?cat= values resets the client state */}
-      <OfficialListsPageClient
-        key={initialCat ?? 'all'}
-        initialCat={initialCat}
-        initialApplyOpen={initialApplyOpen}
-      >
-        <Suspense fallback={<OfficialTrendingListsSkeleton />}>
-          <OfficialTrendingLists canEdit={canEdit} />
-        </Suspense>
-        <Suspense fallback={<OfficialAllListsSkeleton />}>
-          <OfficialAllLists canEdit={canEdit} groupByYear={groupByYear} />
-        </Suspense>
-      </OfficialListsPageClient>
+      <Separator mb={4} />
+      <Suspense fallback={<OfficialListsHubSkeleton />}>
+        <OfficialListsContent
+          initialCat={initialCat}
+          canEdit={canEdit}
+          initialApplyOpen={initialApplyOpen}
+        />
+      </Suspense>
     </>
   );
 }

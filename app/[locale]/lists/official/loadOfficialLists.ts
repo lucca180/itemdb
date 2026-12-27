@@ -9,7 +9,11 @@ import type { UserList, WP_Article } from '@types';
 import { fitCacheTag } from '@utils/appCacheTags';
 import { wp_getBySlug } from '@pages/api/wp/posts/[slug]';
 import { getOfficialCategory } from '@app/[locale]/lists/official/_categories';
-import { matches } from '@app/[locale]/lists/official/_categories/resolve';
+import {
+  getActiveFeaturedEvent,
+  type FeaturedEventConfig,
+} from '@app/[locale]/lists/official/_categories/featuredEvent';
+import { matches, resolveCategory } from '@app/[locale]/lists/official/_categories/resolve';
 import { stamps, type StampAlbums } from '@app/[locale]/lists/official/_categories/stamps';
 import { isGoalCollectionSlug } from '@utils/goalCounter/collections';
 import { toAvatarUrl } from '@utils/goalCounter/stampGoalData';
@@ -30,10 +34,60 @@ async function loadOfficialTrendingListsCached() {
   cacheTag(`${OFFICIAL_LISTS_CACHE_TAG}-trending`);
   cacheLife('homeSection');
 
-  return getTrendingLists(9);
+  // Fetch extra so we still have 9 lists after excluding active flagship event lists.
+  return getTrendingLists(18);
 }
 
 export const loadOfficialTrendingLists = cache(loadOfficialTrendingListsCached);
+
+export type ActiveFeaturedEventData = {
+  event: FeaturedEventConfig;
+  lists: UserList[];
+};
+
+async function loadActiveFeaturedEventCached(
+  todayYmd: string
+): Promise<ActiveFeaturedEventData | null> {
+  'use cache';
+  cacheTag(OFFICIAL_LISTS_CACHE_TAG);
+  cacheTag('home-event-card-lists');
+  cacheLife('homeSlow');
+
+  const event = getActiveFeaturedEvent(todayYmd);
+  if (!event) return null;
+
+  try {
+    const pageviews = await loadOfficialListPageviews();
+    const views = (l: UserList) => pageviews[(l.slug ?? '').toLowerCase()] ?? 0;
+
+    if (event.categorySlug && event.year) {
+      const category = getOfficialCategory(event.categorySlug);
+      if (!category) return null;
+      const catLists = await loadOfficialCategoryLists(event.categorySlug);
+      const resolved = resolveCategory(category, catLists, pageviews);
+      if (resolved.type !== 'editions' || resolved.latest?.year !== event.year) return null;
+      const ordered = [...resolved.latest.lists].sort((a, b) => views(b) - views(a));
+      return ordered.length ? { event, lists: ordered } : null;
+    }
+
+    const { allLists } = await loadOfficialAllLists();
+    const matched = allLists.filter((l) => {
+      if (event.slugs?.length && l.slug && event.slugs.includes(l.slug)) return true;
+      if (event.tags?.length) {
+        const lowerTags = event.tags.map((t) => t.toLowerCase());
+        return l.officialTag.some((t) => lowerTags.includes(t.toLowerCase()));
+      }
+      return false;
+    });
+    if (!matched.length) return null;
+    const ordered = [...matched].sort((a, b) => views(b) - views(a));
+    return { event, lists: ordered };
+  } catch {
+    return null;
+  }
+}
+
+export const loadActiveFeaturedEvent = cache(loadActiveFeaturedEventCached);
 
 async function loadOfficialAllListsCached() {
   'use cache';

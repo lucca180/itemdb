@@ -69,6 +69,7 @@ Route: [`app/[locale]/page.tsx`](../app/[locale]/page.tsx)
 | `getCachedLatestItems` | [`HomeServerCards.tsx`](../app/_components/Home/Cards/HomeServerCards.tsx) | `home-latest-items` | `homeSection` | `LatestItemsHomeCard` |
 | `getCachedTrendingItems` | same | `home-trending-items` | `homeSlow` | `TrendingItemsHomeCard` |
 | `getCachedFeaturedLists` | same | `home-trending-lists` | `homeSlow` | `FeaturedListsHomeCard` |
+| `loadActiveFeaturedEvent` | [`loadOfficialLists.ts`](../app/[locale]/lists/official/loadOfficialLists.ts) | `official-lists`, `home-event-card-lists` | `homeSlow` | `ActiveEventHomeCard`, `OfficialListsPage` |
 | `getCachedLatestNcMallItems` | same | `home-latest-nc-mall` | inline 600s | `LatestNcMallHomeCard` |
 | `getCachedLeavingNcMallItems` | same | `home-latest-nc-mall` | inline 600s | `LeavingNcMallHomeCard` |
 | `getCachedLatestWearableItems` | same | `home-latest-wearable-items` | `homeSection` | `LatestWearableHomeCard` |
