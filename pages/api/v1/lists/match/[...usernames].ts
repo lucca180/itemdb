@@ -13,7 +13,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
   const { usernames, list_id } = req.query;
 
-  if (!Array.isArray(usernames) || usernames.length < 2)
+  if (!Array.isArray(usernames) || usernames.length !== 2)
     return res.status(400).json({ error: 'Bad Request' });
 
   const [seeker, offerer] = usernames;
@@ -32,6 +32,9 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     return res.status(200).json(listMatch);
   } catch (e: any) {
+    if (e?.message === 'User Not Found' || e?.message === 'List Not Found')
+      return res.status(404).json({ error: e.message });
+
     console.error(e);
     return res.status(500).json({ error: 'Internal Server Error' });
   }

@@ -1,7 +1,7 @@
 import { decodeSiteToken, verifySessionToken } from '@utils/api/api-utils';
 import { expect, test, describe, vi, afterEach, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { apiMiddleware } from '../../proxy';
+import { apiMiddleware, proxy } from '../../proxy';
 import { createSession, redis, redis_setItemCount } from '@utils/api/redis';
 import { generateAPIToken } from '@pages/api/auth/token';
 import { verifyTurnstileToken } from '@utils/api/turnstile';
@@ -97,6 +97,28 @@ describe.concurrent('API Access tests', () => {
 
     const response = await apiMiddleware(request);
     expect(response.status).toBe(401);
+  });
+
+  test.each([
+    '/api/v1/items/1',
+    '/api/v1/items/1.0',
+    '/api/v1/items/1.json',
+    '/api/v1/lists/match/a/b/x.json',
+  ])('a dot in the path does not skip API auth: %s', async (path) => {
+    const response = await proxy(new NextRequest(`http://localhost${path}`));
+    expect(response.status).toBe(401);
+  });
+
+  test('cached images with a file extension still skip API auth', async () => {
+    const response = await proxy(new NextRequest('http://localhost/api/cache/preview/abc.png'));
+    expect(response.headers.get('x-itemdb-skip')).toBe('true');
+    expect(response.status).toBe(200);
+  });
+
+  test('public files outside the API are served without auth', async () => {
+    const response = await proxy(new NextRequest('http://localhost/logo.png'));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.status).toBe(200);
   });
 
   describe.concurrent('Session Token tests', async () => {

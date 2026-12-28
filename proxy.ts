@@ -54,15 +54,16 @@ export const config = {
 };
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/_next') || PUBLIC_FILE.test(request.nextUrl.pathname)) {
-    return NextResponse.next();
-  }
+  if (request.nextUrl.pathname.startsWith('/_next')) return NextResponse.next();
 
+  // must run before the PUBLIC_FILE check: a dot in an API path can't skip auth and rate limit
   if (request.nextUrl.pathname.startsWith('/api/')) {
     if (skipAPIMiddleware) return NextResponse.next();
 
     return apiMiddleware(request);
   }
+
+  if (PUBLIC_FILE.test(request.nextUrl.pathname)) return NextResponse.next();
 
   const startTime = Date.now();
 
