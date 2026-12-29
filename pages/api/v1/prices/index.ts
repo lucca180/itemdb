@@ -8,7 +8,7 @@ import { ItemData } from '../../../../types';
 import { differenceInCalendarDays } from 'date-fns';
 import { chunk } from 'lodash';
 import { isValidOptionalOwnerHash, isValidOwnerHash, withoutOwnerData } from '@utils/ownerHash';
-import { validateExtractorHash } from '@utils/api/hashValidator';
+import { validateExtractorHash, type HashValidationMode } from '@utils/api/hashValidator';
 import { getImageId } from '@utils/item/imageId';
 import {
   getAuctionSoldSuffix,
@@ -16,6 +16,13 @@ import {
 } from '@utils/prices/auctionPriceUpsert';
 
 const AUCTION_BATCH_SIZE = 5;
+
+/** Price types the Item Data Extractor may send. Trade prices only come from the trades flow. */
+const EXTRACTOR_PRICE_TYPES = ['sw', 'ssw', 'usershop', 'restock'];
+
+/** Auctions are only accepted from Tarnum (key bypass), plus local development. */
+const AUCTION_MODES: HashValidationMode[] = ['bypass', 'dev-skip'];
+
 type RestockAuction = Prisma.RestockAuctionHistoryCreateManyInput & { addToPriceProcess: boolean };
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -67,10 +74,17 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   if (!hashValidation.valid) return res.status(400).json({ error: 'Invalid hash' });
 
+  const allowedTypes = AUCTION_MODES.includes(hashValidation.mode)
+    ? [...EXTRACTOR_PRICE_TYPES, 'auction']
+    : EXTRACTOR_PRICE_TYPES;
+
   const dataList = [];
 
   for (const priceInfo of itemPrices) {
     let { name, img, owner, ownerHash, stock, value, otherInfo, type, item_id, neo_id } = priceInfo;
+
+    // skipped, not rejected: the extractor still sends the auctions its users see
+    if (!allowedTypes.includes(type)) continue;
 
     let imageId: string | null = null;
 

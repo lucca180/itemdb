@@ -130,7 +130,7 @@ export const winterStarlightCelebration = {
   name: 'Winter Starlight Celebration',
   tags: ['advent calendar', 'Winter Starlight Celebration'],
   listCategory: 'Events',
-  // The celebration only exists since 2025, so older Stocking Stufftacular lists don't have its label.
+  // Stocking Stufftacular lists have their own label, not the celebration's, so they are picked by slug.
   lists: {
     slugPrefix: 'stocking-stufftacular-',
     slugs: [
