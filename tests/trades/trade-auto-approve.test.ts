@@ -6,9 +6,10 @@ const prismaMock = vi.hoisted(() => ({
 }));
 
 const commitFeedbackDecision = vi.hoisted(() => vi.fn());
+const metricsCount = vi.hoisted(() => vi.fn());
 
 vi.mock('server-only', () => ({}));
-vi.mock('@sentry/nextjs', () => ({ metrics: { count: vi.fn() } }));
+vi.mock('@sentry/nextjs', () => ({ metrics: { count: metricsCount } }));
 vi.mock('@utils/prisma', () => ({ default: prismaMock }));
 vi.mock('@services/feedback/feedbackCommit', () => ({ commitFeedbackDecision }));
 
@@ -36,6 +37,7 @@ const trade = (wishlist: string, price: number | null, extra: object = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.TRADE_AUTO_APPROVE;
+  delete process.env.TRADE_SAFE_PARSER;
   prismaMock.items.findMany.mockResolvedValue([]);
   commitFeedbackDecision.mockResolvedValue('approve');
 });
@@ -70,15 +72,6 @@ describe('autoApproveTradeFeedback', () => {
     prismaMock.feedbacks.findUnique.mockResolvedValue(
       feedbackRow(trade('20m + 2 cool neggs', 30_000_000))
     );
-
-    await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
-    expect(commitFeedbackDecision).not.toHaveBeenCalled();
-  });
-
-  test('never approves a price suggested by the parser itself', async () => {
-    const row = feedbackRow(trade('50m obo', 50_000_000));
-    row.json = JSON.stringify({ ...JSON.parse(row.json), parser_price: true });
-    prismaMock.feedbacks.findUnique.mockResolvedValue(row);
 
     await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
     expect(commitFeedbackDecision).not.toHaveBeenCalled();
@@ -149,5 +142,71 @@ describe('autoApproveTradeFeedback', () => {
     commitFeedbackDecision.mockResolvedValue(null);
 
     await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
+  });
+});
+
+describe('autoApproveTradeFeedback with a price suggested by the parser', () => {
+  const suggest = (suggested: object) => {
+    const row = feedbackRow(suggested);
+    row.json = JSON.stringify({ ...JSON.parse(row.json), pageRef: 'auto', parser_price: true });
+    prismaMock.feedbacks.findUnique.mockResolvedValue(row);
+  };
+
+  test('approves a safe wishlist, marked apart from the other approvals', async () => {
+    suggest(trade('50m or 10 cool neggs', 50_000_000));
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
+
+    const [, decision, options] = commitFeedbackDecision.mock.calls[0];
+    expect(decision).toBe('approve');
+    expect(JSON.parse(options.json).autoApprove).toEqual({
+      by: 'safe-parser-price',
+      version: 1,
+      reason: 'single value',
+    });
+    expect(metricsCount).toHaveBeenCalledWith('feedback.trade_auto_approve', 1, {
+      attributes: { reason: 'single value', source: 'parser' },
+    });
+  });
+
+  test.each([
+    ['a wishlist that leaves doubt', trade('Cheapest is 50m', 50_000_000)],
+    ['a price other than the one in the wishlist', trade('50m obo', 5_000_000)],
+    [
+      'several units of the item',
+      trade('50m obo', 25_000_000, {
+        items: [{ internal_id: 5, item_iid: 100, amount: 2, order: 0, price: 25_000_000 }],
+      }),
+    ],
+    [
+      'several items',
+      trade('50m each', 50_000_000, {
+        items: [
+          { internal_id: 5, item_iid: 100, amount: 1, order: 0, price: 50_000_000 },
+          { internal_id: 6, item_iid: 200, amount: 1, order: 1, price: 50_000_000 },
+        ],
+      }),
+    ],
+  ])('leaves %s to a vote', async (_, suggested) => {
+    suggest(suggested);
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
+    expect(commitFeedbackDecision).not.toHaveBeenCalled();
+  });
+
+  test('uses what the owner wrote, however far from the item price', async () => {
+    suggest(trade('14K', 14_000));
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
+  });
+
+  test('its kill switch does not touch the other approvals', async () => {
+    process.env.TRADE_SAFE_PARSER = 'off';
+
+    suggest(trade('50m obo', 50_000_000));
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
+
+    prismaMock.feedbacks.findUnique.mockResolvedValue(feedbackRow(trade('50m obo', 50_000_000)));
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
   });
 });

@@ -70,6 +70,7 @@ export async function POST(request: Request) {
       try {
         const parsed = JSON.parse(json as string) as FeedbackParsed | null;
         const trade = parsed?.content?.trade as TradeData | undefined;
+        // parser prices are only auto approved when they are created
         if (!trade?.items?.length || parsed?.parser_price) return;
 
         const check = await checkTradeFeedback(trade);

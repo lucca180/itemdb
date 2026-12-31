@@ -677,7 +677,7 @@ export type FeedbackParsed = {
   content: any;
   /** auto priced from this similar lot */
   auto_ref?: number;
-  /** auto priced by the wishlist parser: always voted, never auto approved */
+  /** auto priced by the wishlist parser: only auto approved when the wishlist is safe */
   parser_price?: boolean;
 };
 

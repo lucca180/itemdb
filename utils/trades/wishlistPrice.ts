@@ -2,7 +2,7 @@
 // price each lot slot should get (null = leave blank), or abstains when the wishlist is
 // ambiguous. Pure: item names the wishlist may mention are passed in by the caller.
 
-const UNIT: Record<string, number> = {
+export const UNIT: Record<string, number> = {
   k: 1e3,
   m: 1e6,
   mil: 1e6,
@@ -19,7 +19,7 @@ const UNIT: Record<string, number> = {
   bil: 1e9,
   billion: 1e9,
 };
-const UNIT_RE = 'k|millions|million|millon|mills|mill|mils|mil|mio|mm|m|billion|bil|bn|b';
+export const UNIT_RE = 'k|millions|million|millon|mills|mill|mils|mil|mio|mm|m|billion|bil|bn|b';
 
 // payment items and generic "something else" words; specific items come from knownItemNames
 const ITEM_WORDS =

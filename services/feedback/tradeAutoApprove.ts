@@ -1,7 +1,8 @@
 /**
  * Auto approves trade price feedbacks that follow the trade pricing guidelines: when the prices
  * sent match what the wishlist parser expects for every slot, no vote is needed. Anything else
- * (mismatch, ambiguous wishlist, Instant Buy...) stays in the vote queue.
+ * (mismatch, ambiguous wishlist, Instant Buy...) stays in the vote queue. A price suggested by the
+ * parser itself needs a safe wishlist instead (`isSafeParserSuggestion`).
  */
 import 'server-only';
 
@@ -16,10 +17,14 @@ import {
   wishlistPricesMatch,
   type WishlistPrices,
 } from '@utils/trades/wishlistPrice';
+import { getSafeWishlistPrice } from '@utils/trades/safeWishlistPrice';
 import { commitFeedbackDecision } from '@services/feedback/feedbackCommit';
 
 /** Bump when the parser rules change, so approvals can be traced to the rules that made them. */
 export const TRADE_AUTO_APPROVE_VERSION = 4;
+
+/** Same, for the safe wishlist rules that approve the prices suggested by the parser. */
+export const TRADE_SAFE_PARSER_VERSION = 1;
 
 /** Kill switch: TRADE_AUTO_APPROVE=off (+ restart) stops new auto approvals without a build. */
 export const isTradeAutoApproveEnabled = () => process.env.TRADE_AUTO_APPROVE !== 'off';
@@ -69,6 +74,9 @@ const withItemNames = async <T extends { item_iid?: number | null; name?: string
 
 /** Kill switch: TRADE_PARSER_SUGGEST=off (+ restart) stops suggestions priced by the parser. */
 export const isTradeParserSuggestEnabled = () => process.env.TRADE_PARSER_SUGGEST !== 'off';
+
+/** Kill switch: TRADE_SAFE_PARSER=off (+ restart) sends every parser suggestion to a vote. */
+export const isTradeSafeParserEnabled = () => process.env.TRADE_SAFE_PARSER !== 'off';
 
 /**
  * Prices the wishlist parser reads for the lot, one per entry of `trade.items`. Null when it
@@ -133,6 +141,21 @@ const parseFeedback = (feedback: Feedbacks) => {
 };
 
 /**
+ * The parser can't confirm its own price, so a stricter reading of the wishlist has to find the
+ * same one. Only for a single item: how a total is split is left to people. The current price of
+ * the item doesn't matter: the lot gets what the owner wrote, outliers are up to the price
+ * algorithm.
+ */
+const isSafeParserSuggestion = ({ wishlist, items }: TradeData) => {
+  const [item] = items;
+  if (items.length !== 1 || (item.amount ?? 1) > 1) return false;
+
+  const price = Number(item.price);
+  const safePrice = getSafeWishlistPrice(wishlist ?? '');
+  return !!price && !!safePrice && Math.abs(price - safePrice) <= 1;
+};
+
+/**
  * Approves a pending tradePrice feedback when it follows the guidelines.
  * Returns true when it was approved here.
  */
@@ -149,8 +172,9 @@ export const autoApproveTradeFeedback = async (feedback_id: number, ip?: string 
   const { parsed, trade } = parseFeedback(feedback);
   if (!trade?.items?.length) return false;
 
-  // the parser can't confirm its own prices: people vote on them
-  if (parsed.parser_price) return false;
+  // the other prices suggested by the parser are voted by people
+  const isParserPrice = !!parsed.parser_price;
+  if (isParserPrice && !(isTradeSafeParserEnabled() && isSafeParserSuggestion(trade))) return false;
 
   const check = await checkTradeFeedback(trade);
   if (!check.match || !('prices' in check.expected)) return false;
@@ -158,8 +182,8 @@ export const autoApproveTradeFeedback = async (feedback_id: number, ip?: string 
   const json = JSON.stringify({
     ...parsed,
     autoApprove: {
-      by: 'wishlist-parser',
-      version: TRADE_AUTO_APPROVE_VERSION,
+      by: isParserPrice ? 'safe-parser-price' : 'wishlist-parser',
+      version: isParserPrice ? TRADE_SAFE_PARSER_VERSION : TRADE_AUTO_APPROVE_VERSION,
       reason: check.expected.reason,
     },
   });
@@ -167,8 +191,9 @@ export const autoApproveTradeFeedback = async (feedback_id: number, ip?: string 
   const decision = await commitFeedbackDecision(feedback, 'approve', { ip, json });
   if (decision !== 'approve') return false;
 
+  const source = isParserPrice ? 'parser' : parsed.auto_ref ? 'auto' : 'user';
   Sentry.metrics.count('feedback.trade_auto_approve', 1, {
-    attributes: { reason: check.expected.reason, source: parsed.auto_ref ? 'auto' : 'user' },
+    attributes: { reason: check.expected.reason, source },
   });
 
   return true;
