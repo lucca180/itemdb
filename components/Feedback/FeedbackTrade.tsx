@@ -23,6 +23,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { FeedbackExperimentsModalProps } from '@components/Modal/FeedbackExperimentsModal';
 import { AiOutlineExperiment } from 'react-icons/ai';
 import { useAuth } from '@utils/auth';
+import { getLotTotal } from '@utils/trades/lotTotal';
 import dynamic from 'next/dynamic';
 // import { FaCalculator } from 'react-icons/fa';
 // import { TradeCalculatorModalProps } from './TradeCalculatorModal';
@@ -218,10 +219,12 @@ type ItemTradeProps = {
 
 const ItemTrade = (props: ItemTradeProps) => {
   const t = useTranslations();
+  const format = useFormatter();
   // const { onOpen, onClose } = useDisclosure();
   const ref = useRef<HTMLInputElement>(null);
   const setFocus = useRef(false);
   const { item } = props;
+  const lotTotal = getLotTotal(item.price, item.amount);
 
   useEffect(() => {
     if (item.order !== 0 || setFocus.current) return;
@@ -337,16 +340,14 @@ const ItemTrade = (props: ItemTradeProps) => {
                 aria-label="Calculator"
               /> */}
             </HStack>
-            <Field.HelperText fontSize="xs">
-              {item.amount > 1 && (
-                <>
-                  {t.rich('Feedback.multiple-amount-msg', {
-                    b: (children) => <b>{children}</b>,
-                  })}
-                  <br />
-                </>
-              )}
-              {t('Feedback.leave-empty-if-price-is-not-specified')}
+            <Field.HelperText fontSize="xs" color={lotTotal ? 'gray.200' : undefined}>
+              {lotTotal
+                ? t('ItemPage.trade-lot-total', {
+                    total: `${lotTotal.approximate ? '≈ ' : ''}${format.number(lotTotal.value)}`,
+                  })
+                : item.amount > 1
+                  ? t('Feedback.multiple-amount-msg')
+                  : t('Feedback.leave-empty-if-price-is-not-specified')}
             </Field.HelperText>
           </Field.Root>
         </Flex>

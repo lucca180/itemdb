@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { Button, Flex, Badge, Tooltip, IconButton } from '@chakra-ui/react';
 import { ItemData, TradeData } from '@types';
 import { slugify } from '@utils/utils';
+import { getLotTotal } from '@utils/trades/lotTotal';
 import MainLink from '@components/Utils/MainLink';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAuth } from '@utils/auth';
@@ -194,6 +195,7 @@ const TradeTable = (props: Props) => {
             displayIndex === 0 ? -1 : indexedItems[displayIndex - 1].sourceIndex;
           const omittedBefore = sourceIndex - previousSourceIndex - 1;
           const itemHref = `/item/${slugify(item.name)}`;
+          const lotTotal = getLotTotal(item.price, item.amount);
 
           return (
             <Fragment key={item.order}>
@@ -244,7 +246,15 @@ const TradeTable = (props: Props) => {
                       {item.name}
                     </MainLink>
                   </div>
-                  {item.price && <div data-trade-price>{format.number(item.price)} NP</div>}
+                  {item.price && (
+                    <div data-trade-price>
+                      {format.number(item.price)} NP
+                      {lotTotal &&
+                        ` (${t('ItemPage.trade-lot-total', {
+                          total: `${lotTotal.approximate ? '≈ ' : ''}${format.number(lotTotal.value)}`,
+                        })})`}
+                    </div>
+                  )}
                   {data.priced && !item.price && (
                     <div data-trade-price data-unspecified>
                       {t('ItemPage.unspecified-price')}
