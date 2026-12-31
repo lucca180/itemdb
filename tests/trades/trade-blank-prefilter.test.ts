@@ -227,6 +227,31 @@ describe('autoPriceTrades2 with the wishlist parser', () => {
     expect(prismaMock.trades.findFirst).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    [
+      'is not sure',
+      'Emptying the safe! All the rare toys will be for sale. ~ 110m (pure/cool negg)',
+    ],
+    ['often misreads it', 'have 56 super neggs only taking old bd items worth 191m or more'],
+  ])('leaves the lot to people when the parser %s', async (_, wishlist) => {
+    prismaMock.trades.findFirst.mockResolvedValue(null);
+    await autoPriceTrades2([lot(wishlist)]);
+    expect(suggested()).toEqual([]);
+    expect(processTradePrice).not.toHaveBeenCalled();
+  });
+
+  test('keeps the copy when the parser is not sure of another price', async () => {
+    similar(70e6);
+    await autoPriceTrades2([lot('Around 30m. Looking for r99s not in my gallery please. =)')]);
+    expect(suggested()).toEqual([{ auto_ref: 5, prices: [70e6] }]);
+  });
+
+  test('suggests a high confidence price', async () => {
+    prismaMock.trades.findFirst.mockResolvedValue(null);
+    await autoPriceTrades2([lot('8-10m')]);
+    expect(suggested()).toEqual([{ parser_price: true, prices: [8e6] }]);
+  });
+
   test('lists go by slot order, whatever the order of the rows', async () => {
     prismaMock.trades.findFirst.mockResolvedValue(null);
     const trade = tradeRow('10m | 5m | nm', {

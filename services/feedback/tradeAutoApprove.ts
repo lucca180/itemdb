@@ -2,7 +2,7 @@
  * Auto approves trade price feedbacks that follow the trade pricing guidelines: when the prices
  * sent match what the wishlist parser expects for every slot, no vote is needed. Anything else
  * (mismatch, ambiguous wishlist, Instant Buy...) stays in the vote queue. A price suggested by the
- * parser itself needs a safe wishlist instead (`isSafeParserSuggestion`).
+ * parser itself needs a safe wishlist, see `wishlistConfidence`.
  */
 import 'server-only';
 
@@ -15,16 +15,17 @@ import {
   getWishlistNameCandidates,
   getWishlistPrices,
   wishlistPricesMatch,
+  type WishlistLotItem,
   type WishlistPrices,
 } from '@utils/trades/wishlistPrice';
-import { getSafeWishlistPrice } from '@utils/trades/safeWishlistPrice';
+import { getWishlistConfidence, type WishlistConfidence } from '@utils/trades/wishlistConfidence';
 import { commitFeedbackDecision } from '@services/feedback/feedbackCommit';
 
 /** Bump when the parser rules change, so approvals can be traced to the rules that made them. */
-export const TRADE_AUTO_APPROVE_VERSION = 4;
+export const TRADE_AUTO_APPROVE_VERSION = 5;
 
 /** Same, for the safe wishlist rules that approve the prices suggested by the parser. */
-export const TRADE_SAFE_PARSER_VERSION = 1;
+export const TRADE_SAFE_PARSER_VERSION = 2;
 
 /** Kill switch: TRADE_AUTO_APPROVE=off (+ restart) stops new auto approvals without a build. */
 export const isTradeAutoApproveEnabled = () => process.env.TRADE_AUTO_APPROVE !== 'off';
@@ -37,7 +38,14 @@ export type TradeFeedbackCheck = {
   match: boolean;
   sent: (number | null)[];
   expected: WishlistPrices;
+  /** how much the expected prices can be trusted, null when there are none */
+  confidence: WishlistConfidence | null;
 };
+
+const getConfidence = (wishlist: string, items: WishlistLotItem[], expected: WishlistPrices) =>
+  'prices' in expected && expected.prices.some((price) => price != null)
+    ? getWishlistConfidence(wishlist, items, expected.prices)
+    : null;
 
 // tradeable np items the wishlist mentions by name (payment items, "+ Hungry Fungus"...)
 const findWishlistItemNames = async (wishlist: string) => {
@@ -80,7 +88,7 @@ export const isTradeSafeParserEnabled = () => process.env.TRADE_SAFE_PARSER !== 
 
 /**
  * Prices the wishlist parser reads for the lot, one per entry of `trade.items`. Null when it
- * abstains or leaves every slot blank.
+ * abstains, leaves every slot blank or isn't sure enough of them: people price those lots.
  */
 export const getTradeParserPrices = async <
   T extends { order: number; item_iid?: number | null; amount?: number | null },
@@ -94,7 +102,10 @@ export const getTradeParserPrices = async <
   const items = await withItemNames(sorted);
   const knownItemNames = await findWishlistItemNames(trade.wishlist ?? '');
   const expected = getWishlistPrices(trade.wishlist ?? '', items, trade.instantBuy, knownItemNames);
-  if (!('prices' in expected) || expected.prices.every((p) => p == null)) return null;
+  if (!('prices' in expected)) return null;
+
+  const confidence = getConfidence(trade.wishlist ?? '', items, expected);
+  if (confidence !== 'safe' && confidence !== 'high') return null;
 
   return trade.items.map((item) => expected.prices[sorted.indexOf(item)]);
 };
@@ -113,8 +124,9 @@ export const checkTradeFeedback = async (trade: {
   const knownItemNames = await findWishlistItemNames(trade.wishlist ?? '');
   const expected = getWishlistPrices(trade.wishlist ?? '', items, trade.instantBuy, knownItemNames);
   const match = 'prices' in expected && wishlistPricesMatch(sent, expected.prices);
+  const confidence = getConfidence(trade.wishlist ?? '', items, expected);
 
-  return { match, sent, expected };
+  return { match, sent, expected, confidence };
 };
 
 /** Kill switch: TRADE_BLANK_PREFILTER=off (+ restart) sends confirmed blank lots to the queue. */
@@ -141,21 +153,6 @@ const parseFeedback = (feedback: Feedbacks) => {
 };
 
 /**
- * The parser can't confirm its own price, so a stricter reading of the wishlist has to find the
- * same one. Only for a single item: how a total is split is left to people. The current price of
- * the item doesn't matter: the lot gets what the owner wrote, outliers are up to the price
- * algorithm.
- */
-const isSafeParserSuggestion = ({ wishlist, items }: TradeData) => {
-  const [item] = items;
-  if (items.length !== 1 || (item.amount ?? 1) > 1) return false;
-
-  const price = Number(item.price);
-  const safePrice = getSafeWishlistPrice(wishlist ?? '');
-  return !!price && !!safePrice && Math.abs(price - safePrice) <= 1;
-};
-
-/**
  * Approves a pending tradePrice feedback when it follows the guidelines.
  * Returns true when it was approved here.
  */
@@ -172,12 +169,17 @@ export const autoApproveTradeFeedback = async (feedback_id: number, ip?: string 
   const { parsed, trade } = parseFeedback(feedback);
   if (!trade?.items?.length) return false;
 
-  // the other prices suggested by the parser are voted by people
   const isParserPrice = !!parsed.parser_price;
-  if (isParserPrice && !(isTradeSafeParserEnabled() && isSafeParserSuggestion(trade))) return false;
+  if (isParserPrice && !isTradeSafeParserEnabled()) return false;
 
   const check = await checkTradeFeedback(trade);
   if (!check.match || !('prices' in check.expected)) return false;
+
+  // The parser can't confirm its own price, so a stricter reading of the wishlist has to find the
+  // same one. For the other prices, a match is enough unless the parser often misreads wishlists
+  // like this one. The current price of the item doesn't matter: the lot gets what the owner
+  // wrote, outliers are up to the price algorithm.
+  if (isParserPrice ? check.confidence !== 'safe' : check.confidence === 'low') return false;
 
   const json = JSON.stringify({
     ...parsed,

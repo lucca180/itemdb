@@ -55,7 +55,7 @@ describe('autoApproveTradeFeedback', () => {
     expect(options.ip).toBe('2.2.2.2');
     expect(JSON.parse(options.json).autoApprove).toEqual({
       by: 'wishlist-parser',
-      version: 4,
+      version: 5,
       reason: 'single value',
     });
   });
@@ -63,6 +63,28 @@ describe('autoApproveTradeFeedback', () => {
   test('approves a blank suggestion when the guidelines say blank', async () => {
     prismaMock.feedbacks.findUnique.mockResolvedValue(
       feedbackRow(trade('20m + 2 cool neggs', null))
+    );
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
+  });
+
+  test('leaves a match in the vote queue when the parser often misreads that wishlist', async () => {
+    prismaMock.feedbacks.findUnique.mockResolvedValue(
+      feedbackRow(trade('20m + a cool negggg', 20_000_000))
+    );
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
+    expect(commitFeedbackDecision).not.toHaveBeenCalled();
+  });
+
+  test('approves a match on a wishlist that the parser would not suggest', async () => {
+    prismaMock.feedbacks.findUnique.mockResolvedValue(
+      feedbackRow(
+        trade(
+          'Emptying the safe! All the rare toys will be for sale. ~ 110m (pure/cool negg)',
+          110_000_000
+        )
+      )
     );
 
     await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
@@ -146,6 +168,11 @@ describe('autoApproveTradeFeedback', () => {
 });
 
 describe('autoApproveTradeFeedback with a price suggested by the parser', () => {
+  const units = (wishlist: string, price: number) =>
+    trade(wishlist, price, {
+      items: [{ internal_id: 5, item_iid: 100, amount: 20, order: 0, price }],
+    });
+
   const suggest = (suggested: object) => {
     const row = feedbackRow(suggested);
     row.json = JSON.stringify({ ...JSON.parse(row.json), pageRef: 'auto', parser_price: true });
@@ -161,7 +188,7 @@ describe('autoApproveTradeFeedback with a price suggested by the parser', () => 
     expect(decision).toBe('approve');
     expect(JSON.parse(options.json).autoApprove).toEqual({
       by: 'safe-parser-price',
-      version: 1,
+      version: 2,
       reason: 'single value',
     });
     expect(metricsCount).toHaveBeenCalledWith('feedback.trade_auto_approve', 1, {
@@ -171,13 +198,10 @@ describe('autoApproveTradeFeedback with a price suggested by the parser', () => 
 
   test.each([
     ['a wishlist that leaves doubt', trade('Cheapest is 50m', 50_000_000)],
+    ['a high confidence price', trade('50-60m', 50_000_000)],
     ['a price other than the one in the wishlist', trade('50m obo', 5_000_000)],
-    [
-      'several units of the item',
-      trade('50m obo', 25_000_000, {
-        items: [{ internal_id: 5, item_iid: 100, amount: 2, order: 0, price: 25_000_000 }],
-      }),
-    ],
+    ['the total as the price of each unit', units('80m obo', 80_000_000)],
+    ['the price of a unit that may be a total', units('80m, one left', 4_000_000)],
     [
       'several items',
       trade('50m each', 50_000_000, {
@@ -192,6 +216,15 @@ describe('autoApproveTradeFeedback with a price suggested by the parser', () => 
 
     await expect(autoApproveTradeFeedback(1)).resolves.toBe(false);
     expect(commitFeedbackDecision).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a total divided by the units', units('80m. Neomail to auction.', 4_000_000)],
+    ['a price per unit', units('4m each', 4_000_000)],
+  ])('approves %s', async (_, suggested) => {
+    suggest(suggested);
+
+    await expect(autoApproveTradeFeedback(1)).resolves.toBe(true);
   });
 
   test('uses what the owner wrote, however far from the item price', async () => {

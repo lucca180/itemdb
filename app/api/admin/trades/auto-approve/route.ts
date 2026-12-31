@@ -84,6 +84,11 @@ export async function POST(request: Request) {
           return;
         }
 
+        if (check.confidence === 'low') {
+          result.abstained['low confidence'] = (result.abstained['low confidence'] ?? 0) + 1;
+          return;
+        }
+
         result.matched++;
         if (result.sample.length < SAMPLE_SIZE)
           result.sample.push({
