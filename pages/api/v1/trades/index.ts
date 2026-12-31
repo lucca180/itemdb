@@ -17,6 +17,7 @@ import { isValidOptionalOwnerHash, omitOwnerHash, withoutOwnerData } from '@util
 import { validateExtractorHash } from '@utils/api/hashValidator';
 import { getImageId } from '@utils/item/imageId';
 import { getJunkCutoff, hasJunkPrice } from '@utils/trades/junkTrade';
+import { getDueTrades, holdTrade, releaseTrade } from '@utils/trades/waitingTrades';
 
 export const config = {
   api: {
@@ -91,11 +92,19 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   if (lang !== 'en') return res.status(400).json('Language must be english');
 
   const pendingCreates: PendingTrade[] = [];
+  // trades of earlier requests, maybe from other users: they must not show up in the response
+  const retriedTrades = new Set<PendingTrade>();
   // every item of a recognized lot, repeated lots included: last seen = still listed on the TP
   const seenItemIids = new Set<number>();
   let itemDataRaw: { [key: string]: ItemData } = {};
 
-  for (const lot of tradeLots) {
+  const ip = getClientIp(req);
+  const lotsToProcess = [
+    ...tradeLots.map((lot) => ({ lot, ip, isRetry: false })),
+    ...getDueTrades().map((trade) => ({ ...trade, isRetry: true })),
+  ];
+
+  for (const { lot, ip: senderIp, isRetry } of lotsToProcess) {
     const itemList: {
       name: string;
       image: string;
@@ -163,8 +172,13 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       }
     });
 
-    // if we are missing item info, skip the trade
-    if (isMissingInfo) continue;
+    // if we are missing item info, try again later: the item is probably in the queue
+    if (isMissingInfo) {
+      holdTrade(lot, senderIp);
+      continue;
+    }
+
+    releaseTrade(lot.tradeID);
 
     itemList.forEach((item) => seenItemIids.add(item.item_iid!));
 
@@ -220,7 +234,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       wishlist: lot.wishList.trim(),
       owner: lot.owner,
       ownerHash: lot.ownerHash,
-      ip_address: getClientIp(req),
+      ip_address: senderIp,
       priced:
         isPriced || (!lot.instantBuy && (lot.wishList === 'none' || shouldSkipTrade(lot.wishList))),
       processed:
@@ -238,6 +252,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     // its not possible to use createMany with multiple related records
     // so we have to try to create the trade and then create the items
     pendingCreates.push(tradeData);
+    if (isRetry) retriedTrades.add(tradeData);
   }
 
   const tradesToCreate = await withoutJunkTrades(pendingCreates, Object.values(itemDataRaw));
@@ -271,11 +286,13 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   await newCreatePriceProcessFlow(tradesFulfilled.flatMap(tradeItemToProcessItem), true);
   await autoPriceTrades2(tradesFulfilled.filter((x) => !x.processed));
 
-  const publicResult = result.map((entry) => {
-    if (entry.status === 'rejected') return entry;
+  const publicResult = result
+    .filter((_, i) => !retriedTrades.has(tradesToCreate[i]))
+    .map((entry) => {
+      if (entry.status === 'rejected') return entry;
 
-    return { status: entry.status, value: omitOwnerHash(entry.value) };
-  });
+      return { status: entry.status, value: omitOwnerHash(entry.value) };
+    });
 
   res.json(publicResult);
 };
