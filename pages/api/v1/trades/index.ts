@@ -16,6 +16,7 @@ import { getManyItems } from '../items/many';
 import { isValidOptionalOwnerHash, omitOwnerHash, withoutOwnerData } from '@utils/ownerHash';
 import { validateExtractorHash } from '@utils/api/hashValidator';
 import { getImageId } from '@utils/item/imageId';
+import { getJunkCutoff, hasJunkPrice } from '@utils/trades/junkTrade';
 
 export const config = {
   api: {
@@ -30,6 +31,10 @@ const TRADE_CREATE_CONCURRENCY = 4;
 
 /** Caps parallel per-item price transactions inside processTradePrice. */
 const TRADE_PRICE_ITEM_CONCURRENCY = 4;
+
+type PendingTrade = Prisma.TradesCreateInput & {
+  items: { create: Prisma.TradeItemsUncheckedCreateWithoutTradeInput[] };
+};
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -85,7 +90,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
 
   if (lang !== 'en') return res.status(400).json('Language must be english');
 
-  const pendingCreates: Prisma.TradesCreateInput[] = [];
+  const pendingCreates: PendingTrade[] = [];
   // every item of a recognized lot, repeated lots included: last seen = still listed on the TP
   const seenItemIids = new Set<number>();
   let itemDataRaw: { [key: string]: ItemData } = {};
@@ -210,7 +215,7 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
       })
     );
 
-    const tradeData: Prisma.TradesCreateInput = {
+    const tradeData: PendingTrade = {
       trade_id: Number(lot.tradeID),
       wishlist: lot.wishList.trim(),
       owner: lot.owner,
@@ -235,9 +240,11 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
     pendingCreates.push(tradeData);
   }
 
+  const tradesToCreate = await withoutJunkTrades(pendingCreates, Object.values(itemDataRaw));
+
   // Per-trade failures (e.g. duplicate trade_id) must not abort the whole batch.
   const result = await pMap(
-    pendingCreates,
+    tradesToCreate,
     async (tradeData) => {
       try {
         const value = await prisma.trades.create({
@@ -271,6 +278,40 @@ const POST = async (req: NextApiRequest, res: NextApiResponse) => {
   });
 
   res.json(publicResult);
+};
+
+/**
+ * Drops the trades made only of cheap items that are easy to buy: shops already cover their
+ * prices. One item that isn't junk keeps the whole trade.
+ */
+const withoutJunkTrades = async (trades: PendingTrade[], items: ItemData[]) => {
+  const cutoff = getJunkCutoff();
+  const cheapIids = new Set(
+    items.filter((item) => hasJunkPrice(item, cutoff)).map((item) => item.internal_id)
+  );
+
+  const isOnly = (trade: PendingTrade, iids: Set<number>) =>
+    trade.items.create.every((item) => !!item.item_iid && iids.has(item.item_iid));
+
+  const candidates = trades.filter((trade) => isOnly(trade, cheapIids));
+  if (candidates.length === 0) return trades;
+
+  // the 'sw' type covers the Shop Wizard, the SSW and user shops
+  const seenForSale = await prisma.lastSeen.findMany({
+    where: {
+      type: 'sw',
+      item_iid: {
+        in: [...new Set(candidates.flatMap((x) => x.items.create.map((i) => i.item_iid!)))],
+      },
+      lastSeen: { gte: cutoff },
+    },
+    select: { item_iid: true },
+  });
+
+  const junkIids = new Set(seenForSale.map((x) => x.item_iid));
+  const junkTrades = new Set(candidates.filter((trade) => isOnly(trade, junkIids)));
+
+  return trades.filter((trade) => !junkTrades.has(trade));
 };
 
 const PATCH = async (req: NextApiRequest, res: NextApiResponse) => {

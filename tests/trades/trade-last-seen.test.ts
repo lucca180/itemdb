@@ -74,7 +74,7 @@ beforeEach(() => {
         .filter(([name]) => name in ITEMS)
         .map(([name, imageId]) => [
           `${encodeURI(name.toLowerCase())}_${imageId}`,
-          { internal_id: ITEMS[name] },
+          { internal_id: ITEMS[name], price: { value: null, addedAt: null } },
         ])
     )
   );
