@@ -153,7 +153,7 @@ async function HomePageSections() {
             fallback={
               <StatsCardLoading
                 itemsInDbLabel={t('BetaStats.items-in-db')}
-                completeItemsLabel={t('BetaStats.complete-items')}
+                itemsMissingInfoLabel={t('BetaStats.items-missing-info')}
                 processQueueLabel={t('BetaStats.process-queue')}
                 tradePricingQueueLabel={t('BetaStats.trade-pricing-queue')}
                 feedbackVotingQueueLabel={t('BetaStats.feedback-voting-queue')}

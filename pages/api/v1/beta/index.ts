@@ -53,6 +53,8 @@ export async function getBetaStats(sessionOverride?: string): Promise<BetaStats>
         { weight: null },
       ],
       canonical_id: null,
+      // Shenkuu Room in a Bag
+      internal_id: { not: 76018 },
     },
   });
 

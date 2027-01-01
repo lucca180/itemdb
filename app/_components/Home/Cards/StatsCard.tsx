@@ -20,14 +20,9 @@ const StatsCard = async () => {
   const session = cookieStore.get('session')?.value;
   const stats = await getBetaStats(session).catch(() => null);
 
-  const completionPercentage =
-    stats && stats.itemsTotal > 0
-      ? (((stats.itemsTotal - stats.itemsMissingInfo) / stats.itemsTotal) * 100).toFixed(0)
-      : null;
-
   const data: StatsCardData = {
     itemsTotal: !stats ? null : format.number(stats.itemsTotal),
-    completionPercentage: !completionPercentage ? null : `${completionPercentage}%`,
+    itemsMissingInfo: !stats ? null : format.number(stats.itemsMissingInfo),
     itemToProcess: !stats ? null : format.number(stats.itemToProcess),
     tradeQueue: !stats ? null : format.number(stats.tradeQueue),
     feedbackVoting: !stats ? null : format.number(stats.feedbackVoting),
@@ -43,7 +38,7 @@ export { StatsCardLoading };
 function getStatsCardLabels(t: Awaited<ReturnType<typeof getTranslations>>): StatsCardLoadingProps {
   return {
     itemsInDbLabel: t('BetaStats.items-in-db'),
-    completeItemsLabel: t('BetaStats.complete-items'),
+    itemsMissingInfoLabel: t('BetaStats.items-missing-info'),
     processQueueLabel: t('BetaStats.process-queue'),
     tradePricingQueueLabel: t('BetaStats.trade-pricing-queue'),
     feedbackVotingQueueLabel: t('BetaStats.feedback-voting-queue'),

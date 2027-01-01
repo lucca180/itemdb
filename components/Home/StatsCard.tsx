@@ -4,15 +4,15 @@ import { Box, Flex, Heading, Link, Skeleton, Text } from '@chakra-ui/react';
 import {
   CiBadgeDollar,
   CiCircleCheck,
+  CiFlag1,
   CiMicrochip,
   CiShoppingBasket,
-  CiShoppingTag,
 } from 'react-icons/ci';
 import { LuExternalLink } from 'react-icons/lu';
 
 export type StatsCardLoadingProps = {
   itemsInDbLabel: string;
-  completeItemsLabel: string;
+  itemsMissingInfoLabel: string;
   processQueueLabel: string;
   tradePricingQueueLabel: string;
   feedbackVotingQueueLabel: string;
@@ -20,7 +20,7 @@ export type StatsCardLoadingProps = {
 
 export type StatsCardData = {
   itemsTotal: ReactNode | null;
-  completionPercentage: ReactNode | null;
+  itemsMissingInfo: ReactNode | null;
   itemToProcess: ReactNode | null;
   tradeQueue: ReactNode | null;
   feedbackVoting: ReactNode | null;
@@ -48,8 +48,8 @@ export function StatsCardContent({ data, labels }: StatsCardContentProps) {
       <StatCard icon={CiShoppingBasket} value={data.itemsTotal}>
         {labels.itemsInDbLabel}
       </StatCard>
-      <StatCard icon={CiShoppingTag} value={data.completionPercentage}>
-        {labels.completeItemsLabel}
+      <StatCard icon={CiFlag1} value={data.itemsMissingInfo}>
+        {labels.itemsMissingInfoLabel}
       </StatCard>
       <StatCard icon={CiMicrochip} value={data.itemToProcess}>
         {labels.processQueueLabel}
@@ -70,8 +70,8 @@ export function StatsCardLoading(props: StatsCardLoadingProps) {
       <StatCard icon={CiShoppingBasket} value={null}>
         {props.itemsInDbLabel}
       </StatCard>
-      <StatCard icon={CiShoppingTag} value={null}>
-        {props.completeItemsLabel}
+      <StatCard icon={CiFlag1} value={null}>
+        {props.itemsMissingInfoLabel}
       </StatCard>
       <StatCard icon={CiMicrochip} value={null}>
         {props.processQueueLabel}

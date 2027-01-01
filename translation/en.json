@@ -27,7 +27,7 @@
   },
   "BetaStats": {
     "items-in-db": "Items in the database",
-    "complete-items": "Complete Items",
+    "items-missing-info": "Incomplete Items",
     "process-queue": "Process Queue",
     "trade-pricing-queue": "Trade Pricing Queue",
     "feedback-voting-queue": "Feedback Voting Queue"

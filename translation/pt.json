@@ -27,7 +27,7 @@
   },
   "BetaStats": {
     "items-in-db": "Itens no banco de dados",
-    "complete-items": "Itens Completos",
+    "items-missing-info": "Itens Incompletos",
     "process-queue": "Fila de Processamento",
     "trade-pricing-queue": "Trocas a serem Precificadas",
     "feedback-voting-queue": "Feedbacks Esperando Votos"
