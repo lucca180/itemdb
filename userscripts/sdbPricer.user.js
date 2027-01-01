@@ -1,6 +1,6 @@
   // ==UserScript==
   // @name         itemdb - Safety Deposit Box Pricer
-  // @version      2.1.2
+  // @version      2.1.3
   // @author       itemdb
   // @namespace    itemdb
   // @description  Shows the market price for your sdb
@@ -159,6 +159,10 @@ function priceSDB(itemData) {
   let total = 0
   table.find('tr').slice(1).each(function() {
     const item_id = $(this).find('.sdb-item-img-wrap input').attr('id')?.match(/\d+/)?.at(0);
+    const info = $(this).find('.sdb-item-info');
+
+    // the page may reuse the row for another item, so always clear our previous price
+    info.find('.idb-price').remove();
 
     const item = itemData[item_id];
     if(!item) return;
@@ -170,7 +174,7 @@ function priceSDB(itemData) {
 
     const priceStr = getPriceStr(item, qty);
 
-    $(this).find('.sdb-item-info').append(`${priceStr}`);
+    info.append(`<div class="idb-price">${priceStr}</div>`);
   })
 
   const intl = new Intl.NumberFormat();
